@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Currency, LookThrough } from '#lib/domain/lookthrough.ts';
 	import { formatEnergy, formatMoney, formatPower, formatShare } from '#lib/domain/units.ts';
+	import MockBanner from '#lib/components/MockBanner.svelte';
 
 	interface Benchmark {
 		/** Watts per person. */
@@ -11,7 +12,7 @@
 		targetRef: number;
 		populationRef: number;
 	}
-	let { lt, currency, benchmark }: { lt: LookThrough; currency: Currency; benchmark: Benchmark | null } = $props();
+	let { lt, currency, benchmark, mock }: { lt: LookThrough; currency: Currency; benchmark: Benchmark | null; mock: boolean } = $props();
 
 	const share = $derived(benchmark ? lt.builtW / benchmark.w : 0);
 </script>
@@ -22,6 +23,7 @@
 		<p class="serif big" data-testid="built-w">{formatPower(lt.builtW)}</p>
 		<p class="meta">of clean capacity built or shipped by the companies you own, in proportion to your stake</p>
 	</div>
+	<MockBanner show={mock} />
 	<div class="bench">
 		{#if benchmark}
 			<div class="row"><span>You, against the {benchmark.targetYear} target per person</span><strong data-testid="benchmark-pct">{formatShare(share)} of {formatPower(benchmark.w)}</strong></div>

@@ -20,7 +20,9 @@ test.beforeEach(async ({ page }) => {
 
 test('first visit starts empty with mock label, disclaimer and a demo button', async ({ page }) => {
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('How much of the power shift do you own?');
-	await expect(page.getByTestId('mock-badge')).toBeVisible();
+	await expect(page.getByTestId('lookthrough').getByTestId('mock-banner')).toContainText(
+		'Demo market data: prices, analyst targets and company capacity are generated, not real. Look-through results are illustrative until a real data provider is configured.'
+	);
 	await expect(page.getByTestId('disclaimer')).toBeVisible();
 	await expect(page.getByTestId('empty')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Load demo portfolio' })).toBeVisible();

@@ -228,7 +228,7 @@ test.describe('accounts', () => {
 		await page.goto('/ranking');
 		await expect(page.getByTestId('ranking-table')).toContainText(pub);
 		await expect(page.getByTestId('you')).toContainText('Your value:');
-		await expect(page.getByTestId('mock-badge')).toBeVisible();
+		await expect(page.getByTestId('mock-banner')).toBeVisible();
 		await expect(page.getByTestId('disclaimer')).toBeVisible();
 		await expect(page.getByTestId('source-note')).toContainText('Built watts per €1,000');
 		const row = page.getByTestId('ranking-row').filter({ hasText: pub });

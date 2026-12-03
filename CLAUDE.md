@@ -71,7 +71,7 @@ src/
     ranking.ts            public ranking from public accounts' saved portfolios
   lib/chart.ts            scales, ticks and SVG paths for the hand-written charts
   lib/format.ts           prices, percentages, dates
-  lib/components/         Globe, charts, SourceNote, Disclaimer, MockBadge
+  lib/components/         Globe, charts, SourceNote, Disclaimer, MockBanner
   routes/                 pages and endpoints
     /                     hero globe (?country=ISO numeric selects a country), #pace, #mix, #sources
     /companies            scatter and watchlist, ?country= filter

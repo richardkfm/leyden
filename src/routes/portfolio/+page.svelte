@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import Disclaimer from '#lib/components/Disclaimer.svelte';
-	import MockBadge from '#lib/components/MockBadge.svelte';
 	import HoldingsEditor, { type HoldingRow } from '#lib/components/portfolio/HoldingsEditor.svelte';
 	import HorizonSplit from '#lib/components/portfolio/HorizonSplit.svelte';
 	import LookThroughPanel from '#lib/components/portfolio/LookThroughPanel.svelte';
@@ -154,7 +153,6 @@
 					browser: nothing you enter is sent to Leyden's server.{/if}
 			</p>
 		</div>
-		<MockBadge show={data.market.mock} />
 	</section>
 	<Disclaimer />
 
@@ -164,7 +162,7 @@
 		{#if store.notice}<p class="meta warn" role="alert" data-testid="store-notice">{store.notice}</p>{/if}
 		<div class="cols">
 			<div class="col c1">
-				<LookThroughPanel {lt} currency={p.currency} {benchmark} />
+				<LookThroughPanel {lt} currency={p.currency} {benchmark} mock={data.market.mock} />
 			</div>
 			<div class="col c2">
 				<HoldingsEditor

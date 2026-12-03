@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Disclaimer from '#lib/components/Disclaimer.svelte';
-	import MockBadge from '#lib/components/MockBadge.svelte';
+	import MockBanner from '#lib/components/MockBanner.svelte';
 	import SourceNote from '#lib/components/SourceNote.svelte';
 	import { AREA_COLOUR, AREA_LABEL, PRIVATE_MIX_COLOUR } from '#lib/area-style.ts';
 	import { AREAS } from '#lib/domain/lookthrough.ts';
@@ -35,8 +35,8 @@
 			<p class="kicker">Ranking</p>
 			<h1 class="serif page-title">Most clean watts per €1,000 invested</h1>
 		</div>
-		<MockBadge show={data.mock} />
 	</div>
+	<MockBanner show={data.mock} />
 	<p class="meta">
 		Ranks how much built clean capacity each euro owns, so no one's wealth is visible. Only public accounts with a saved
 		portfolio appear. Values use the market data shown on company pages{data.mock ? ', which is mock data for now' : ''}.

@@ -3,7 +3,7 @@
 	import AnalystPanel from '#lib/components/AnalystPanel.svelte';
 	import BarList from '#lib/components/BarList.svelte';
 	import Disclaimer from '#lib/components/Disclaimer.svelte';
-	import MockBadge from '#lib/components/MockBadge.svelte';
+	import MockBanner from '#lib/components/MockBanner.svelte';
 	import PriceChart from '#lib/components/PriceChart.svelte';
 	import SourceNote from '#lib/components/SourceNote.svelte';
 	import { C, GROUP_COLORS } from '#lib/components/palette.ts';
@@ -46,8 +46,8 @@
 				<h1 id="co-title" class="serif">{co.name}</h1>
 				<p class="meta">{co.role}</p>
 			</div>
-			<MockBadge show={data.marketInfo.mock} />
 		</div>
+		<MockBanner show={data.marketInfo.mock} />
 
 		<div class="cols">
 			<div class="main">

@@ -2,7 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Disclaimer from '#lib/components/Disclaimer.svelte';
-	import MockBadge from '#lib/components/MockBadge.svelte';
+	import MockBanner from '#lib/components/MockBanner.svelte';
 	import Scatter from '#lib/components/Scatter.svelte';
 	import SourceNote from '#lib/components/SourceNote.svelte';
 	import Sparkline from '#lib/components/Sparkline.svelte';
@@ -37,8 +37,8 @@
 				<p class="kicker">Who closes the gap</p>
 				<h1 id="companies-title" class="serif page-title">Companies: project pipeline against analyst expectations</h1>
 			</div>
-			<MockBadge show={data.marketInfo.mock} />
 		</div>
+		<MockBanner show={data.marketInfo.mock} />
 
 		<form method="get" class="filter" data-sveltekit-keepfocus data-sveltekit-noscroll>
 			<label for="country">Country where companies are active</label>
