@@ -106,6 +106,34 @@ test.describe('amount entry', () => {
 	});
 });
 
+test.describe('broker CSV import', () => {
+	const input = (page: Page) => page.getByLabel(/Import a broker CSV/);
+	const msg = (page: Page) => page.getByTestId('import-msg');
+
+	test.beforeEach(async ({ page }) => {
+		await page.goto('/portfolio');
+		await expect(page.getByTestId('empty')).toBeVisible();
+	});
+
+	test('reads Windows-1252 and UTF-16 files and says "1 holding"', async ({ page }) => {
+		const latin1 = Buffer.from([0xd8, 0x72, 0x73, 0x74, 0x65, 0x64, 0x3b, 0x31, 0x30, 0x30]); // "Ørsted;100"
+		await input(page).setInputFiles({ name: 'a.csv', mimeType: 'text/csv', buffer: latin1 });
+		await expect(msg(page)).toHaveText('Imported 1 holding: 1 recognised.');
+		await expect(page.getByRole('list', { name: 'Your holdings' })).toContainText('Ørsted');
+
+		const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Vestas;250\nØrsted;100\n', 'utf16le')]);
+		await input(page).setInputFiles({ name: 'b.csv', mimeType: 'text/csv', buffer: utf16 });
+		await expect(msg(page)).toHaveText('Imported 2 holdings: 2 recognised.');
+	});
+
+	test('says which rows were left out for zero or too large amounts', async ({ page }) => {
+		await input(page).setInputFiles({ name: 'c.csv', mimeType: 'text/csv', buffer: Buffer.from('VWS;0\nNEE;5000000000\nICLN;10\n') });
+		await expect(msg(page)).toHaveText(
+			'Imported 1 holding: 1 recognised. Left out: 1 row with an amount of zero or less, 1 row over the limit of €1,000,000,000 per holding.'
+		);
+	});
+});
+
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');

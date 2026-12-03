@@ -102,7 +102,7 @@ test('broker CSV import: a good file', async ({ page }) => {
 test('broker CSV import: unknown names become holdings outside the transition', async ({ page }) => {
 	await importInput(page).setInputFiles(csv('broker.csv', 'Name,Value\n"Apple Inc","$1,000.00"\nVestas Wind Systems,"1,000.00"\nTotal,"2,000.00"\n'));
 	await expect(page.getByTestId('import-msg')).toHaveText(
-		'Imported 2 holdings: 1 recognised, 1 not recognised and counted as not transition, 1 line skipped.'
+		'Imported 2 holdings: 1 recognised, 1 not recognised and counted as not transition. Left out: 1 total line.'
 	);
 	await expect(rows(page).first()).toContainText('Apple Inc (not recognised)');
 	await expect(rows(page).first()).toContainText('Not transition');
@@ -112,7 +112,7 @@ test('broker CSV import: unknown names become holdings outside the transition', 
 test('broker CSV import: a garbage file changes nothing', async ({ page }) => {
 	await loadDemo(page);
 	await importInput(page).setInputFiles({ name: 'photo.csv', mimeType: 'text/csv', buffer: Buffer.from([0, 1, 2, 255, 254, 10, 104, 105]) });
-	await expect(page.getByTestId('import-msg')).toHaveText('No rows with a name and an amount were found. Nothing was changed.');
+	await expect(page.getByTestId('import-msg')).toContainText('No rows with a name and an amount above zero were found. Nothing was changed.');
 	await expect(rows(page)).toHaveCount(7);
 });
 

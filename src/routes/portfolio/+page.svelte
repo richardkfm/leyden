@@ -8,11 +8,12 @@
 	import RegionBars from '#lib/components/portfolio/RegionBars.svelte';
 	import TargetMixPanel from '#lib/components/portfolio/TargetMixPanel.svelte';
 	import { DEMO_CURRENCY, DEMO_HOLDINGS } from '#lib/demo.ts';
-	import { parseBrokerCsv } from '#lib/domain/brokercsv.ts';
+	import { decodeFile, importSummary, parseBrokerCsv } from '#lib/domain/brokercsv.ts';
 	import { addHolding, convertHoldings, removeHolding, setAmount } from '#lib/domain/holdings.ts';
 	import { horizon, lookThrough, perPersonW, type Area, type Currency, type Horizon } from '#lib/domain/lookthrough.ts';
 	import { compareMix, stepTarget, targetSum } from '#lib/domain/targetmix.ts';
-	import { formatShare } from '#lib/domain/units.ts';
+	import { formatMoney, formatShare } from '#lib/domain/units.ts';
+	import { MAX_AMOUNT } from '#lib/portfolio.ts';
 	import { own } from '#lib/own.ts';
 	import { createPortfolioStore } from '#lib/portfolio-store.svelte.ts';
 
@@ -79,16 +80,9 @@
 			return;
 		}
 		// Read and parsed here in the browser; the file is never uploaded.
-		const r = parseBrokerCsv(await file.text(), data.companies);
-		if (!r.holdings.length) {
-			importMsg = 'No rows with a name and an amount were found. Nothing was changed.';
-			return;
-		}
-		store.update((x) => ({ ...x, holdings: r.holdings }));
-		const parts = [`Imported ${r.holdings.length} holdings: ${r.recognised} recognised`];
-		if (r.notRecognised) parts.push(`${r.notRecognised} not recognised and counted as not transition`);
-		if (r.skipped) parts.push(`${r.skipped} ${r.skipped === 1 ? 'line' : 'lines'} skipped`);
-		importMsg = parts.join(', ') + '.';
+		const r = parseBrokerCsv(decodeFile(new Uint8Array(await file.arrayBuffer())), data.companies);
+		if (r.holdings.length) store.update((x) => ({ ...x, holdings: r.holdings }));
+		importMsg = importSummary(r, formatMoney(MAX_AMOUNT, p.currency));
 	}
 
 	function add(ticker: string, amount: number, label?: string): boolean {
