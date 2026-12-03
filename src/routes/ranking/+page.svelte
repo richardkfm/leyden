@@ -104,7 +104,7 @@
 			</div>
 			<div class="legend">
 				{#each AREAS as a (a)}<span><i style:background={AREA_COLOUR[a]}></i>{AREA_LABEL[a]}</span>{/each}
-				<span>Gray bar: mix kept private</span>
+				<span><i style:background={PRIVATE_MIX_COLOUR}></i>Mix kept private</span>
 			</div>
 		{/if}
 	{/if}
