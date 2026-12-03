@@ -6,7 +6,7 @@ import { logError } from '#lib/server/errorlog.ts';
 import { db, isUniqueViolation } from '#lib/server/db/index.ts';
 import { loginTokens, sessions, users } from '#lib/server/db/schema.ts';
 import { sendLoginLink } from './mail.ts';
-import { RateLimiter } from './ratelimit.ts';
+import { CooldownLimiter, RateLimiter } from './ratelimit.ts';
 import {
 	LOGIN_TOKEN_TTL_MS,
 	SESSION_TTL_MS,
@@ -23,7 +23,9 @@ export interface SessionUser {
 	handle: string;
 }
 
-const perEmail = new RateLimiter(5, 15 * 60 * 1000);
+// Per address: one link a minute, ten an hour. Gentle on purpose, as anyone can trigger it for any
+// address; the links it lets through still reach the owner, who can use them.
+const perEmail = new CooldownLimiter(60 * 1000, 10, 60 * 60 * 1000);
 const perIp = new RateLimiter(30, 15 * 60 * 1000);
 
 export type RequestResult = 'sent' | 'invalid' | 'limited';
@@ -37,10 +39,8 @@ export { linkOrigin } from './mode.ts';
 export async function requestLogin(input: unknown, ip: string, origin: string): Promise<RequestResult> {
 	const email = normalizeEmail(input);
 	if (!email) return 'invalid';
-	// Both limiters count every attempt, so neither can be probed separately.
-	const ipOk = perIp.take(ip);
-	const emailOk = perEmail.take(email);
-	if (!ipOk || !emailOk) return 'limited';
+	// The address limiter only sees requests the client-address limiter let through.
+	if (!perIp.take(ip) || !perEmail.take(email)) return 'limited';
 
 	const d = await db();
 	const token = newSecret();

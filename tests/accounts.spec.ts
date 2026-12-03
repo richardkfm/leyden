@@ -101,8 +101,12 @@ test.describe('accounts', () => {
 		expect((await page.context().cookies()).find((c) => c.name === 'leyden_session')).toBeUndefined();
 	});
 
-	test('the reply does not reveal whether an account exists', async ({ page, browser }) => {
-		const { email } = await signIn(page);
+	test('the reply does not reveal whether an account exists', async ({ browser }) => {
+		// The account is made directly: asking for a second link within a minute would hit the cooldown.
+		const email = `known.${uid()}@example.org`;
+		const sql = postgres(DB!, { max: 1 });
+		await sql`insert into users (email, handle) values (${email}, ${`known_${uid()}`})`;
+		await sql.end();
 		const other = await browser.newPage({ extraHTTPHeaders: { 'x-forwarded-for': randomIp() } });
 		await requestLink(other, email);
 		const known = await other.getByTestId('check-inbox').textContent();
@@ -167,9 +171,9 @@ test.describe('accounts', () => {
 		expect(rows[0].token_hash).not.toBe(token);
 	});
 
-	test('too many requests for one address are limited', async ({ page }) => {
+	test('a second request for one address within a minute is limited', async ({ page }) => {
 		const email = `flood.${uid()}@example.org`;
-		for (let i = 0; i < 5; i++) await requestLink(page, email);
+		await requestLink(page, email);
 		await page.goto('/account');
 		await page.getByLabel('Email').fill(email);
 		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();

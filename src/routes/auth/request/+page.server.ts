@@ -17,7 +17,7 @@ export const actions = {
 		const form = await request.formData();
 		const result = await requestLogin(form.get('email'), getClientAddress(), origin);
 		if (result === 'invalid') return fail(400, { error: 'Enter a valid email address.' });
-		if (result === 'limited') return fail(429, { error: 'Too many sign-in requests. Wait a few minutes and try again.' });
+		if (result === 'limited') return fail(429, { error: 'Too many sign-in requests. Wait a minute and try again; one address gets at most 10 links an hour.' });
 		return { sent: true };
 	}
 };
