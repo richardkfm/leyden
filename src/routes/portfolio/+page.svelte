@@ -165,8 +165,9 @@
 				<RegionBars regions={lt.regions} />
 				<p class="meta hair note">
 					Amounts are converted to dollars with ECB reference rates<sup><a href="#pf-src-{ref(data.sources.fx?.id)}">{ref(data.sources.fx?.id)}</a></sup>
-					for the stake calculation. Company capacity, market values, analyst figures and fund holdings are mock data. This is a
-					calculator for your own targets, not a recommendation to buy or sell.
+					for the stake calculation.
+					{#if data.market.mock}Company capacity, market values, analyst figures and fund holdings are mock data.{/if}
+					This is a calculator for your own targets, not a recommendation to buy or sell.
 				</p>
 			</div>
 		</div>
