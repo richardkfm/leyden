@@ -1,5 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { isDevOrTest, linkOrigin } from './mode.ts';
+import { isDevOrTest, linkOrigin, localOriginServedElsewhere } from './mode.ts';
+
+describe('localOriginServedElsewhere', () => {
+	it('flags a localhost ORIGIN reached under another host name', () => {
+		expect(localOriginServedElsewhere('http://localhost:3000', 'leyden.example.org')).toBe(true);
+		expect(localOriginServedElsewhere('http://127.0.0.1:3000', '203.0.113.7:3000')).toBe(true);
+	});
+
+	it('stays quiet for loopback requests or a real ORIGIN', () => {
+		expect(localOriginServedElsewhere('http://localhost:3000', 'localhost:3000')).toBe(false);
+		expect(localOriginServedElsewhere('http://localhost:3000', '127.0.0.1:3000')).toBe(false);
+		expect(localOriginServedElsewhere('http://localhost:3000', '[::1]:3000')).toBe(false);
+		expect(localOriginServedElsewhere('https://leyden.example.org', 'other.example')).toBe(false);
+		expect(localOriginServedElsewhere(undefined, 'leyden.example.org')).toBe(false);
+		expect(localOriginServedElsewhere('http://localhost:3000', null)).toBe(false);
+		expect(localOriginServedElsewhere('http://localhost:3000', 'bad host/')).toBe(false);
+	});
+});
 
 const attacker = new URL('https://evil.example/auth/request');
 

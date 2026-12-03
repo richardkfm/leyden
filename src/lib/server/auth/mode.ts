@@ -25,3 +25,24 @@ export function linkOrigin(url: URL, env: Env = process.env, viteDev: boolean = 
 	}
 	return isDevOrTest(env, viteDev) ? url.origin : null;
 }
+
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+function hostname(value: string): string | null {
+	try {
+		return new URL(value).hostname;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * True when ORIGIN is a loopback address (the compose default) but a request came in under another
+ * host name: the site is served elsewhere while sign-in links still point at localhost.
+ */
+export function localOriginServedElsewhere(origin: string | undefined, hostHeader: string | null): boolean {
+	if (!origin || !hostHeader) return false;
+	const configured = hostname(origin);
+	const requested = hostname(`http://${hostHeader}`);
+	return configured !== null && requested !== null && LOOPBACK.has(configured) && !LOOPBACK.has(requested);
+}

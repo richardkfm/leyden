@@ -4,7 +4,8 @@ services:
     ports:
       - "${PORT:-3000}:3000"
     environment:
-      # Public address of the site; sign-in links in emails point here. Required in production.
+      # Public address of the site; sign-in links in emails point here. The default only suits
+      # http://localhost; the server logs a warning when it is reached under another host name.
       ORIGIN: "${ORIGIN:-http://localhost:3000}"
       DATABASE_URL: "postgres://leyden:${POSTGRES_PASSWORD:-leyden}@db:5432/leyden"
       # Your SMTP server. For local sign-in without one, add compose.mail.yaml (Mailpit).

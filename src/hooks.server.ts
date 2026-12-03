@@ -2,6 +2,7 @@ import { building } from '$app/env';
 import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
 import { sessionUser } from '#lib/server/auth/index.ts';
 import { clearSessionCookie } from '#lib/server/auth/cookie.ts';
+import { localOriginServedElsewhere } from '#lib/server/auth/mode.ts';
 import { SESSION_COOKIE } from '#lib/server/auth/token.ts';
 import { accountsEnabled, ensureMigrated } from '#lib/server/db/index.ts';
 import { logError, logRequestError } from '#lib/server/errorlog.ts';
@@ -16,7 +17,16 @@ export const init: ServerInit = async () => {
 	}
 };
 
+let warnedOrigin = false;
+
 export const handle: Handle = async ({ event, resolve }) => {
+	if (!warnedOrigin && localOriginServedElsewhere(process.env['ORIGIN'], event.request.headers.get('host'))) {
+		warnedOrigin = true;
+		console.warn(
+			`[config] ORIGIN is ${process.env['ORIGIN']}, but requests arrive under another host name. ` +
+				'Sign-in links and CSRF checks use ORIGIN: set it to the public URL of this site.'
+		);
+	}
 	event.locals.user = null;
 	const secret = event.cookies.get(SESSION_COOKIE);
 	if (accountsEnabled && secret) {
