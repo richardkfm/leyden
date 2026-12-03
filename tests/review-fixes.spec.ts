@@ -9,3 +9,17 @@ test.describe('home page country parameter', () => {
 		});
 	}
 });
+
+test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
+	await page.goto('/?country=276#map');
+	await expect(page.getByTestId('selected-name')).toHaveText('Germany');
+	await page.getByLabel('Choose a country').selectOption({ label: 'France' });
+	await expect(page.getByTestId('selected-name')).toHaveText('France');
+	await expect(page).toHaveURL(/[?&]country=250/);
+	await page.locator('h1 sup a').first().click();
+	await expect(page).toHaveURL(/#src-\d+$/);
+	await expect(page.getByTestId('selected-name')).toHaveText('France');
+	await page.goto('/companies');
+	await page.goBack();
+	await expect(page.getByTestId('selected-name')).toHaveText('France');
+});

@@ -1,6 +1,8 @@
 <script lang="ts">
+	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import Globe from '#lib/components/Globe.svelte';
 	import MixSection from '#lib/components/MixSection.svelte';
 	import PaceSection from '#lib/components/PaceSection.svelte';
@@ -10,16 +12,20 @@
 	let { data } = $props();
 
 	let lensKey: LensKey = $state('built');
-	const fromUrl = () => {
-		const c = page.url.searchParams.get('country');
-		return own(data.countries, c) ? c : null;
-	};
-	let selected = $state(fromUrl() ?? '156');
+	// A string, so it only changes when the search parameter does, not on hash changes such as #src-1.
+	const urlCountry = $derived(page.url.searchParams.get('country'));
+	let selected = $state(untrack(() => (own(data.countries, urlCountry) ? urlCountry! : '156')));
 	// Links such as /?country=276#map (from a company page) select that country.
 	$effect(() => {
-		const c = fromUrl();
-		if (c) selected = c;
+		const c = urlCountry;
+		if (c && own(data.countries, c)) untrack(() => (selected = c));
 	});
+	/** Selects a country and records it in the URL, so Back and Forward return to it. */
+	function choose(id: string) {
+		if (!own(data.countries, id)) return;
+		selected = id;
+		if (urlCountry !== id) replaceState(resolve(`/?country=${id}${page.url.hash}`), page.state);
+	}
 
 	const lens = $derived(LENSES.find((l) => l.key === lensKey)!);
 	const all = $derived(Object.values(data.countries));
@@ -112,7 +118,7 @@
 					<h2 class="serif" data-testid="selected-name">{country?.name ?? 'No data'}</h2>
 					<label class="meta pick">
 						<span class="visually-hidden">Choose a country</span>
-						<select bind:value={selected} aria-label="Choose a country">
+						<select value={selected} aria-label="Choose a country" onchange={(e) => choose(e.currentTarget.value)}>
 							{#each options as c (c.isoNum)}
 								<option value={c.isoNum}>{c.name}</option>
 							{/each}
@@ -139,7 +145,7 @@
 		</div>
 
 		<div class="visual">
-			<Globe {fillFor} {describe} {nameFor} {selected} onselect={(id) => own(data.countries, id) && (selected = id)} />
+			<Globe {fillFor} {describe} {nameFor} {selected} onselect={choose} />
 			<p class="meta note" data-testid="layer-source">
 				Drag to turn. Map: Natural Earth [{srcNum('natural-earth')}].
 				{#if layerSources.length}
