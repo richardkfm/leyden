@@ -269,6 +269,13 @@ test('the battery note keeps a readable line length', async ({ page }) => {
 	expect(width).toBeLessThanOrEqual(fontSize * 45);
 });
 
+test('watchlist horizon badges never break across lines', async ({ page }) => {
+	await page.goto('/companies');
+	const heights = await page.getByTestId('horizon-badge').evaluateAll((els) => els.map((e) => e.getClientRects().length));
+	expect(heights.length).toBeGreaterThan(5);
+	expect(heights.every((n) => n === 1)).toBe(true);
+});
+
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');

@@ -94,7 +94,9 @@
 							<a href={resolve('/companies/[ticker]', { ticker: c.ticker })}>
 								<span class="name">
 									<span class="serif">{c.name}</span>
-									<span class="meta small">{c.ticker} · {GROUP_LABELS[c.group]} ·&nbsp;</span><span class="badge" style:color={HORIZON_COLORS[hz]}>{HORIZON_LABELS[hz]}</span>
+									<span class="meta small">{c.ticker} · {GROUP_LABELS[c.group]}</span>
+									<!-- The separator sits inside the badge, so the label never wraps on its own or breaks in two. -->
+									<span class="badge" data-testid="horizon-badge"><span class="meta small">· </span><span style:color={HORIZON_COLORS[hz]}>{HORIZON_LABELS[hz]}</span></span>
 								</span>
 								<Sparkline values={data.sparks[c.ticker]} color={ch >= 0 ? C.up : C.down} />
 								<span class="px">
@@ -223,6 +225,7 @@
 	.badge {
 		font-size: 11px;
 		font-weight: 700;
+		white-space: nowrap;
 	}
 	.px {
 		text-align: right;
