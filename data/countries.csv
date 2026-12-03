@@ -1,0 +1,539 @@
+iso3,iso_num,name,metric,year,value,unit,source_id
+AFG,004,Afghanistan,added,2025,0.02,GW,irena-stat-2026
+AFG,004,Afghanistan,built,2025,0.554,GW,irena-stat-2026
+ALB,008,Albania,added,2025,0.22,GW,irena-stat-2026
+ALB,008,Albania,built,2025,3.497,GW,irena-stat-2026
+ALB,008,Albania,demand,2025,10.95,% a year,ember-yearly-2026
+DZA,012,Algeria,added,2025,0,GW,irena-stat-2026
+DZA,012,Algeria,built,2025,0.601,GW,irena-stat-2026
+ASM,016,American Samoa,added,2025,0,GW,irena-stat-2026
+ASM,016,American Samoa,built,2025,0.007,GW,irena-stat-2026
+AND,020,Andorra,added,2025,0.003,GW,irena-stat-2026
+AND,020,Andorra,built,2025,0.061,GW,irena-stat-2026
+AGO,024,Angola,added,2025,0.023,GW,irena-stat-2026
+AGO,024,Angola,built,2025,4.165,GW,irena-stat-2026
+AIA,660,Anguilla,added,2025,0,GW,irena-stat-2026
+AIA,660,Anguilla,built,2025,0.002,GW,irena-stat-2026
+ATG,028,Antigua and Barbuda,added,2025,0,GW,irena-stat-2026
+ATG,028,Antigua and Barbuda,built,2025,0.016,GW,irena-stat-2026
+ARG,032,Argentina,added,2025,1.081,GW,irena-stat-2026
+ARG,032,Argentina,built,2025,16.717,GW,irena-stat-2026
+ARG,032,Argentina,demand,2025,0.14,% a year,ember-yearly-2026
+ARM,051,Armenia,added,2025,0.205,GW,irena-stat-2026
+ARM,051,Armenia,built,2025,2.045,GW,irena-stat-2026
+ARM,051,Armenia,demand,2025,-8.46,% a year,ember-yearly-2026
+ABW,533,Aruba,added,2025,-0.01,GW,irena-stat-2026
+ABW,533,Aruba,built,2025,0.036,GW,irena-stat-2026
+AUS,036,Australia,added,2025,5.792,GW,irena-stat-2026
+AUS,036,Australia,built,2025,65.512,GW,irena-stat-2026
+AUS,036,Australia,demand,2025,0.71,% a year,ember-yearly-2026
+AUT,040,Austria,added,2025,2.197,GW,irena-stat-2026
+AUT,040,Austria,built,2025,31.531,GW,irena-stat-2026
+AUT,040,Austria,demand,2025,7.88,% a year,ember-yearly-2026
+AZE,031,Azerbaijan,added,2025,0.034,GW,irena-stat-2026
+AZE,031,Azerbaijan,built,2025,1.826,GW,irena-stat-2026
+AZE,031,Azerbaijan,demand,2025,-1.19,% a year,ember-yearly-2026
+BHS,044,Bahamas,added,2025,0,GW,irena-stat-2026
+BHS,044,Bahamas,built,2025,0.023,GW,irena-stat-2026
+BHR,048,Bahrain,added,2025,0.046,GW,irena-stat-2026
+BHR,048,Bahrain,built,2025,0.115,GW,irena-stat-2026
+BGD,050,Bangladesh,added,2025,0.3,GW,irena-stat-2026
+BGD,050,Bangladesh,built,2025,1.484,GW,irena-stat-2026
+BGD,050,Bangladesh,demand,2025,6.09,% a year,ember-yearly-2026
+BRB,052,Barbados,added,2025,0,GW,irena-stat-2026
+BRB,052,Barbados,built,2025,0.071,GW,irena-stat-2026
+BLR,112,Belarus,added,2025,0.012,GW,irena-stat-2026
+BLR,112,Belarus,built,2025,0.586,GW,irena-stat-2026
+BLR,112,Belarus,demand,2025,-0.66,% a year,ember-yearly-2026
+BEL,056,Belgium,added,2025,1.092,GW,irena-stat-2026
+BEL,056,Belgium,built,2025,17.085,GW,irena-stat-2026
+BEL,056,Belgium,demand,2025,-0.97,% a year,ember-yearly-2026
+BLZ,084,Belize,added,2025,0,GW,irena-stat-2026
+BLZ,084,Belize,built,2025,0.098,GW,irena-stat-2026
+BEN,204,Benin,added,2025,0,GW,irena-stat-2026
+BEN,204,Benin,built,2025,0.036,GW,irena-stat-2026
+BES,535,BES Islands,added,2025,0.002,GW,irena-stat-2026
+BES,535,BES Islands,built,2025,0.035,GW,irena-stat-2026
+BTN,064,Bhutan,added,2025,1.056,GW,irena-stat-2026
+BTN,064,Bhutan,built,2025,3.512,GW,irena-stat-2026
+BOL,068,Bolivia,added,2025,0.014,GW,irena-stat-2026
+BOL,068,Bolivia,built,2025,1.311,GW,irena-stat-2026
+BOL,068,Bolivia,demand,2025,0.67,% a year,ember-yearly-2026
+BIH,070,Bosnia Herzegovina,added,2025,0.362,GW,irena-stat-2026
+BIH,070,Bosnia Herzegovina,built,2025,3.076,GW,irena-stat-2026
+BIH,070,Bosnia Herzegovina,demand,2025,-5.56,% a year,ember-yearly-2026
+BWA,072,Botswana,added,2025,0.103,GW,irena-stat-2026
+BWA,072,Botswana,built,2025,0.169,GW,irena-stat-2026
+BRA,076,Brazil,added,2025,14.38,GW,irena-stat-2026
+BRA,076,Brazil,built,2025,228.197,GW,irena-stat-2026
+BRA,076,Brazil,demand,2025,1.62,% a year,ember-yearly-2026
+BRN,096,Brunei Darussalam,added,2025,0.001,GW,irena-stat-2026
+BRN,096,Brunei Darussalam,built,2025,0.006,GW,irena-stat-2026
+BGR,100,Bulgaria,added,2025,1.35,GW,irena-stat-2026
+BGR,100,Bulgaria,built,2025,9.261,GW,irena-stat-2026
+BGR,100,Bulgaria,demand,2025,-1.43,% a year,ember-yearly-2026
+BFA,854,Burkina Faso,added,2025,0,GW,irena-stat-2026
+BFA,854,Burkina Faso,built,2025,0.251,GW,irena-stat-2026
+BDI,108,Burundi,added,2025,0.101,GW,irena-stat-2026
+BDI,108,Burundi,built,2025,0.178,GW,irena-stat-2026
+CPV,132,Cabo Verde,added,2025,0.015,GW,irena-stat-2026
+CPV,132,Cabo Verde,built,2025,0.073,GW,irena-stat-2026
+KHM,116,Cambodia,added,2025,0.515,GW,irena-stat-2026
+KHM,116,Cambodia,built,2025,3.356,GW,irena-stat-2026
+KHM,116,Cambodia,demand,2025,11.95,% a year,ember-yearly-2026
+CMR,120,Cameroon,added,2025,0,GW,irena-stat-2026
+CMR,120,Cameroon,built,2025,1.5,GW,irena-stat-2026
+CAN,124,Canada,added,2025,1.029,GW,irena-stat-2026
+CAN,124,Canada,built,2025,110.391,GW,irena-stat-2026
+CAN,124,Canada,demand,2025,3.71,% a year,ember-yearly-2026
+CYM,136,Cayman Islands,added,2025,0,GW,irena-stat-2026
+CYM,136,Cayman Islands,built,2025,0.015,GW,irena-stat-2026
+CAF,140,Central African Republic,added,2025,0,GW,irena-stat-2026
+CAF,140,Central African Republic,built,2025,0.059,GW,irena-stat-2026
+TCD,148,Chad,added,2025,0.109,GW,irena-stat-2026
+TCD,148,Chad,built,2025,0.114,GW,irena-stat-2026
+CHL,152,Chile,added,2025,2.711,GW,irena-stat-2026
+CHL,152,Chile,built,2025,26.374,GW,irena-stat-2026
+CHL,152,Chile,demand,2025,-0.14,% a year,ember-yearly-2026
+CHN,156,China,added,2025,440.06,GW,irena-stat-2026
+CHN,156,China,built,2025,2258.016,GW,irena-stat-2026
+CHN,156,China,demand,2025,4.78,% a year,ember-yearly-2026
+COL,170,Colombia,added,2025,0.335,GW,irena-stat-2026
+COL,170,Colombia,built,2025,15.398,GW,irena-stat-2026
+COL,170,Colombia,demand,2025,3.09,% a year,ember-yearly-2026
+COM,174,Comoros,added,2025,0.006,GW,irena-stat-2026
+COM,174,Comoros,built,2025,0.011,GW,irena-stat-2026
+COG,178,Congo,added,2025,0,GW,irena-stat-2026
+COG,178,Congo,built,2025,0.227,GW,irena-stat-2026
+COD,180,Congo (DRC),added,2025,0,GW,irena-stat-2026
+COD,180,Congo (DRC),built,2025,3.289,GW,irena-stat-2026
+COK,184,Cook Islands (the),added,2025,0,GW,irena-stat-2026
+COK,184,Cook Islands (the),built,2025,0.006,GW,irena-stat-2026
+CRI,188,Costa Rica,added,2025,0.033,GW,irena-stat-2026
+CRI,188,Costa Rica,built,2025,3.205,GW,irena-stat-2026
+CRI,188,Costa Rica,demand,2025,12.13,% a year,ember-yearly-2026
+CIV,384,Cote d'Ivoire,added,2025,0,GW,irena-stat-2026
+CIV,384,Cote d'Ivoire,built,2025,1.029,GW,irena-stat-2026
+HRV,191,Croatia,added,2025,0.489,GW,irena-stat-2026
+HRV,191,Croatia,built,2025,5.051,GW,irena-stat-2026
+HRV,191,Croatia,demand,2025,2.05,% a year,ember-yearly-2026
+CUB,192,Cuba,added,2025,0.175,GW,irena-stat-2026
+CUB,192,Cuba,built,2025,1.091,GW,irena-stat-2026
+CUW,531,Curacao,added,2025,0,GW,irena-stat-2026
+CUW,531,Curacao,built,2025,0.084,GW,irena-stat-2026
+CYP,196,Cyprus,added,2025,0.122,GW,irena-stat-2026
+CYP,196,Cyprus,built,2025,1.042,GW,irena-stat-2026
+CYP,196,Cyprus,demand,2025,-0.03,% a year,ember-yearly-2026
+CZE,203,Czechia,added,2025,0.562,GW,irena-stat-2026
+CZE,203,Czechia,built,2025,6.88,GW,irena-stat-2026
+CZE,203,Czechia,demand,2025,2.91,% a year,ember-yearly-2026
+DNK,208,Denmark,added,2025,1.128,GW,irena-stat-2026
+DNK,208,Denmark,built,2025,14.561,GW,irena-stat-2026
+DNK,208,Denmark,demand,2025,4.41,% a year,ember-yearly-2026
+DJI,262,Djibouti,added,2025,0,GW,irena-stat-2026
+DJI,262,Djibouti,built,2025,0.081,GW,irena-stat-2026
+DMA,212,Dominica,added,2025,0,GW,irena-stat-2026
+DMA,212,Dominica,built,2025,0.009,GW,irena-stat-2026
+DOM,214,Dominican Republic,added,2025,0.71,GW,irena-stat-2026
+DOM,214,Dominican Republic,built,2025,3.274,GW,irena-stat-2026
+DOM,214,Dominican Republic,demand,2025,6.64,% a year,ember-yearly-2026
+ECU,218,Ecuador,added,2025,0.018,GW,irena-stat-2026
+ECU,218,Ecuador,built,2025,5.759,GW,irena-stat-2026
+ECU,218,Ecuador,demand,2025,9.97,% a year,ember-yearly-2026
+EGY,818,Egypt,added,2025,1.542,GW,irena-stat-2026
+EGY,818,Egypt,built,2025,9.258,GW,irena-stat-2026
+EGY,818,Egypt,demand,2025,1.69,% a year,ember-yearly-2026
+SLV,222,El Salvador,added,2025,0,GW,irena-stat-2026
+SLV,222,El Salvador,built,2025,1.95,GW,irena-stat-2026
+SLV,222,El Salvador,demand,2025,2.75,% a year,ember-yearly-2026
+GNQ,226,Equatorial Guinea,added,2025,0,GW,irena-stat-2026
+GNQ,226,Equatorial Guinea,built,2025,0.127,GW,irena-stat-2026
+ERI,232,Eritrea,added,2025,0,GW,irena-stat-2026
+ERI,232,Eritrea,built,2025,0.026,GW,irena-stat-2026
+EST,233,Estonia,added,2025,0.119,GW,irena-stat-2026
+EST,233,Estonia,built,2025,2.684,GW,irena-stat-2026
+EST,233,Estonia,demand,2025,-3.49,% a year,ember-yearly-2026
+SWZ,748,Eswatini,added,2025,0,GW,irena-stat-2026
+SWZ,748,Eswatini,built,2025,0.197,GW,irena-stat-2026
+ETH,231,Ethiopia,added,2025,4.093,GW,irena-stat-2026
+ETH,231,Ethiopia,built,2025,10.082,GW,irena-stat-2026
+ETH,231,Ethiopia,demand,2025,32.56,% a year,ember-yearly-2026
+FLK,238,Falkland Islands (Malvinas),added,2025,0,GW,irena-stat-2026
+FLK,238,Falkland Islands (Malvinas),built,2025,0.003,GW,irena-stat-2026
+FRO,234,Faroe Islands,added,2025,0.001,GW,irena-stat-2026
+FRO,234,Faroe Islands,built,2025,0.11,GW,irena-stat-2026
+FJI,242,Fiji,added,2025,0,GW,irena-stat-2026
+FJI,242,Fiji,built,2025,0.227,GW,irena-stat-2026
+FIN,246,Finland,added,2025,1.39,GW,irena-stat-2026
+FIN,246,Finland,built,2025,17.943,GW,irena-stat-2026
+FIN,246,Finland,demand,2025,2.77,% a year,ember-yearly-2026
+FRA,250,France,added,2025,7.218,GW,irena-stat-2026
+FRA,250,France,built,2025,83.848,GW,irena-stat-2026
+FRA,250,France,demand,2025,1.28,% a year,ember-yearly-2026
+GUF,254,French Guiana,added,2025,0.001,GW,irena-stat-2026
+GUF,254,French Guiana,built,2025,0.209,GW,irena-stat-2026
+PYF,258,French Polynesia,added,2025,0,GW,irena-stat-2026
+PYF,258,French Polynesia,built,2025,0.13,GW,irena-stat-2026
+GAB,266,Gabon,added,2025,0,GW,irena-stat-2026
+GAB,266,Gabon,built,2025,0.332,GW,irena-stat-2026
+GMB,270,Gambia,added,2025,0,GW,irena-stat-2026
+GMB,270,Gambia,built,2025,0.026,GW,irena-stat-2026
+GEO,268,Georgia,added,2025,0.279,GW,irena-stat-2026
+GEO,268,Georgia,built,2025,3.853,GW,irena-stat-2026
+GEO,268,Georgia,demand,2025,4.94,% a year,ember-yearly-2026
+DEU,276,Germany,added,2025,21.47,GW,irena-stat-2026
+DEU,276,Germany,built,2025,200.902,GW,irena-stat-2026
+DEU,276,Germany,demand,2025,-0.3,% a year,ember-yearly-2026
+GHA,288,Ghana,added,2025,0,GW,irena-stat-2026
+GHA,288,Ghana,built,2025,1.778,GW,irena-stat-2026
+GRC,300,Greece,added,2025,2.634,GW,irena-stat-2026
+GRC,300,Greece,built,2025,20.456,GW,irena-stat-2026
+GRC,300,Greece,demand,2025,-3.35,% a year,ember-yearly-2026
+GRL,304,Greenland,added,2025,0,GW,irena-stat-2026
+GRL,304,Greenland,built,2025,0.093,GW,irena-stat-2026
+GRD,308,Grenada,added,2025,0,GW,irena-stat-2026
+GRD,308,Grenada,built,2025,0.004,GW,irena-stat-2026
+GLP,312,Guadeloupe,added,2025,0.01,GW,irena-stat-2026
+GLP,312,Guadeloupe,built,2025,0.238,GW,irena-stat-2026
+GUM,316,Guam,added,2025,0,GW,irena-stat-2026
+GUM,316,Guam,built,2025,0.105,GW,irena-stat-2026
+GTM,320,Guatemala,added,2025,0,GW,irena-stat-2026
+GTM,320,Guatemala,built,2025,2.704,GW,irena-stat-2026
+GIN,324,Guinea,added,2025,0,GW,irena-stat-2026
+GIN,324,Guinea,built,2025,0.832,GW,irena-stat-2026
+GNB,624,Guinea-Bissau,added,2025,0,GW,irena-stat-2026
+GNB,624,Guinea-Bissau,built,2025,0.003,GW,irena-stat-2026
+GUY,328,Guyana,added,2025,0.019,GW,irena-stat-2026
+GUY,328,Guyana,built,2025,0.088,GW,irena-stat-2026
+HTI,332,Haiti,added,2025,0.005,GW,irena-stat-2026
+HTI,332,Haiti,built,2025,0.087,GW,irena-stat-2026
+HND,340,Honduras,added,2025,0.085,GW,irena-stat-2026
+HND,340,Honduras,built,2025,2.054,GW,irena-stat-2026
+HKG,344,Hong Kong (SAR of China),added,2025,0.016,GW,irena-stat-2026
+HKG,344,Hong Kong (SAR of China),built,2025,0.485,GW,irena-stat-2026
+HUN,348,Hungary,added,2025,1.011,GW,irena-stat-2026
+HUN,348,Hungary,built,2025,9.201,GW,irena-stat-2026
+HUN,348,Hungary,demand,2025,0.87,% a year,ember-yearly-2026
+ISL,352,Iceland,added,2025,0,GW,irena-stat-2026
+ISL,352,Iceland,built,2025,2.93,GW,irena-stat-2026
+ISL,352,Iceland,demand,2025,-4.12,% a year,ember-yearly-2026
+IND,356,India,added,2025,45.994,GW,irena-stat-2026
+IND,356,India,built,2025,250.498,GW,irena-stat-2026
+IND,356,India,demand,2025,2.13,% a year,ember-yearly-2026
+IDN,360,Indonesia,added,2025,1.314,GW,irena-stat-2026
+IDN,360,Indonesia,built,2025,15.18,GW,irena-stat-2026
+IDN,360,Indonesia,demand,2025,4.12,% a year,ember-yearly-2026
+IRN,364,Iran,added,2025,1.002,GW,irena-stat-2026
+IRN,364,Iran,built,2025,13.963,GW,irena-stat-2026
+IRN,364,Iran,demand,2025,0.8,% a year,ember-yearly-2026
+IRQ,368,Iraq,added,2025,0.022,GW,irena-stat-2026
+IRQ,368,Iraq,built,2025,1.621,GW,irena-stat-2026
+IRL,372,Ireland,added,2025,1.19,GW,irena-stat-2026
+IRL,372,Ireland,built,2025,8.063,GW,irena-stat-2026
+IRL,372,Ireland,demand,2025,3.26,% a year,ember-yearly-2026
+ISR,376,Israel,added,2025,1.758,GW,irena-stat-2026
+ISR,376,Israel,built,2025,7.763,GW,irena-stat-2026
+ISR,376,Israel,demand,2025,2.3,% a year,ember-yearly-2026
+ITA,380,Italy,added,2025,6.436,GW,irena-stat-2026
+ITA,380,Italy,built,2025,78.278,GW,irena-stat-2026
+ITA,380,Italy,demand,2025,-2.03,% a year,ember-yearly-2026
+JAM,388,Jamaica,added,2025,0,GW,irena-stat-2026
+JAM,388,Jamaica,built,2025,0.281,GW,irena-stat-2026
+JPN,392,Japan,added,2025,4.135,GW,irena-stat-2026
+JPN,392,Japan,built,2025,134.949,GW,irena-stat-2026
+JPN,392,Japan,demand,2025,1.22,% a year,ember-yearly-2026
+JOR,400,Jordan,added,2025,0,GW,irena-stat-2026
+JOR,400,Jordan,built,2025,2.843,GW,irena-stat-2026
+KAZ,398,Kazakhstan,added,2025,0.523,GW,irena-stat-2026
+KAZ,398,Kazakhstan,built,2025,6.084,GW,irena-stat-2026
+KAZ,398,Kazakhstan,demand,2025,4.71,% a year,ember-yearly-2026
+KEN,404,Kenya,added,2025,-0.014,GW,irena-stat-2026
+KEN,404,Kenya,built,2025,2.979,GW,irena-stat-2026
+KEN,404,Kenya,demand,2025,7.74,% a year,ember-yearly-2026
+KIR,296,Kiribati,added,2025,0,GW,irena-stat-2026
+KIR,296,Kiribati,built,2025,0.004,GW,irena-stat-2026
+KWT,414,Kuwait,added,2025,0,GW,irena-stat-2026
+KWT,414,Kuwait,built,2025,0.114,GW,irena-stat-2026
+KWT,414,Kuwait,demand,2025,-3.12,% a year,ember-yearly-2026
+KGZ,417,Kyrgyzstan,added,2025,0.214,GW,irena-stat-2026
+KGZ,417,Kyrgyzstan,built,2025,3.527,GW,irena-stat-2026
+KGZ,417,Kyrgyzstan,demand,2025,-14.91,% a year,ember-yearly-2026
+LAO,418,Lao PDR,added,2025,2.318,GW,irena-stat-2026
+LAO,418,Lao PDR,built,2025,12.688,GW,irena-stat-2026
+LVA,428,Latvia,added,2025,0.25,GW,irena-stat-2026
+LVA,428,Latvia,built,2025,2.755,GW,irena-stat-2026
+LVA,428,Latvia,demand,2025,2.91,% a year,ember-yearly-2026
+LBN,422,Lebanon,added,2025,0.424,GW,irena-stat-2026
+LBN,422,Lebanon,built,2025,1.797,GW,irena-stat-2026
+LSO,426,Lesotho,added,2025,0,GW,irena-stat-2026
+LSO,426,Lesotho,built,2025,0.104,GW,irena-stat-2026
+LBR,430,Liberia,added,2025,0.002,GW,irena-stat-2026
+LBR,430,Liberia,built,2025,0.099,GW,irena-stat-2026
+LBY,434,Libya,added,2025,0.001,GW,irena-stat-2026
+LBY,434,Libya,built,2025,0.009,GW,irena-stat-2026
+LTU,440,Lithuania,added,2025,1.427,GW,irena-stat-2026
+LTU,440,Lithuania,built,2025,6.121,GW,irena-stat-2026
+LTU,440,Lithuania,demand,2025,-2.77,% a year,ember-yearly-2026
+LUX,442,Luxembourg,added,2025,0.245,GW,irena-stat-2026
+LUX,442,Luxembourg,built,2025,1.133,GW,irena-stat-2026
+LUX,442,Luxembourg,demand,2025,-1.96,% a year,ember-yearly-2026
+MDG,450,Madagascar,added,2025,0.004,GW,irena-stat-2026
+MDG,450,Madagascar,built,2025,0.256,GW,irena-stat-2026
+MWI,454,Malawi,added,2025,0,GW,irena-stat-2026
+MWI,454,Malawi,built,2025,0.516,GW,irena-stat-2026
+MYS,458,Malaysia,added,2025,0,GW,irena-stat-2026
+MYS,458,Malaysia,built,2025,10.286,GW,irena-stat-2026
+MYS,458,Malaysia,demand,2025,0.34,% a year,ember-yearly-2026
+MDV,462,Maldives,added,2025,0.006,GW,irena-stat-2026
+MDV,462,Maldives,built,2025,0.076,GW,irena-stat-2026
+MLI,466,Mali,added,2025,0,GW,irena-stat-2026
+MLI,466,Mali,built,2025,0.633,GW,irena-stat-2026
+MLT,470,Malta,added,2025,0.012,GW,irena-stat-2026
+MLT,470,Malta,built,2025,0.254,GW,irena-stat-2026
+MLT,470,Malta,demand,2025,3.1,% a year,ember-yearly-2026
+MHL,584,Marshall Is,added,2025,0,GW,irena-stat-2026
+MHL,584,Marshall Is,built,2025,0.003,GW,irena-stat-2026
+MTQ,474,Martinique,added,2025,0.007,GW,irena-stat-2026
+MTQ,474,Martinique,built,2025,0.182,GW,irena-stat-2026
+MRT,478,Mauritania,added,2025,0.012,GW,irena-stat-2026
+MRT,478,Mauritania,built,2025,0.306,GW,irena-stat-2026
+MUS,480,Mauritius,added,2025,0,GW,irena-stat-2026
+MUS,480,Mauritius,built,2025,0.318,GW,irena-stat-2026
+MYT,175,Mayotte,added,2025,0,GW,irena-stat-2026
+MYT,175,Mayotte,built,2025,0.031,GW,irena-stat-2026
+MEX,484,Mexico,added,2025,0.937,GW,irena-stat-2026
+MEX,484,Mexico,built,2025,35.168,GW,irena-stat-2026
+MEX,484,Mexico,demand,2025,0.43,% a year,ember-yearly-2026
+FSM,583,Micronesia,added,2025,0,GW,irena-stat-2026
+FSM,583,Micronesia,built,2025,0.009,GW,irena-stat-2026
+MDA,498,Moldova,added,2025,0.399,GW,irena-stat-2026
+MDA,498,Moldova,built,2025,1.029,GW,irena-stat-2026
+MDA,498,Moldova,demand,2025,-5.99,% a year,ember-yearly-2026
+MNG,496,Mongolia,added,2025,0.046,GW,irena-stat-2026
+MNG,496,Mongolia,built,2025,0.374,GW,irena-stat-2026
+MNG,496,Mongolia,demand,2025,10.77,% a year,ember-yearly-2026
+MNE,499,Montenegro,added,2025,0.036,GW,irena-stat-2026
+MNE,499,Montenegro,built,2025,0.923,GW,irena-stat-2026
+MNE,499,Montenegro,demand,2025,2,% a year,ember-yearly-2026
+MSR,500,Montserrat,added,2025,0,GW,irena-stat-2026
+MSR,500,Montserrat,built,2025,0.001,GW,irena-stat-2026
+MAR,504,Morocco,added,2025,0.192,GW,irena-stat-2026
+MAR,504,Morocco,built,2025,4.851,GW,irena-stat-2026
+MAR,504,Morocco,demand,2025,8.52,% a year,ember-yearly-2026
+MOZ,508,Mozambique,added,2025,0,GW,irena-stat-2026
+MOZ,508,Mozambique,built,2025,2.444,GW,irena-stat-2026
+MMR,104,Myanmar,added,2025,0.024,GW,irena-stat-2026
+MMR,104,Myanmar,built,2025,3.568,GW,irena-stat-2026
+NAM,516,Namibia,added,2025,0.149,GW,irena-stat-2026
+NAM,516,Namibia,built,2025,0.747,GW,irena-stat-2026
+NRU,520,Nauru,added,2025,0.006,GW,irena-stat-2026
+NRU,520,Nauru,built,2025,0.009,GW,irena-stat-2026
+NPL,524,Nepal,added,2025,0.559,GW,irena-stat-2026
+NPL,524,Nepal,built,2025,4.03,GW,irena-stat-2026
+NLD,528,Netherlands,added,2025,0.506,GW,irena-stat-2026
+NLD,528,Netherlands,built,2025,38.574,GW,irena-stat-2026
+NLD,528,Netherlands,demand,2025,2.43,% a year,ember-yearly-2026
+NCL,540,New Caledonia,added,2025,0.004,GW,irena-stat-2026
+NCL,540,New Caledonia,built,2025,0.359,GW,irena-stat-2026
+NZL,554,New Zealand,added,2025,0.242,GW,irena-stat-2026
+NZL,554,New Zealand,built,2025,9.088,GW,irena-stat-2026
+NZL,554,New Zealand,demand,2025,0.31,% a year,ember-yearly-2026
+NIC,558,Nicaragua,added,2025,0.069,GW,irena-stat-2026
+NIC,558,Nicaragua,built,2025,0.839,GW,irena-stat-2026
+NER,562,Niger,added,2025,0,GW,irena-stat-2026
+NER,562,Niger,built,2025,0.083,GW,irena-stat-2026
+NGA,566,Nigeria,added,2025,0.051,GW,irena-stat-2026
+NGA,566,Nigeria,built,2025,3.206,GW,irena-stat-2026
+NGA,566,Nigeria,demand,2025,16.9,% a year,ember-yearly-2026
+NIU,570,Niue,added,2025,0,GW,irena-stat-2026
+NIU,570,Niue,built,2025,0.002,GW,irena-stat-2026
+PRK,408,North Korea,added,2025,0.014,GW,irena-stat-2026
+PRK,408,North Korea,built,2025,5.128,GW,irena-stat-2026
+MKD,807,North Macedonia,added,2025,0.219,GW,irena-stat-2026
+MKD,807,North Macedonia,built,2025,1.894,GW,irena-stat-2026
+MKD,807,North Macedonia,demand,2025,2.88,% a year,ember-yearly-2026
+NOR,578,Norway,added,2025,0.216,GW,irena-stat-2026
+NOR,578,Norway,built,2025,40.801,GW,irena-stat-2026
+NOR,578,Norway,demand,2025,-0.35,% a year,ember-yearly-2026
+OMN,512,Oman,added,2025,1,GW,irena-stat-2026
+OMN,512,Oman,built,2025,1.722,GW,irena-stat-2026
+OMN,512,Oman,demand,2025,9.52,% a year,ember-yearly-2026
+PAK,586,Pakistan,added,2025,0,GW,irena-stat-2026
+PAK,586,Pakistan,built,2025,17.514,GW,irena-stat-2026
+PAK,586,Pakistan,demand,2025,12.75,% a year,ember-yearly-2026
+PLW,585,Palau,added,2025,0.003,GW,irena-stat-2026
+PLW,585,Palau,built,2025,0.023,GW,irena-stat-2026
+PSE,275,Palestine (State of),added,2025,0.005,GW,irena-stat-2026
+PSE,275,Palestine (State of),built,2025,0.309,GW,irena-stat-2026
+PAN,591,Panama,added,2025,0.23,GW,irena-stat-2026
+PAN,591,Panama,built,2025,3.261,GW,irena-stat-2026
+PNG,598,Papua New Guinea,added,2025,0.01,GW,irena-stat-2026
+PNG,598,Papua New Guinea,built,2025,0.394,GW,irena-stat-2026
+PRY,600,Paraguay,added,2025,0.002,GW,irena-stat-2026
+PRY,600,Paraguay,built,2025,8.849,GW,irena-stat-2026
+PRY,600,Paraguay,demand,2025,12.32,% a year,ember-yearly-2026
+PER,604,Peru,added,2025,1.069,GW,irena-stat-2026
+PER,604,Peru,built,2025,8.365,GW,irena-stat-2026
+PER,604,Peru,demand,2025,2,% a year,ember-yearly-2026
+POL,616,Poland,added,2025,4.213,GW,irena-stat-2026
+POL,616,Poland,built,2025,38.227,GW,irena-stat-2026
+POL,616,Poland,demand,2025,-0.21,% a year,ember-yearly-2026
+PRT,620,Portugal,added,2025,1.148,GW,irena-stat-2026
+PRT,620,Portugal,built,2025,21.66,GW,irena-stat-2026
+PRT,620,Portugal,demand,2025,4.57,% a year,ember-yearly-2026
+PRI,630,Puerto Rico,added,2025,0.398,GW,irena-stat-2026
+PRI,630,Puerto Rico,built,2025,1.591,GW,irena-stat-2026
+PRI,630,Puerto Rico,demand,2025,-0.79,% a year,ember-yearly-2026
+QAT,634,Qatar,added,2025,0.875,GW,irena-stat-2026
+QAT,634,Qatar,built,2025,1.699,GW,irena-stat-2026
+REU,638,Reunion,added,2025,0,GW,irena-stat-2026
+REU,638,Reunion,built,2025,0.922,GW,irena-stat-2026
+ROU,642,Romania,added,2025,2.22,GW,irena-stat-2026
+ROU,642,Romania,built,2025,16.3,GW,irena-stat-2026
+ROU,642,Romania,demand,2025,-3.69,% a year,ember-yearly-2026
+RUS,643,Russia,added,2025,0.619,GW,irena-stat-2026
+RUS,643,Russia,built,2025,57.386,GW,irena-stat-2026
+RUS,643,Russia,demand,2025,-1.27,% a year,ember-yearly-2026
+RWA,646,Rwanda,added,2025,-0.042,GW,irena-stat-2026
+RWA,646,Rwanda,built,2025,0.127,GW,irena-stat-2026
+KNA,659,Saint Kitts and Nevis,added,2025,0,GW,irena-stat-2026
+KNA,659,Saint Kitts and Nevis,built,2025,0.007,GW,irena-stat-2026
+LCA,662,Saint Lucia,added,2025,0.001,GW,irena-stat-2026
+LCA,662,Saint Lucia,built,2025,0.006,GW,irena-stat-2026
+VCT,670,Saint Vincent and the Grenadines,added,2025,0,GW,irena-stat-2026
+VCT,670,Saint Vincent and the Grenadines,built,2025,0.011,GW,irena-stat-2026
+WSM,882,Samoa,added,2025,0,GW,irena-stat-2026
+WSM,882,Samoa,built,2025,0.033,GW,irena-stat-2026
+STP,678,Sao Tome and Principe,added,2025,0.001,GW,irena-stat-2026
+STP,678,Sao Tome and Principe,built,2025,0.005,GW,irena-stat-2026
+SAU,682,Saudi Arabia,added,2025,5.731,GW,irena-stat-2026
+SAU,682,Saudi Arabia,built,2025,12.332,GW,irena-stat-2026
+SAU,682,Saudi Arabia,demand,2025,3.37,% a year,ember-yearly-2026
+SEN,686,Senegal,added,2025,0.143,GW,irena-stat-2026
+SEN,686,Senegal,built,2025,0.625,GW,irena-stat-2026
+SRB,688,Serbia,added,2025,0.337,GW,irena-stat-2026
+SRB,688,Serbia,built,2025,3.81,GW,irena-stat-2026
+SRB,688,Serbia,demand,2025,2.06,% a year,ember-yearly-2026
+SYC,690,Seychelles,added,2025,0,GW,irena-stat-2026
+SYC,690,Seychelles,built,2025,0.025,GW,irena-stat-2026
+SLE,694,Sierra Leone,added,2025,0.001,GW,irena-stat-2026
+SLE,694,Sierra Leone,built,2025,0.112,GW,irena-stat-2026
+SGP,702,Singapore,added,2025,0.19,GW,irena-stat-2026
+SGP,702,Singapore,built,2025,1.686,GW,irena-stat-2026
+SGP,702,Singapore,demand,2025,1.33,% a year,ember-yearly-2026
+SVK,703,Slovakia,added,2025,0.3,GW,irena-stat-2026
+SVK,703,Slovakia,built,2025,2.993,GW,irena-stat-2026
+SVK,703,Slovakia,demand,2025,0.61,% a year,ember-yearly-2026
+SVN,705,Slovenia,added,2025,0.116,GW,irena-stat-2026
+SVN,705,Slovenia,built,2025,2.781,GW,irena-stat-2026
+SVN,705,Slovenia,demand,2025,0.42,% a year,ember-yearly-2026
+SLB,090,Solomon Islands,added,2025,0.002,GW,irena-stat-2026
+SLB,090,Solomon Islands,built,2025,0.01,GW,irena-stat-2026
+SOM,706,Somalia,added,2025,0,GW,irena-stat-2026
+SOM,706,Somalia,built,2025,0.049,GW,irena-stat-2026
+ZAF,710,South Africa,added,2025,3.081,GW,irena-stat-2026
+ZAF,710,South Africa,built,2025,16.598,GW,irena-stat-2026
+ZAF,710,South Africa,demand,2025,-3.82,% a year,ember-yearly-2026
+SGS,239,South Georgia,added,2025,0,GW,irena-stat-2026
+SGS,239,South Georgia,built,2025,0,GW,irena-stat-2026
+KOR,410,South Korea,added,2025,3.788,GW,irena-stat-2026
+KOR,410,South Korea,built,2025,42.075,GW,irena-stat-2026
+KOR,410,South Korea,demand,2025,0.01,% a year,ember-yearly-2026
+SSD,728,South Sudan,added,2025,0.014,GW,irena-stat-2026
+SSD,728,South Sudan,built,2025,0.045,GW,irena-stat-2026
+ESP,724,Spain,added,2025,10.171,GW,irena-stat-2026
+ESP,724,Spain,built,2025,98.614,GW,irena-stat-2026
+ESP,724,Spain,demand,2025,1.79,% a year,ember-yearly-2026
+LKA,144,Sri Lanka,added,2025,0.928,GW,irena-stat-2026
+LKA,144,Sri Lanka,built,2025,4.793,GW,irena-stat-2026
+LKA,144,Sri Lanka,demand,2025,5.86,% a year,ember-yearly-2026
+BLM,652,St Barth,added,2025,0,GW,irena-stat-2026
+BLM,652,St Barth,built,2025,0.001,GW,irena-stat-2026
+SXM,534,St Maarten,added,2025,0,GW,irena-stat-2026
+SXM,534,St Maarten,built,2025,0,GW,irena-stat-2026
+MAF,663,St Martin,added,2025,0.015,GW,irena-stat-2026
+MAF,663,St Martin,built,2025,0.017,GW,irena-stat-2026
+SDN,729,Sudan,added,2025,0,GW,irena-stat-2026
+SDN,729,Sudan,built,2025,1.871,GW,irena-stat-2026
+SUR,740,Suriname,added,2025,0.023,GW,irena-stat-2026
+SUR,740,Suriname,built,2025,0.217,GW,irena-stat-2026
+SWE,752,Sweden,added,2025,1.25,GW,irena-stat-2026
+SWE,752,Sweden,built,2025,42.852,GW,irena-stat-2026
+SWE,752,Sweden,demand,2025,-1.5,% a year,ember-yearly-2026
+CHE,756,Switzerland,added,2025,1.379,GW,irena-stat-2026
+CHE,756,Switzerland,built,2025,25.315,GW,irena-stat-2026
+CHE,756,Switzerland,demand,2025,1.86,% a year,ember-yearly-2026
+SYR,760,Syria,added,2025,0.698,GW,irena-stat-2026
+SYR,760,Syria,built,2025,3.806,GW,irena-stat-2026
+TWN,158,Taiwan (China),added,2025,1.806,GW,irena-stat-2026
+TWN,158,Taiwan (China),built,2025,22.54,GW,irena-stat-2026
+TWN,158,Taiwan (China),demand,2025,-0.06,% a year,ember-yearly-2026
+TJK,762,Tajikistan,added,2025,0.104,GW,irena-stat-2026
+TJK,762,Tajikistan,built,2025,5.842,GW,irena-stat-2026
+TJK,762,Tajikistan,demand,2025,-3.76,% a year,ember-yearly-2026
+TZA,834,Tanzania (the United Republic of),added,2025,1.41,GW,irena-stat-2026
+TZA,834,Tanzania (the United Republic of),built,2025,2.88,GW,irena-stat-2026
+THA,764,Thailand,added,2025,3.412,GW,irena-stat-2026
+THA,764,Thailand,built,2025,16.018,GW,irena-stat-2026
+THA,764,Thailand,demand,2025,-4.94,% a year,ember-yearly-2026
+PHL,608,The Philippines,added,2025,1.114,GW,irena-stat-2026
+PHL,608,The Philippines,built,2025,10.432,GW,irena-stat-2026
+PHL,608,The Philippines,demand,2025,0.18,% a year,ember-yearly-2026
+TLS,626,Timor Leste,added,2025,0.001,GW,irena-stat-2026
+TLS,626,Timor Leste,built,2025,0.001,GW,irena-stat-2026
+TGO,768,Togo,added,2025,0.02,GW,irena-stat-2026
+TGO,768,Togo,built,2025,0.153,GW,irena-stat-2026
+TKL,772,Tokelau,added,2025,0,GW,irena-stat-2026
+TKL,772,Tokelau,built,2025,0.001,GW,irena-stat-2026
+TON,776,Tonga,added,2025,0,GW,irena-stat-2026
+TON,776,Tonga,built,2025,0.017,GW,irena-stat-2026
+TTO,780,Trinidad and Tobago,added,2025,0.092,GW,irena-stat-2026
+TTO,780,Trinidad and Tobago,built,2025,0.097,GW,irena-stat-2026
+TUN,788,Tunisia,added,2025,0.12,GW,irena-stat-2026
+TUN,788,Tunisia,built,2025,1.206,GW,irena-stat-2026
+TUN,788,Tunisia,demand,2025,5.03,% a year,ember-yearly-2026
+TUR,792,Türkiye,added,2025,7.214,GW,irena-stat-2026
+TUR,792,Türkiye,built,2025,76.3,GW,irena-stat-2026
+TUR,792,Türkiye,demand,2025,3.4,% a year,ember-yearly-2026
+TKM,795,Turkmenistan,added,2025,0,GW,irena-stat-2026
+TKM,795,Turkmenistan,built,2025,0.002,GW,irena-stat-2026
+TCA,796,Turks and Caicos Islands,added,2025,0,GW,irena-stat-2026
+TCA,796,Turks and Caicos Islands,built,2025,0.004,GW,irena-stat-2026
+TUV,798,Tuvalu,added,2025,0,GW,irena-stat-2026
+TUV,798,Tuvalu,built,2025,0.005,GW,irena-stat-2026
+UGA,800,Uganda,added,2025,0.006,GW,irena-stat-2026
+UGA,800,Uganda,built,2025,1.926,GW,irena-stat-2026
+UKR,804,Ukraine,added,2025,0.1,GW,irena-stat-2026
+UKR,804,Ukraine,built,2025,9.041,GW,irena-stat-2026
+ARE,784,United Arab Emirates,added,2025,1.154,GW,irena-stat-2026
+ARE,784,United Arab Emirates,built,2025,8.001,GW,irena-stat-2026
+ARE,784,United Arab Emirates,demand,2025,2.88,% a year,ember-yearly-2026
+GBR,826,United Kingdom,added,2025,3.802,GW,irena-stat-2026
+GBR,826,United Kingdom,built,2025,64.861,GW,irena-stat-2026
+GBR,826,United Kingdom,demand,2025,1.57,% a year,ember-yearly-2026
+USA,840,United States,added,2025,40.033,GW,irena-stat-2026
+USA,840,United States,built,2025,466.447,GW,irena-stat-2026
+USA,840,United States,demand,2025,2.89,% a year,ember-yearly-2026
+URY,858,Uruguay,added,2025,0.003,GW,irena-stat-2026
+URY,858,Uruguay,built,2025,4.131,GW,irena-stat-2026
+URY,858,Uruguay,demand,2025,1.81,% a year,ember-yearly-2026
+UZB,860,Uzbekistan,added,2025,3.947,GW,irena-stat-2026
+UZB,860,Uzbekistan,built,2025,10.027,GW,irena-stat-2026
+UZB,860,Uzbekistan,demand,2025,6.35,% a year,ember-yearly-2026
+VUT,548,Vanuatu,added,2025,0,GW,irena-stat-2026
+VUT,548,Vanuatu,built,2025,0.013,GW,irena-stat-2026
+VEN,862,Venezuela,added,2025,0,GW,irena-stat-2026
+VEN,862,Venezuela,built,2025,17.025,GW,irena-stat-2026
+VNM,704,Viet Nam,added,2025,1.657,GW,irena-stat-2026
+VNM,704,Viet Nam,built,2025,50.671,GW,irena-stat-2026
+VNM,704,Viet Nam,demand,2025,7.3,% a year,ember-yearly-2026
+VGB,092,Virgin Islands (British),added,2025,0.001,GW,irena-stat-2026
+VGB,092,Virgin Islands (British),built,2025,0.005,GW,irena-stat-2026
+VIR,850,Virgin Islands (U.S.),added,2025,0.022,GW,irena-stat-2026
+VIR,850,Virgin Islands (U.S.),built,2025,0.053,GW,irena-stat-2026
+YEM,887,Yemen,added,2025,0.053,GW,irena-stat-2026
+YEM,887,Yemen,built,2025,0.456,GW,irena-stat-2026
+ZMB,894,Zambia,added,2025,0.14,GW,irena-stat-2026
+ZMB,894,Zambia,built,2025,3.541,GW,irena-stat-2026
+ZWE,716,Zimbabwe,added,2025,0,GW,irena-stat-2026
+ZWE,716,Zimbabwe,built,2025,1.285,GW,irena-stat-2026
