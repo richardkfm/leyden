@@ -20,6 +20,8 @@
 	$effect(() => {
 		const c = urlCountry;
 		if (c && own(data.countries, c)) untrack(() => (selected = c));
+		// An unknown code would leave a shared link claiming a country the page does not show.
+		else if (c !== null) untrack(() => replaceState(resolve('/'), page.state));
 	});
 	/** Selects a country and records it in the URL (replacing the entry), so a reload or shared link keeps it. */
 	function choose(id: string) {

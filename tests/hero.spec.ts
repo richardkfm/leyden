@@ -105,3 +105,8 @@ test('page makes no third-party requests', async ({ page, baseURL }) => {
 	await page.waitForLoadState('networkidle');
 	expect(external).toEqual([]);
 });
+
+test('an unknown ?country= is removed from the address', async ({ page }) => {
+	await page.goto('/?country=abc');
+	await expect(page).toHaveURL(/\/$/);
+});
