@@ -234,6 +234,12 @@ test.describe('chart readouts on touch', () => {
 	});
 });
 
+test('the scenario axis ends just above the target', async ({ page }) => {
+	await page.goto('/#pace');
+	const ticks = await page.getByTestId('scenario-chart').locator('text.tick').allTextContents();
+	expect(ticks.filter((t) => t.endsWith('TW'))).toEqual(['0 TW', '3 TW', '6 TW', '9 TW', '12 TW']);
+});
+
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');

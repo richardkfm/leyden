@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { linear, linePath, niceTicks } from '#lib/chart.ts';
+	import { linear, linePath, ticksUpTo } from '#lib/chart.ts';
 	import { project, type Point } from '#lib/domain/scenario.ts';
 	import { C } from './palette.ts';
 
@@ -24,7 +24,8 @@
 	const first = $derived(history[0].year);
 	const proj = $derived(project(base, rate, target.year));
 	const need = $derived(project(base, required, target.year));
-	const yTicks = $derived(niceTicks(0, target.value * 1.1, 5));
+	// The axis ends at the first round value just above the target and the data (12 TW for 11.2 TW), so the curves use the height.
+	const yTicks = $derived(ticksUpTo(Math.max(target.value, ...history.map((p) => p.value)) * 1.03));
 	const yMax = $derived(yTicks[yTicks.length - 1]);
 	const x = $derived(linear([first, target.year], [m.l, w - m.r]));
 	const y = $derived(linear([0, yMax], [h - m.b, m.t]));
