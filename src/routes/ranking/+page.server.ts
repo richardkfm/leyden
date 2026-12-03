@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { histogram, type PublicRankingEntry } from '#lib/domain/ranking.ts';
+import { dataset } from '#lib/server/dataset.ts';
 import { accountSettings, type AccountSettings } from '#lib/server/account.ts';
 import { accountsEnabled } from '#lib/server/db/index.ts';
 import { logError } from '#lib/server/errorlog.ts';
@@ -17,7 +18,9 @@ export interface Viewer {
 
 export async function load({ locals }) {
 	const mock = marketInfo.mock;
-	if (!accountsEnabled) return { enabled: false, mock, top: [], count: 0, hist: histogram([]), viewer: null };
+	// The ranking measure comes from the company list and the market data provider.
+	const cite = { sources: dataset.sources, sourceIds: [...new Set(dataset.companies.map((c) => c.sourceId))], marketInfo };
+	if (!accountsEnabled) return { enabled: false, mock, top: [], count: 0, hist: histogram([]), viewer: null, ...cite };
 
 	// Only the top ten, the viewer's own entry and bin counts go to the page.
 	let entries: Awaited<ReturnType<typeof publicRanking>>;
@@ -49,6 +52,7 @@ export async function load({ locals }) {
 		top: entries.slice(0, 10),
 		count: entries.length,
 		hist: histogram(entries.map((e) => e.wattsPer1000Eur)),
-		viewer
+		viewer,
+		...cite
 	};
 }

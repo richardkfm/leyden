@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import Disclaimer from '#lib/components/Disclaimer.svelte';
 	import MockBadge from '#lib/components/MockBadge.svelte';
+	import SourceNote from '#lib/components/SourceNote.svelte';
 	import { AREA_COLOUR, AREA_LABEL, PRIVATE_MIX_COLOUR } from '#lib/area-style.ts';
 	import { AREAS } from '#lib/domain/lookthrough.ts';
 	import type { PublicRankingEntry } from '#lib/domain/ranking.ts';
@@ -79,6 +80,7 @@
 						<span class:first={i === 0} class:last={i === ticks.length - 1} style:left="{pct(t)}%">{fmt(t)}{t === data.hist.max ? '+ W' : ' W'}</span>
 					{/each}
 				</div>
+				<SourceNote sources={data.sources} ids={data.sourceIds} market={data.marketInfo} lead="Built watts per €1,000 of each public portfolio." />
 			</figure>
 
 			<div class="table" data-testid="ranking-table">
