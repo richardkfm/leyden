@@ -92,10 +92,10 @@ test('no horizontal scrolling and touch-sized buttons', async ({ page }) => {
 	}
 });
 
-test('page makes no third-party requests', async ({ page }) => {
+test('page makes no third-party requests', async ({ page, baseURL }) => {
 	const external: string[] = [];
 	page.on('request', (r) => {
-		if (!r.url().startsWith('http://localhost:4173')) external.push(r.url());
+		if (!r.url().startsWith(baseURL!)) external.push(r.url());
 	});
 	await page.reload();
 	await page.waitForLoadState('networkidle');
