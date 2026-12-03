@@ -346,6 +346,21 @@ test('the three portfolio column headings line up on desktop', async ({ page, is
 	expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2);
 });
 
+test('portfolio footnote links have a 24px tap area', async ({ page }) => {
+	await page.goto('/portfolio');
+	const links = page.locator('sup a');
+	await expect(links.first()).toBeVisible();
+	const ok = await links.evaluateAll((els) =>
+		els.map((a) => {
+			a.scrollIntoView({ block: 'center' });
+			const r = a.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+			return [[-11, 0], [11, 0], [0, -11], [0, 11]].every(([dx, dy]) => document.elementFromPoint(cx + dx, cy + dy) === a);
+		})
+	);
+	expect(ok.length).toBeGreaterThanOrEqual(4);
+	expect(ok.every(Boolean)).toBe(true);
+});
+
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');
