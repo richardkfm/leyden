@@ -112,6 +112,15 @@ test.describe('accounts', () => {
 		const { handle } = await signIn(page);
 		expect(handle).toMatch(/^member_[a-z0-9]{6}$/);
 		await expect(page.getByTestId('header-handle')).toHaveText(handle);
+		// The handle is a 44px target and marks /account as the current page.
+		expect((await page.getByTestId('header-handle').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+		await expect(page.getByTestId('header-handle')).toHaveAttribute('aria-current', 'page');
+		// Section rules span the page, as the nav rule does; only the content keeps a measure.
+		const navW = (await page.getByRole('navigation', { name: 'Sections' }).boundingBox())!.width;
+		for (const s of await page.locator('main section').all()) expect((await s.boundingBox())!.width).toBeGreaterThan(navW - 2);
+		// Each section has a kicker above its heading.
+		await expect(page.locator('main section > .kicker')).toHaveCount(4);
+		await expect(page.getByLabel('Name', { exact: true })).toHaveCSS('font-size', '16px');
 
 		const cookie = (await page.context().cookies()).find((c) => c.name === 'leyden_session')!;
 		expect(cookie.httpOnly).toBe(true);
