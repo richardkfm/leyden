@@ -17,6 +17,12 @@ per EUR 1,000 only; amounts, holdings and email are never shown). For a real
 server set `ORIGIN` (your public URL), `SMTP_URL`, `MAIL_FROM` and
 `POSTGRES_PASSWORD` in `.env`; see [CLAUDE.md](CLAUDE.md#accounts-phase-4).
 
+Behind a reverse proxy, also set `ADDRESS_HEADER=X-Forwarded-For` and
+`XFF_DEPTH` (the number of proxies in front of the app; usually `1`), and keep
+the app port reachable only through the proxy (e.g. `PORT=127.0.0.1:3000`).
+Otherwise every visitor seems to come from the proxy's address and all share
+one sign-in rate limit.
+
 Development: `npm install`, then `npm run dev`. See [CLAUDE.md](CLAUDE.md) for
 architecture, commands and the roadmap.
 
