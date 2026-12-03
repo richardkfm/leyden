@@ -42,6 +42,70 @@ test.describe('portfolio storage', () => {
 	});
 });
 
+test.describe('amount entry', () => {
+	const holdings = (page: Page) => page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem');
+	const addAmount = (page: Page) => page.getByLabel('Amount, €');
+	const addButton = (page: Page) => page.getByRole('button', { name: 'Add', exact: true });
+
+	test.beforeEach(async ({ page }) => {
+		await page.goto('/portfolio');
+		await expect(page.getByTestId('empty')).toBeVisible();
+	});
+
+	test('reads a decimal comma and grouped thousands', async ({ page }) => {
+		await addAmount(page).fill('12,5');
+		await addButton(page).click();
+		await expect(holdings(page)).toHaveCount(1);
+		await expect(holdings(page).first().getByRole('textbox')).toHaveValue('12.5');
+		await addAmount(page).fill('1.234,56');
+		await addButton(page).click();
+		await expect(holdings(page).first().getByRole('textbox')).toHaveValue('1247.06');
+	});
+
+	test('says why an amount was not added or was capped', async ({ page }) => {
+		await addAmount(page).fill('0.001');
+		await addButton(page).click();
+		await expect(page.getByTestId('add-msg')).toHaveText('The smallest amount is €0.01. Nothing was added.');
+		await addAmount(page).fill('12x');
+		await addButton(page).click();
+		await expect(page.getByTestId('add-msg')).toContainText('Enter the amount as a number');
+		await expect(holdings(page)).toHaveCount(0);
+		await addAmount(page).fill('2000000000');
+		await addButton(page).click();
+		await expect(page.getByTestId('add-msg')).toHaveText('Amounts are capped at €1,000,000,000 per holding, so €1,000,000,000 was added.');
+		await expect(holdings(page).first().getByRole('textbox')).toHaveValue('1000000000');
+	});
+
+	test('a rejected or clamped row amount shows what was saved', async ({ page }) => {
+		await addAmount(page).fill('100');
+		await addButton(page).click();
+		const field = holdings(page).first().getByRole('textbox');
+		await field.fill('-3');
+		await field.blur();
+		await expect(field).toHaveValue('100');
+		await expect(holdings(page).first().getByRole('alert')).toContainText('cannot be negative');
+		await field.fill('5000000000');
+		await field.blur();
+		await expect(field).toHaveValue('1000000000');
+		await expect(holdings(page).first().getByRole('alert')).toContainText('capped');
+		await expect(page.getByTestId('total')).toHaveText('€1,000,000,000');
+	});
+
+	test('switching currency keeps large amounts and does not drift', async ({ page }) => {
+		await addAmount(page).fill('1000000000');
+		await addButton(page).click();
+		await page.getByRole('button', { name: 'Remove' }).waitFor();
+		const currency = page.getByRole('group', { name: 'Currency' });
+		for (let i = 0; i < 3; i++) {
+			await currency.getByRole('button', { name: 'USD' }).click();
+			await expect(page.getByTestId('total')).not.toHaveText('$1,000,000,000');
+			await currency.getByRole('button', { name: 'EUR' }).click();
+			await expect(page.getByTestId('total')).toHaveText('€1,000,000,000');
+		}
+		await expect(holdings(page).first().getByRole('textbox')).toHaveValue('1000000000');
+	});
+});
+
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');

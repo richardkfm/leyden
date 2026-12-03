@@ -10,7 +10,13 @@ export interface Portfolio {
 
 export const DEFAULT_TARGETS: Record<Area, number> = { sol: 25, win: 20, sto: 20, grid: 15, own: 20 };
 export const MAX_HOLDINGS = 200;
+/** Largest amount a user can enter for one holding. */
 export const MAX_AMOUNT = 1e9;
+/**
+ * Largest amount a stored holding may have. Above MAX_AMOUNT because converting a capped amount to another
+ * currency is never capped again (that would lose money); twice the cap covers any EUR/USD rate.
+ */
+export const MAX_STORED_AMOUNT = 2 * MAX_AMOUNT;
 
 export function emptyPortfolio(): Portfolio {
 	return { currency: 'EUR', holdings: [], targets: { ...DEFAULT_TARGETS } };
@@ -20,7 +26,7 @@ function parseHolding(h: unknown): Holding | null {
 	if (!h || typeof h !== 'object') return null;
 	const { ticker, amount, label } = h as Record<string, unknown>;
 	if (typeof ticker !== 'string' || !/^[A-Z0-9.]{1,12}$/.test(ticker)) return null;
-	if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0 || amount > MAX_AMOUNT) return null;
+	if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0 || amount > MAX_STORED_AMOUNT) return null;
 	if (label !== undefined && (typeof label !== 'string' || label.length > 60)) return null;
 	return label === undefined ? { ticker, amount } : { ticker, amount, label };
 }

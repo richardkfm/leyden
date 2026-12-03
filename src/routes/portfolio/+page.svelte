@@ -91,6 +91,16 @@
 		importMsg = parts.join(', ') + '.';
 	}
 
+	function add(ticker: string, amount: number, label?: string): boolean {
+		let capped = false;
+		store.update((x) => {
+			const r = addHolding(x.holdings, label ? { ticker, amount, label } : { ticker, amount });
+			capped = r.capped;
+			return { ...x, holdings: r.list };
+		});
+		return capped;
+	}
+
 	function setCurrency(c: Currency) {
 		if (c === p.currency) return;
 		store.update((x) => ({ ...x, currency: c, holdings: convertHoldings(x.holdings, x.currency, c, perEur) }));
@@ -135,7 +145,7 @@
 					{companies}
 					{funds}
 					{importMsg}
-					onadd={(ticker, amount, label) => store.update((x) => ({ ...x, holdings: addHolding(x.holdings, label ? { ticker, amount, label } : { ticker, amount }) }))}
+					onadd={add}
 					onamount={(i, amount) => store.update((x) => ({ ...x, holdings: setAmount(x.holdings, i, amount) }))}
 					onremove={(i) => store.update((x) => ({ ...x, holdings: removeHolding(x.holdings, i) }))}
 					oncurrency={setCurrency}

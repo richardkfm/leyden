@@ -75,7 +75,7 @@ test('add, edit and remove holdings', async ({ page }) => {
 
 	await page.getByLabel('Amount, €').fill('0');
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
-	await expect(page.getByRole('alert')).toHaveText('Enter an amount above zero.');
+	await expect(page.getByRole('alert')).toHaveText('The smallest amount is €0.01. Nothing was added.');
 });
 
 test('currency switch converts amounts with the ECB rate', async ({ page }) => {
