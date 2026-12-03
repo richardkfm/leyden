@@ -50,17 +50,17 @@
 <div class="page" data-hydrated={hydrated}>
 	<p class="kicker">Account</p>
 	{#if !data.enabled}
-		<h1 class="serif">Accounts</h1>
+		<h1 class="serif page-title">Accounts</h1>
 		<p class="lede" data-testid="accounts-off">Accounts are not set up on this server.</p>
 		<p class="meta">Your portfolio still works: it stays in this browser.</p>
 	{:else if !data.account}
-		<h1 class="serif">Sign in or create an account</h1>
+		<h1 class="serif page-title">Sign in or create an account</h1>
 		{#if data.deleted}<p role="status" data-testid="deleted">Your account and all its data have been deleted.</p>{/if}
 		<p class="lede">Sign in to save your portfolio across devices and to join the ranking.</p>
 		<SignInForm />
 	{:else}
 		{@const a = data.account}
-		<h1 class="serif">Signed in as <span data-testid="account-handle">{a.handle}</span></h1>
+		<h1 class="serif page-title">Signed in as <span data-testid="account-handle">{a.handle}</span></h1>
 		<div class="row">
 			<form method="post" action={resolve('/auth/signout')}>
 				<button class="btn light" type="submit">Sign out</button>
@@ -147,16 +147,11 @@
 	.page {
 		max-width: 1200px;
 		margin: 0 auto;
-		padding: 28px 24px 0;
+		padding: 20px 24px 0;
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
 		align-items: flex-start;
-	}
-	h1 {
-		font-size: clamp(28px, 3.4vw, 38px);
-		font-weight: 600;
-		line-height: 1.1;
 	}
 	h2 {
 		font-size: clamp(22px, 2.6vw, 28px);

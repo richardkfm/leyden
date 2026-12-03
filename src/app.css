@@ -49,6 +49,13 @@ a:hover {
 	font-family: var(--serif);
 }
 
+/* The h1 under the kicker at the top of each light page. */
+.page-title {
+	font-size: clamp(28px, 3.4vw, 38px);
+	font-weight: 600;
+	line-height: 1.1;
+}
+
 .kicker {
 	font-size: 11px;
 	font-weight: 700;

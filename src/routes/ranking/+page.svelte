@@ -33,7 +33,7 @@
 	<div class="head">
 		<div>
 			<p class="kicker">Ranking</p>
-			<h1 class="serif">Most clean watts per €1,000 invested</h1>
+			<h1 class="serif page-title">Most clean watts per €1,000 invested</h1>
 		</div>
 		<MockBadge show={data.mock} />
 	</div>
@@ -116,7 +116,7 @@
 	.page {
 		max-width: 1200px;
 		margin: 0 auto;
-		padding: 28px 24px 0;
+		padding: 20px 24px 0;
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
@@ -127,11 +127,6 @@
 		justify-content: space-between;
 		align-items: flex-end;
 		gap: 8px;
-	}
-	h1 {
-		font-size: clamp(26px, 3.2vw, 36px);
-		font-weight: 600;
-		line-height: 1.1;
 	}
 	.lede {
 		font-family: var(--serif);

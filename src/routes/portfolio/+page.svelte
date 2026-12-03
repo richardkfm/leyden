@@ -147,7 +147,7 @@
 	<section class="intro" aria-labelledby="pf-title">
 		<div class="lede">
 			<p class="kicker">Your portfolio</p>
-			<h1 id="pf-title" class="serif">How much of the power shift do you own?</h1>
+			<h1 id="pf-title" class="serif page-title">How much of the power shift do you own?</h1>
 			<p class="serif sub">
 				Enter your holdings or import a broker file.
 				{#if data.user}Signed in, your portfolio is saved to your account, readable only by you.{:else}Everything stays in this
@@ -254,11 +254,6 @@
 	.lede {
 		flex: 999 1 420px;
 		min-width: 0;
-	}
-	h1 {
-		font-size: clamp(28px, 3.4vw, 40px);
-		font-weight: 600;
-		line-height: 1.1;
 	}
 	.sub {
 		font-size: 17px;

@@ -35,7 +35,7 @@
 		<div class="head">
 			<div class="title">
 				<p class="kicker">Who closes the gap</p>
-				<h1 id="companies-title" class="serif">Companies: project pipeline against analyst expectations</h1>
+				<h1 id="companies-title" class="serif page-title">Companies: project pipeline against analyst expectations</h1>
 			</div>
 			<MockBadge show={data.marketInfo.mock} />
 		</div>
@@ -136,11 +136,6 @@
 	.title {
 		flex: 999 1 420px;
 		min-width: 0;
-	}
-	h1 {
-		font-size: clamp(28px, 3.4vw, 38px);
-		font-weight: 600;
-		line-height: 1.1;
 	}
 	.filter {
 		display: flex;

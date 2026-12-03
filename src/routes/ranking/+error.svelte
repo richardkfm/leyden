@@ -7,7 +7,7 @@
 
 <div class="page">
 	<p class="kicker">Ranking</p>
-	<h1 class="serif">Most clean watts per €1,000 invested</h1>
+	<h1 class="serif page-title">Most clean watts per €1,000 invested</h1>
 	{#if page.status === 503}
 		<p class="lede" role="alert" data-testid="ranking-unavailable">
 			Ranking unavailable. The database cannot be reached right now; try again in a few minutes.
@@ -22,15 +22,10 @@
 	.page {
 		max-width: 1200px;
 		margin: 0 auto;
-		padding: 28px 24px 0;
+		padding: 20px 24px 0;
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
-	}
-	h1 {
-		font-size: clamp(28px, 3.4vw, 38px);
-		font-weight: 600;
-		line-height: 1.1;
 	}
 	.lede {
 		font-family: var(--serif);
