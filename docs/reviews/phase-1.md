@@ -52,4 +52,35 @@ Compared the built app (`npm run build`, `node build`) with `docs/prototype/leyd
 | 11 | Intentional | The canvas uses `touch-action: pan-y`, so vertical swipes scroll the page on phones. The prototype uses `none`. Tilt by vertical drag is lost on touch. | `touch-action: none`. | None. Better for page scrolling on phones. |
 | 12 | Intentional | Planned, Batteries and Gap colour every country #2B3A4A, and the legend explains that there is no dataset. | Mock values. | None. |
 
-Open issues: 5
+Open issues at first check: 5
+
+## Re-check
+
+Date: 2026-12-03, on a fresh build that includes commit `8f2854e`. Server on port 4174, stopped afterwards. Same viewports, reduced motion and scripts as above. All screenshots in `phase-1/` were retaken and now show this build.
+
+### Fixes
+
+| # | Result | Evidence |
+| --- | --- | --- |
+| 1 | Fixed | With reduced motion, the pixel on China reads `108,151,192` (Built), `98,76,124` (Demand) and `43,58,74` (Gap, no-data colour). The canvas hash differs for Built, Added and Demand, and is the same for the three no-data layers, as expected. See [demand](phase-1/desktop-layer-demand.png). |
+| 2 | Fixed, but it causes new issue R1 | The "1" and "3" links now measure 24x24px on desktop and phone. |
+| 3 | Fixed | Ends are real values: Built "0.000 GW" to "2,258 GW", Added "-0.042 GW" to "440 GW", Demand "≤ -6.0% a year" to "≥ +12.8% a year". See R2 for formatting. |
+| 4 | Fixed | The select computes to 16px and is 44px tall. |
+| 5 | Fixed | `Globe.svelte:28` draws meridians every 30° (to ±80°) and parallels at 0, ±30 and ±60, as the prototype does. |
+
+### Other changes checked
+
+- Tooltip names come from the CSV, for example "Congo (DRC)" and "Viet Nam". Hovering at the right edge of the globe causes no horizontal overflow.
+- Kosovo, N. Cyprus and Somaliland have no ISO code and are drawn in #2B3A4A. In the Demand view, Somaliland shows dark next to Somalia and Ethiopia. The selection handler ignores ids that have no data.
+- Rotation pauses when the globe is off-screen. On the Pixel 7 the canvas starts below the fold at y=967, and the canvas hash stays the same over 800ms. After scrolling to it, the globe spins.
+- Sources now carry licence links (IRENA, CC BY 4.0, public domain / ISC). The section wraps cleanly on the phone. See [pixel7-full](phase-1/pixel7-full.png).
+- Still fine: no console errors, no horizontal overflow (scrollWidth 1360 / 412), 44px buttons, 8px bars on #22344A, and two columns on desktop, stacked on the phone.
+
+### New differences
+
+| # | Severity | What I see | What the prototype does | Where to change |
+| --- | --- | --- | --- | --- |
+| R1 | Must fix | On desktop at 1360px, the 24px inline-block footnote links no longer fit at the end of the h1's last line. "1 ," stays after "2030." and "3" wraps onto a fourth line by itself under the headline. The h1 grows from 159px to 212px, which pushes the lede, buttons and panel down by 53px. See [desktop-hero](phase-1/desktop-hero.png) and [demand](phase-1/desktop-layer-demand.png). The phone layout is unaffected. | A three-line headline with nothing after it. | `src/routes/+page.svelte:261-267` (`h1 sup a`). Keep the glyphs at their natural width and enlarge only the hit area. For example: `position: relative; padding: 0 2px;`, plus `h1 sup a::after { content: ''; position: absolute; inset: -6px -5px; }`. Also add `white-space: nowrap` to `h1 sup` at `:254` so "1, 3" stay together. |
+| R2 | Should fix | The Built legend's low end reads "0.000 GW". This is the true minimum, a country with zero capacity, printed with three decimals. It reads as a measurement precision that zero doesn't need. | It shows the minimum value plainly. | `src/lib/domain/lenses.ts`, `formatValue` (GW branch): return "0 GW" when the value is exactly 0. |
+
+Open issues: 2

@@ -55,6 +55,7 @@ export function formatValue(v: number, unit: Lens['unit']): string {
 		return Number(s) === 0 ? (0).toFixed(d) : s;
 	};
 	if (unit === 'GW') {
+		if (v === 0) return '0 GW';
 		const a = Math.abs(v);
 		const n = a >= 100 ? Math.round(v).toLocaleString('en-US') : a >= 10 ? fixed(v, 1) : a >= 1 ? fixed(v, 2) : fixed(v, 3);
 		return n + ' GW';

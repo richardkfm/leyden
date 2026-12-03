@@ -122,6 +122,6 @@ describe('legend text', () => {
 	});
 	it('marks clipped ends on linear lenses only', () => {
 		expect(legendEnds([-6, 12.8], demand)).toEqual(['≤ -6.0% a year', '≥ +12.8% a year']);
-		expect(legendEnds([0, 2258], built)).toEqual(['0.000 GW', '2,258 GW']);
+		expect(legendEnds([0, 2258], built)).toEqual(['0 GW', '2,258 GW']);
 	});
 });

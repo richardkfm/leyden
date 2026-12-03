@@ -257,13 +257,16 @@
 		font-weight: 600;
 		letter-spacing: 0;
 		vertical-align: super;
+		white-space: nowrap;
 	}
+	/* Bigger tap area without changing the text's width. */
 	h1 sup a {
-		display: inline-block;
-		min-width: 24px;
-		min-height: 24px;
-		line-height: 24px;
-		text-align: center;
+		position: relative;
+	}
+	h1 sup a::after {
+		content: '';
+		position: absolute;
+		inset: -6px -8px;
 	}
 	.lede {
 		font-size: 19px;
