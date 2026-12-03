@@ -254,6 +254,21 @@ test('price axis labels fit in the chart and carry no needless decimals', async 
 	}
 });
 
+test('"Show the numbers" keeps its disclosure marker and a 44px target', async ({ page }) => {
+	await page.goto('/#pace');
+	const summary = page.locator('#pace summary');
+	expect(await summary.evaluate((el) => getComputedStyle(el).display)).toBe('list-item');
+	expect((await summary.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+});
+
+test('the battery note keeps a readable line length', async ({ page }) => {
+	await page.goto('/#mix');
+	const note = page.getByTestId('chart-batteries').locator('.note');
+	const { width, fontSize } = await note.evaluate((el) => ({ width: el.getBoundingClientRect().width, fontSize: parseFloat(getComputedStyle(el).fontSize) }));
+	// 65ch of the serif face is well under 45 em.
+	expect(width).toBeLessThanOrEqual(fontSize * 45);
+});
+
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');

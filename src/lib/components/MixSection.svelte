@@ -177,5 +177,7 @@
 	.note {
 		font-size: 16px;
 		color: #333;
+		/* When this column wraps to a full row on desktop, keep the line readable. */
+		max-width: 65ch;
 	}
 </style>
