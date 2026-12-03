@@ -171,6 +171,14 @@
 		flex: 1.2 1 420px;
 		min-width: 0;
 	}
+	/* Side by side, the chart stays in view while the longer watchlist scrolls. */
+	@media (min-width: 801px) {
+		.scatter {
+			position: sticky;
+			top: 16px;
+			align-self: flex-start;
+		}
+	}
 	.watch {
 		flex: 1 1 340px;
 		min-width: 0;

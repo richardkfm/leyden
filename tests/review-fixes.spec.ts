@@ -276,6 +276,16 @@ test('watchlist horizon badges never break across lines', async ({ page }) => {
 	expect(heights.every((n) => n === 1)).toBe(true);
 });
 
+test('the companies scatter stays in view beside the watchlist on desktop', async ({ page, isMobile }) => {
+	test.skip(isMobile, 'desktop layout');
+	await page.goto('/companies');
+	const list = page.getByTestId('watchlist');
+	await list.locator('li').last().scrollIntoViewIfNeeded();
+	const box = (await page.getByTestId('scatter').boundingBox())!;
+	expect(box.y).toBeGreaterThanOrEqual(0);
+	expect(box.y).toBeLessThan(900);
+});
+
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');
