@@ -2,6 +2,7 @@
 	import type { Datum, Source } from '#lib/data.ts';
 	import { formatValue } from '#lib/domain/lenses.ts';
 	import { num } from '#lib/format.ts';
+	import { own } from '#lib/own.ts';
 	import BarList from './BarList.svelte';
 	import Donut from './Donut.svelte';
 	import SourceNote from './SourceNote.svelte';
@@ -11,7 +12,10 @@
 
 	const gw = (v: number) => formatValue(v, 'GW');
 	const pick = (prefix: string, names: Record<string, string>) =>
-		Object.entries(names).flatMap(([k, label]) => (world[prefix + k] ? [{ key: k, label, d: world[prefix + k] }] : []));
+		Object.entries(names).flatMap(([k, label]) => {
+			const d = own(world, prefix + k);
+			return d ? [{ key: k, label, d }] : [];
+		});
 
 	const MIX = { solar: 'Solar', wind: 'Wind', hydro: 'Hydro', other: 'Other' };
 	const MIX_COLORS: Record<string, string> = { solar: C.navy, hydro: C.blue, wind: C.teal, other: C.pale };
@@ -21,24 +25,27 @@
 
 	const REGIONS = { china: 'China', eu: 'European Union', usa: 'United States', india: 'India', rest: 'Rest of world' };
 	const added = $derived(pick('added_', REGIONS).sort((a, b) => (a.key === 'rest' ? 1 : b.key === 'rest' ? -1 : b.d.value - a.d.value)));
-	const addedWorld = $derived(world.added_world);
+	const addedWorld = $derived(own(world, 'added_world'));
 	let mode: 'gw' | 'share' = $state('gw');
 	const addedRows = $derived(
 		added.map((r) => ({
 			label: r.label,
 			value: r.d.value,
-			text: mode === 'gw' ? gw(r.d.value) : Math.round((r.d.value / addedWorld.value) * 100) + '%',
+			text: mode === 'gw' || !addedWorld ? gw(r.d.value) : Math.round((r.d.value / addedWorld.value) * 100) + '%',
 			color: r.key === 'china' ? C.navy : r.key === 'rest' ? C.pale : C.blue
 		}))
 	);
 
 	const RACE = { demand_growth: 'New electricity demand', clean_growth: 'New clean generation (renewables and nuclear)', wind_solar_growth: 'of which wind and solar' };
 	const race = $derived(
-		Object.entries(RACE).flatMap(([k, label]) =>
-			world[k] ? [{ label: `${label}, ${world[k].year}`, value: world[k].value, text: num(world[k].value, 1) + ' ' + world[k].unit, color: k === 'demand_growth' ? C.rust : C.navy, d: world[k] }] : []
-		)
+		Object.entries(RACE).flatMap(([k, label]) => {
+			const d = own(world, k);
+			return d ? [{ label: `${label}, ${d.year}`, value: d.value, text: num(d.value, 1) + ' ' + d.unit, color: k === 'demand_growth' ? C.rust : C.navy, d }] : [];
+		})
 	);
-	const spare = $derived(world.clean_growth && world.demand_growth ? world.clean_growth.value - world.demand_growth.value : null);
+	const clean = $derived(own(world, 'clean_growth'));
+	const demand = $derived(own(world, 'demand_growth'));
+	const spare = $derived(clean && demand && clean.unit === demand.unit ? { value: clean.value - demand.value, unit: clean.unit, year: demand.year } : null);
 </script>
 
 <section id="mix" class="rule" aria-labelledby="mix-title">
@@ -63,34 +70,43 @@
 		</div>
 
 		<div class="col" data-testid="chart-added">
-			<div class="head">
-				<h3 class="serif">Who added the {gw(addedWorld.value)} in {addedWorld.year}</h3>
-				<div class="toggle" role="group" aria-label="Show additions as">
-					<button class="btn" class:on={mode === 'gw'} aria-pressed={mode === 'gw'} onclick={() => (mode = 'gw')}>GW</button>
-					<button class="btn" class:on={mode === 'share'} aria-pressed={mode === 'share'} onclick={() => (mode = 'share')}>Share</button>
+			{#if addedWorld && added.length}
+				<div class="head">
+					<h3 class="serif">Who added the {gw(addedWorld.value)} in {addedWorld.year}</h3>
+					<div class="toggle" role="group" aria-label="Show additions as">
+						<button class="btn" class:on={mode === 'gw'} aria-pressed={mode === 'gw'} onclick={() => (mode = 'gw')}>GW</button>
+						<button class="btn" class:on={mode === 'share'} aria-pressed={mode === 'share'} onclick={() => (mode = 'share')}>Share</button>
+					</div>
 				</div>
-			</div>
-			<BarList rows={addedRows} testid="added-bars" />
-			<SourceNote
-				{sources}
-				ids={[...added.map((a) => a.d.sourceId), addedWorld.sourceId]}
-				lead="Net additions, after retirements. Shares are of the world total. Rest of world is the world total less the regions above."
-				home
-			/>
+				<BarList rows={addedRows} testid="added-bars" />
+				<SourceNote
+					{sources}
+					ids={[...added.map((a) => a.d.sourceId), addedWorld.sourceId]}
+					lead="Net additions, after retirements. Shares are of the world total. Rest of world is the world total less the regions above."
+					home
+				/>
+			{:else}
+				<h3 class="serif">Who added new capacity</h3>
+				<p class="meta">No data.</p>
+			{/if}
 		</div>
 
 		<div class="col" data-testid="chart-race">
 			<h3 class="serif">The race against demand</h3>
 			<p class="meta dark">Electricity added in a year, change against the year before</p>
-			<BarList rows={race} />
-			{#if spare !== null}
+			{#if race.length}
+				<BarList rows={race} />
+			{:else}
+				<p class="meta">No data.</p>
+			{/if}
+			{#if spare}
 				<p class="serif note">
-					{spare >= 0
-						? `Clean power covered ${world.demand_growth.year}'s new demand with ${num(spare, 1)} TWh to spare.`
-						: `Clean power fell ${num(-spare, 1)} TWh short of ${world.demand_growth.year}'s new demand.`}
+					{spare.value >= 0
+						? `Clean power covered ${spare.year}'s new demand with ${num(spare.value, 1)} ${spare.unit} to spare.`
+						: `Clean power fell ${num(-spare.value, 1)} ${spare.unit} short of ${spare.year}'s new demand.`}
 				</p>
 			{/if}
-			<SourceNote {sources} ids={race.map((r) => r.d.sourceId)} home />
+			{#if race.length}<SourceNote {sources} ids={race.map((r) => r.d.sourceId)} home />{/if}
 			<p class="meta">
 				The IEA's demand forecast for 2026–2030 is published in a paid report, so it is left out here.
 			</p>
