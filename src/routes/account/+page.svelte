@@ -99,6 +99,7 @@
 		</section>
 
 		<section class="rule" aria-labelledby="name-h">
+			<p class="kicker">Your name</p>
 			<h2 id="name-h" class="serif">Public name</h2>
 			<form method="post" action="?/handle" class="row">
 				<label>
@@ -113,6 +114,7 @@
 		</section>
 
 		<section class="rule" aria-labelledby="saved-h">
+			<p class="kicker">Your portfolio</p>
 			<h2 id="saved-h" class="serif">Saved portfolio</h2>
 			<p data-testid="saved-status">
 				{#if a.unreadable}
@@ -137,6 +139,7 @@
 		</section>
 
 		<section class="rule" aria-labelledby="del-h">
+			<p class="kicker">Your data</p>
 			<h2 id="del-h" class="serif">Delete account</h2>
 			<p>Deletes your account, saved portfolio and sessions for good. The copy in this browser stays.</p>
 			<form method="post" action="?/delete" class="row">
