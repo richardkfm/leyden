@@ -170,6 +170,9 @@
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
+	}
+	/* The rule spans the page as elsewhere; only the content keeps a reading measure. */
+	section > * {
 		max-width: 640px;
 	}
 	.lede {
