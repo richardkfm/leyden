@@ -197,3 +197,12 @@ test('no horizontal overflow at 390 px', async ({ page }) => {
 	const width = await page.evaluate(() => document.documentElement.scrollWidth);
 	expect(width).toBeLessThanOrEqual(390);
 });
+
+test('the add message in the old currency is cleared by a currency switch', async ({ page }) => {
+	await page.getByLabel('Add a stock or fund').selectOption('FLNC');
+	await page.getByLabel('Amount, €').fill('999999999999');
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(page.getByTestId('add-msg')).toContainText('capped at €1,000,000,000');
+	await page.getByRole('group', { name: 'Currency' }).getByRole('button', { name: 'USD' }).click();
+	await expect(page.getByTestId('add-msg')).toHaveCount(0);
+});

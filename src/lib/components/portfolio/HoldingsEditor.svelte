@@ -44,12 +44,15 @@
 	let addLabel = $state('');
 	let addMsg = $state('');
 	let rowMsg = $state<{ index: number; text: string } | null>(null);
-	// A row message names amounts in the old currency; it no longer applies after a switch.
+	// These messages name amounts in the old currency; they no longer apply after a switch.
 	let shownCurrency = untrack(() => currency);
 	$effect(() => {
 		if (currency === shownCurrency) return;
 		shownCurrency = currency;
-		untrack(() => (rowMsg = null));
+		untrack(() => {
+			rowMsg = null;
+			addMsg = '';
+		});
 	});
 
 	const symbol = $derived(currency === 'EUR' ? '€' : '$');
@@ -70,11 +73,12 @@
 		}
 		addAmount = amountText(c.amount);
 		const label = addTicker === OTHER ? addLabel.trim().slice(0, 60) || 'Other holding' : undefined;
-		const merged = onadd(addTicker, c.amount, label);
-		addMsg = c.capped
-			? `Amounts are capped at ${cap} per holding, so ${cap} was added.`
-			: merged
-				? `Added to the holding you already had, which is now capped at ${cap}.`
+		// True when the holding already existed and the sum reached the cap: then less than the amount was added.
+		const totalCapped = onadd(addTicker, c.amount, label);
+		addMsg = totalCapped
+			? `Added to the holding you already had, which is now capped at ${cap}.`
+			: c.capped
+				? `Amounts are capped at ${cap} per holding, so ${cap} was added.`
 				: '';
 		addLabel = '';
 	}
