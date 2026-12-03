@@ -296,6 +296,12 @@ test('scatter links have 24px tap areas and tab from left to right', async ({ pa
 	expect(hits.map((h) => h.cx)).toEqual([...hits.map((h) => h.cx)].sort((a, b) => a - b));
 });
 
+test('a storage maker shows no zero capacity figure', async ({ page }) => {
+	await page.goto('/companies/FLNC');
+	await expect(page.locator('.facts')).not.toContainText('0.0 GW');
+	await expect(page.locator('.facts')).toContainText('Storage a year');
+});
+
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');
