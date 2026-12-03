@@ -13,6 +13,7 @@
 	import { horizon, lookThrough, perPersonW, type Area, type Currency, type Horizon } from '#lib/domain/lookthrough.ts';
 	import { compareMix, stepTarget, targetSum } from '#lib/domain/targetmix.ts';
 	import { formatShare } from '#lib/domain/units.ts';
+	import { own } from '#lib/own.ts';
 	import { createPortfolioStore } from '#lib/portfolio-store.svelte.ts';
 
 	let { data } = $props();
@@ -54,7 +55,7 @@
 	};
 	const rows: HoldingRow[] = $derived(
 		p.holdings.map((h) => {
-			const c = byTicker[h.ticker], s = data.snapshots[h.ticker];
+			const c = own(byTicker, h.ticker), s = own(data.snapshots, h.ticker);
 			const [badge, badgeCol] = BADGES[c && s ? horizon(s) : 'other'];
 			return {
 				name: c ? c.name : h.label || 'Other holding',

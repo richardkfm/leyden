@@ -5,13 +5,14 @@
 	import MixSection from '#lib/components/MixSection.svelte';
 	import PaceSection from '#lib/components/PaceSection.svelte';
 	import { describeLens, domain, formatValue, legendEnds, LENSES, mix, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
+	import { own } from '#lib/own.ts';
 
 	let { data } = $props();
 
 	let lensKey: LensKey = $state('built');
 	const fromUrl = () => {
 		const c = page.url.searchParams.get('country');
-		return c && data.countries[c] ? c : null;
+		return own(data.countries, c) ? c : null;
 	};
 	let selected = $state(fromUrl() ?? '156');
 	// Links such as /?country=276#map (from a company page) select that country.
@@ -33,24 +34,24 @@
 	const fillFor = $derived.by(() => {
 		const key = lensKey, L = lens, [lo, hi] = dom;
 		return (id: string) => {
-			const d = data.countries[id]?.values[key];
+			const d = own(data.countries, id)?.values[key];
 			return d ? mix(L.lo, L.hi, scale(d.value, lo, hi, L.log)) : NO_DATA_FILL;
 		};
 	});
 	const describe = $derived.by(() => {
 		const key = lensKey, L = lens;
 		return (id: string) => {
-			const d = data.countries[id]?.values[key];
+			const d = own(data.countries, id)?.values[key];
 			return d ? L.label + ': ' + formatValue(d.value, L.unit) : 'No data';
 		};
 	});
-	const nameFor = (id: string) => data.countries[id]?.name;
+	const nameFor = (id: string) => own(data.countries, id)?.name;
 	const yearOf = (key: LensKey) => all.find((c) => c.values[key])?.values[key]?.year;
 	const lensDesc = $derived(describeLens(lens, yearOf(lensKey)));
 	const ends = $derived(legendEnds(dom, lens));
 	const legendBg = $derived(`linear-gradient(90deg, ${mix(lens.lo, lens.hi, 0)}, ${mix(lens.lo, lens.hi, 1)})`);
 
-	const country = $derived(data.countries[selected]);
+	const country = $derived(own(data.countries, selected));
 	const rows = $derived(
 		LENSES.map((l) => {
 			const d = country?.values[l.key];
@@ -138,7 +139,7 @@
 		</div>
 
 		<div class="visual">
-			<Globe {fillFor} {describe} {nameFor} {selected} onselect={(id) => data.countries[id] && (selected = id)} />
+			<Globe {fillFor} {describe} {nameFor} {selected} onselect={(id) => own(data.countries, id) && (selected = id)} />
 			<p class="meta note" data-testid="layer-source">
 				Drag to turn. Map: Natural Earth [{srcNum('natural-earth')}].
 				{#if layerSources.length}

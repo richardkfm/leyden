@@ -2,6 +2,7 @@
 // Pure functions, used in the browser (signed-out portfolios) and on the server (ranking).
 import type { Company, Group } from '../data.ts';
 import type { CompanySnapshot, RegionKey } from '../market.ts';
+import { own } from '../own.ts';
 
 export type Currency = 'EUR' | 'USD';
 export type Area = Exclude<Group, 'fund'>;
@@ -91,7 +92,7 @@ export function lookThrough(
 	for (const h of holdings) {
 		const amount = Number.isFinite(h.amount) && h.amount > 0 ? h.amount : 0;
 		res.total += amount;
-		const c = companies[h.ticker], s = snaps[h.ticker];
+		const c = own(companies, h.ticker), s = own(snaps, h.ticker);
 		if (!c || !s) {
 			res.byHorizon.other += amount;
 			continue;
@@ -100,7 +101,10 @@ export function lookThrough(
 		res.byHorizon[horizon(s)] += amount;
 		const usd = convert(amount, currency, 'USD', perEur);
 		if (s.fund) {
-			for (const { ticker, weight } of s.fund.holdings) if (snaps[ticker]) stake(snaps[ticker], usd * weight);
+			for (const { ticker, weight } of s.fund.holdings) {
+					const held = own(snaps, ticker);
+					if (held) stake(held, usd * weight);
+				}
 			for (const a of AREAS) res.byArea[a] += amount * (s.fund.mix[a] ?? 0);
 			for (const r of REGIONS) regionAmt[r] += amount * (s.fund.regions[r] ?? 0);
 		} else {
