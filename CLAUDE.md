@@ -195,6 +195,8 @@ Work one phase at a time. Stop at the end of each phase for the owner's OK.
   as SHA-256 hashes only. Rate limits, in memory: 30 requests per client
   address per 15 minutes; per email one link a minute and at most 10 an hour
   (only sent links count, so nobody can lock an address out for long). Sign-out is `POST /auth/signout`.
+- Database down: `/ranking` shows "Ranking unavailable" (503), `/api/ranking`
+  answers 503, sign-in shows a friendly error; the rest of the site works.
 - `hooks.server.ts` puts `{ id, handle }` in `event.locals.user`; pages only get
   the handle. Migrations in `drizzle/` run at server start (and are retried on
   the next request if the database was not up yet).
@@ -230,8 +232,9 @@ on "not production"; `npm start` and the Docker image set `NODE_ENV=production`.
 - `npm test`: Vitest unit tests (`src/**/*.test.ts`).
 - `npx playwright test`: end-to-end tests in `tests/`, desktop and phone (Pixel 7).
   Uses the preinstalled browser; `@playwright/test` is pinned to match it.
-  Starts two servers: one on `PW_PORT` (default 4173) with `NODE_ENV=test` and
-  `DATABASE_URL=$TEST_DATABASE_URL`, one on `PW_PORT + 1` without a database.
+  Starts three servers: one on `PW_PORT` (default 4173) with `NODE_ENV=test` and
+  `DATABASE_URL=$TEST_DATABASE_URL`, one on `PW_PORT + 1` without a database,
+  and one on `PW_PORT + 2` whose database is unreachable (closed port).
   Without `TEST_DATABASE_URL` the account specs are skipped. A throwaway database:
   `docker run -d --rm --name leyden-test-db -p 55432:5432 -e POSTGRES_PASSWORD=leyden postgres:17-alpine`,
   then `TEST_DATABASE_URL=postgres://postgres:leyden@localhost:55432/postgres npx playwright test`.

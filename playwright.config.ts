@@ -6,6 +6,8 @@ const port = Number(process.env.PW_PORT) || 4173;
 const noDbPort = port + 1;
 const base = `http://localhost:${port}`;
 const NO_DB_URL = `http://localhost:${noDbPort}`;
+// A third server on PW_PORT + 2 has a DATABASE_URL that points at a closed port: the database is down.
+const DB_DOWN_URL = `http://localhost:${port + 2}`;
 
 export default defineConfig({
 	testDir: 'tests',
@@ -35,6 +37,19 @@ export default defineConfig({
 			reuseExistingServer: !process.env.CI,
 			timeout: 60_000,
 			env: { PORT: String(noDbPort), ORIGIN: NO_DB_URL, NODE_ENV: 'test', DATABASE_URL: '', SMTP_URL: '' }
+		},
+		{
+			command: `node build`,
+			url: DB_DOWN_URL,
+			reuseExistingServer: !process.env.CI,
+			timeout: 60_000,
+			env: {
+				PORT: String(port + 2),
+				ORIGIN: DB_DOWN_URL,
+				NODE_ENV: 'test',
+				DATABASE_URL: 'postgres://leyden:leyden@127.0.0.1:1/leyden',
+				SMTP_URL: ''
+			}
 		}
 	],
 	projects: [

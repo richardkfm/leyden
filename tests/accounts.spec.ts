@@ -6,6 +6,7 @@ const DB = process.env.TEST_DATABASE_URL;
 const PORT = Number(process.env.PW_PORT ?? 4173);
 const BASE = `http://localhost:${PORT}`;
 const NO_DB = `http://localhost:${PORT + 1}`;
+const DB_DOWN = `http://localhost:${PORT + 2}`;
 
 const uid = () => randomBytes(5).toString('hex');
 const randomIp = () => `10.${[1, 2, 3].map(() => Math.floor(Math.random() * 250) + 1).join('.')}`;
@@ -75,6 +76,26 @@ test.describe('without a database', () => {
 		await page.goto('/');
 		await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
 		expect((await page.request.get('/api/portfolio')).status()).toBe(503);
+	});
+});
+
+test.describe('database down', () => {
+	test.use({ baseURL: DB_DOWN });
+
+	test('ranking says unavailable with 503, sign-in fails politely', async ({ page }) => {
+		const res = await page.goto('/ranking');
+		expect(res?.status()).toBe(503);
+		await expect(page.getByTestId('ranking-unavailable')).toContainText('Ranking unavailable');
+		await expect(page.getByTestId('disclaimer')).toBeVisible();
+
+		const api = await page.request.get('/api/ranking');
+		expect(api.status()).toBe(503);
+		expect(await api.json()).toEqual({ error: 'Ranking unavailable.' });
+
+		await page.goto('/auth/request');
+		await page.getByLabel('Email').fill(`down.${uid()}@example.org`);
+		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+		await expect(page.getByRole('alert')).toContainText('Sign-in is unavailable right now');
 	});
 });
 

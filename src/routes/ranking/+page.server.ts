@@ -1,6 +1,8 @@
+import { error } from '@sveltejs/kit';
 import { histogram, type PublicRankingEntry } from '#lib/domain/ranking.ts';
-import { accountSettings } from '#lib/server/account.ts';
+import { accountSettings, type AccountSettings } from '#lib/server/account.ts';
 import { accountsEnabled } from '#lib/server/db/index.ts';
+import { logError } from '#lib/server/errorlog.ts';
 import { marketInfo } from '#lib/server/market/index.ts';
 import { publicRanking } from '#lib/server/ranking.ts';
 
@@ -18,11 +20,19 @@ export async function load({ locals }) {
 	if (!accountsEnabled) return { enabled: false, mock, top: [], count: 0, hist: histogram([]), viewer: null };
 
 	// Only the top ten, the viewer's own entry and bin counts go to the page.
-	const entries = await publicRanking();
+	let entries: Awaited<ReturnType<typeof publicRanking>>;
+	let settings: AccountSettings | null = null;
+	try {
+		entries = await publicRanking();
+		if (locals.user) settings = await accountSettings(locals.user.id);
+	} catch (e) {
+		logError('[ranking] unavailable', e);
+		error(503, 'Ranking unavailable');
+	}
 	let viewer: Viewer | null = null;
 	if (locals.user) {
-		const settings = await accountSettings(locals.user.id);
-		const i = settings?.isPublic ? entries.findIndex((e) => e.handle === settings.handle) : -1;
+		const handle = settings?.isPublic ? settings.handle : null;
+		const i = handle ? entries.findIndex((e) => e.handle === handle) : -1;
 		const entry = i >= 0 ? entries[i] : null;
 		const others = entries.length - 1;
 		viewer = {

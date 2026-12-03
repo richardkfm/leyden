@@ -3,6 +3,7 @@ import { consumeLoginToken } from '#lib/server/auth/index.ts';
 import { setSessionCookie } from '#lib/server/auth/cookie.ts';
 import { isWellFormedSecret } from '#lib/server/auth/token.ts';
 import { accountsEnabled } from '#lib/server/db/index.ts';
+import { logError } from '#lib/server/errorlog.ts';
 
 // GET only shows a button. Mail scanners open links in emails; signing in on GET would let them
 // use up the token, or sign in on the recipient's behalf.
@@ -15,7 +16,13 @@ export const actions = {
 	default: async ({ request, cookies }) => {
 		if (!accountsEnabled) return fail(503, { error: 'Accounts are not set up on this server.' });
 		const form = await request.formData();
-		const secret = await consumeLoginToken(form.get('token'));
+		let secret: string | null;
+		try {
+			secret = await consumeLoginToken(form.get('token'));
+		} catch (e) {
+			logError('[auth] sign-in failed', e);
+			return fail(503, { error: 'Sign-in is unavailable right now. Try the link again in a few minutes.' });
+		}
 		if (!secret) return fail(400, { error: 'This sign-in link is invalid, already used or expired. Ask for a new one.' });
 		setSessionCookie(cookies, secret);
 		redirect(303, '/account');
