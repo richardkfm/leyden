@@ -8,10 +8,11 @@
 
 	let { data } = $props();
 
-	const W = 620, X0 = 10, BASE = 96, H = 84;
+	const W = 620, X0 = 10, BASE = 100, H = 92;
 	const cmax = $derived(Math.max(1, ...data.hist.counts));
 	const bw = $derived(W / data.hist.counts.length);
 	const x = (v: number) => X0 + (Math.min(v, data.hist.max) / data.hist.max) * W;
+	const pct = (v: number) => (x(v) / 640) * 100;
 	const ticks = $derived([0, 0.25, 0.5, 0.75, 1].map((f) => f * data.hist.max));
 	const fmt = (v: number) => v.toLocaleString('en-US');
 
@@ -63,18 +64,22 @@
 				ranking.
 			</p>
 		{:else}
-			<svg viewBox="0 0 640 120" role="img" aria-label="Histogram of {data.count} public portfolios by watts per 1,000 euros{me ? ', with your position marked' : ''}">
-				{#each data.hist.counts as c, i (i)}
-					<rect x={X0 + i * bw} y={BASE - (c / cmax) * H} width={bw - 1} height={(c / cmax) * H} fill="#A9BED1" />
-				{/each}
-				{#if me}
-					<line x1={x(me.wattsPer1000Eur)} x2={x(me.wattsPer1000Eur)} y1="10" y2={BASE} stroke="var(--rust)" stroke-width="2" />
-					<text x={x(me.wattsPer1000Eur)} y="8" class="you-label">You</text>
-				{/if}
-				{#each ticks as t (t)}
-					<text x={x(t)} y="114" class="tick">{fmt(t)}{t === data.hist.max ? '+ W' : ' W'}</text>
-				{/each}
-			</svg>
+			<figure class="hist">
+				{#if me}<span class="you-label" style:left="{pct(me.wattsPer1000Eur)}%">You</span>{/if}
+				<svg viewBox="0 0 640 100" preserveAspectRatio="none" role="img" aria-label="Histogram of {data.count} public portfolios by watts per 1,000 euros{me ? ', with your position marked' : ''}">
+					{#each data.hist.counts as c, i (i)}
+						<rect x={X0 + i * bw} y={BASE - (c / cmax) * H} width={bw - 1} height={(c / cmax) * H} fill="#A9BED1" />
+					{/each}
+					{#if me}
+						<line x1={x(me.wattsPer1000Eur)} x2={x(me.wattsPer1000Eur)} y1="4" y2={BASE} stroke="var(--rust)" stroke-width="2" vector-effect="non-scaling-stroke" />
+					{/if}
+				</svg>
+				<div class="ticks" aria-hidden="true">
+					{#each ticks as t, i (t)}
+						<span class:first={i === 0} class:last={i === ticks.length - 1} style:left="{pct(t)}%">{fmt(t)}{t === data.hist.max ? '+ W' : ' W'}</span>
+					{/each}
+				</div>
+			</figure>
 
 			<div class="table" data-testid="ranking-table">
 				<div class="tr th" aria-hidden="true"><span>#</span><span>Name</span><span>Mix</span><span class="num">W per €1k</span></div>
@@ -133,22 +138,39 @@
 	.you {
 		font-size: 14px;
 	}
+	.hist {
+		position: relative;
+		margin: 18px 0 0;
+	}
 	svg {
 		width: 100%;
-		height: auto;
+		height: clamp(90px, 14vw, 140px);
 		display: block;
-		font-family: var(--sans);
 	}
-	.tick {
+	.ticks {
+		position: relative;
+		height: 20px;
+		margin-top: 4px;
 		font-size: 11px;
-		fill: var(--muted);
-		text-anchor: middle;
+		color: var(--muted);
+	}
+	.ticks span,
+	.you-label {
+		position: absolute;
+		transform: translateX(-50%);
+		white-space: nowrap;
+	}
+	.ticks .first {
+		transform: none;
+	}
+	.ticks .last {
+		transform: translateX(-100%);
 	}
 	.you-label {
+		top: -16px;
 		font-size: 11px;
 		font-weight: 700;
-		fill: var(--rust);
-		text-anchor: middle;
+		color: var(--rust);
 	}
 	.tr {
 		display: grid;

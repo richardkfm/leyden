@@ -78,6 +78,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: space-between;
+		align-items: center;
 		gap: 4px 16px;
 		font-size: 12px;
 		color: var(--muted);
