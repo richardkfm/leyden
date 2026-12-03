@@ -1,0 +1,61 @@
+<script lang="ts">
+	import { consensusLabel } from '#lib/domain/companies.ts';
+	import { money } from '#lib/format.ts';
+	import type { Consensus } from '#lib/market.ts';
+	import { C } from './palette.ts';
+
+	let { consensus: k, price, currency }: { consensus: Consensus; price: number; currency: string } = $props();
+
+	const parts = $derived([
+		{ label: 'Buy', n: k.buy, color: C.up },
+		{ label: 'Hold', n: k.hold, color: C.grey },
+		{ label: 'Sell', n: k.sell, color: C.rust }
+	]);
+	const offsets = $derived(parts.map((_, i) => parts.slice(0, i).reduce((s, p) => s + p.n, 0) / k.analysts));
+
+	// Target range scale: from a little below the lowest to a little above the highest of the targets and the price.
+	const lo = $derived(Math.min(k.targetLow, price) * 0.95);
+	const hi = $derived(Math.max(k.targetHigh, price) * 1.05);
+	const pos = (v: number) => ((v - lo) / (hi - lo)) * 100;
+</script>
+
+<div data-testid="ratings">
+	<p class="kicker">Analyst ratings · {k.analysts} analysts</p>
+	<svg class="bar" width="100%" height="22" role="img" aria-label="Analyst ratings: {k.buy} buy, {k.hold} hold, {k.sell} sell.">
+		{#each parts as p, i (p.label)}
+			{#if p.n}
+				<rect x="{offsets[i] * 100}%" width="{(p.n / k.analysts) * 100}%" height="22" fill={p.color} />
+				<text x="{offsets[i] * 100}%" dx="6" y="15" class="n">{p.n}</text>
+			{/if}
+		{/each}
+	</svg>
+	<p class="meta">Buy, hold, sell. Consensus: <strong class="ink">{consensusLabel(k)}</strong></p>
+</div>
+
+<div data-testid="targets">
+	<p class="kicker">12-month price targets</p>
+	<svg class="range" width="100%" height="34" role="img" aria-label="12-month price targets: low {money(k.targetLow, currency)}, mean {money(k.targetMean, currency)}, high {money(k.targetHigh, currency)}; price now {money(price, currency)}.">
+		<rect x="0" width="100%" y="15" height="4" fill={C.grid} />
+		<rect x="{pos(k.targetLow)}%" width="{pos(k.targetHigh) - pos(k.targetLow)}%" y="13" height="8" fill={C.blue} />
+		<rect x="{pos(k.targetMean)}%" width="2" y="6" height="22" fill={C.navy} />
+		<circle cx="{pos(price)}%" cy="17" r="6" fill="#FBFAF7" stroke="#121212" stroke-width="2" />
+	</svg>
+	<p class="meta">
+		Low {money(k.targetLow, currency)} · mean {money(k.targetMean, currency)} · high {money(k.targetHigh, currency)} · ring = price now
+	</p>
+</div>
+
+<style>
+	svg {
+		display: block;
+		margin: 8px 0 6px;
+		overflow: visible;
+	}
+	.n {
+		font: 700 11px var(--sans);
+		fill: #fff;
+	}
+	.ink {
+		color: var(--ink);
+	}
+</style>

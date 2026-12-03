@@ -1,11 +1,24 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import Globe from '#lib/components/Globe.svelte';
+	import MixSection from '#lib/components/MixSection.svelte';
+	import PaceSection from '#lib/components/PaceSection.svelte';
 	import { describeLens, domain, formatValue, legendEnds, LENSES, mix, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
 
 	let { data } = $props();
 
 	let lensKey: LensKey = $state('built');
-	let selected = $state('156');
+	const fromUrl = () => {
+		const c = page.url.searchParams.get('country');
+		return c && data.countries[c] ? c : null;
+	};
+	let selected = $state(fromUrl() ?? '156');
+	// Links such as /?country=276#map (from a company page) select that country.
+	$effect(() => {
+		const c = fromUrl();
+		if (c) selected = c;
+	});
 
 	const lens = $derived(LENSES.find((l) => l.key === lensKey)!);
 	const all = $derived(Object.values(data.countries));
@@ -51,6 +64,7 @@
 			};
 		})
 	);
+	const activeHere = $derived(data.companies.filter((c) => c.group !== 'fund' && c.countries.includes(selected)));
 	const options = $derived([...all].sort((a, b) => a.name.localeCompare(b.name)));
 
 	const layerSources = $derived(
@@ -112,6 +126,14 @@
 					</div>
 				{/each}
 				<p class="meta">Every value is sourced. Layers without a free dataset show “No data”.</p>
+				<div class="hair chips" data-testid="active-here">
+					<span class="kicker">Listed companies active here</span>
+					{#each activeHere as c (c.ticker)}
+						<a class="chip" href={resolve('/companies/[ticker]', { ticker: c.ticker })}>{c.name}</a>
+					{:else}
+						<span class="meta">None of the companies Leyden lists.</span>
+					{/each}
+				</div>
 			</div>
 		</div>
 
@@ -127,6 +149,10 @@
 			</p>
 		</div>
 	</section>
+
+	<PaceSection history={data.history} target={data.world.target} sources={data.sources} />
+
+	<MixSection world={data.world} sources={data.sources} />
 
 	<section id="sources" aria-labelledby="sources-title">
 		<p class="kicker">Sources and methods</p>
@@ -148,6 +174,12 @@
 				</li>
 			{/each}
 		</ol>
+		<p class="meta" id="src-market">
+			Market data (prices, analyst ratings and targets, market values, company plans, fund holdings, 2030 projections):
+			{data.marketInfo.provider}.
+			{#if data.marketInfo.mock}These figures are generated so the pages can be tried out. They are not real and are labelled as mock wherever they appear.{/if}
+			Which companies are listed and where they are active comes from their annual reports [{srcNum('leyden-companies')}].
+		</p>
 	</section>
 </div>
 
@@ -303,6 +335,27 @@
 	}
 	.note {
 		text-align: center;
+	}
+	.chips {
+		padding-top: 10px;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		align-items: center;
+	}
+	.chips .kicker {
+		margin-right: 6px;
+	}
+	#map a.chip {
+		font-size: 13px;
+		font-weight: 600;
+		padding: 0 10px;
+		min-height: 44px;
+		display: inline-flex;
+		align-items: center;
+		border: 1px solid #3e5670;
+		border-radius: 3px;
+		text-decoration: none;
 	}
 
 	#sources {
