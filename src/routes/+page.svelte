@@ -167,6 +167,11 @@
 
 	<PaceSection history={data.history} target={data.world.target} sources={data.sources} />
 
+	<p class="serif bridge" data-testid="portfolio-bridge">
+		How much of this do you own? <a href={resolve('/portfolio')}>Enter a portfolio</a>.
+		{data.user ? 'Signed in, it is saved to your account, readable only by you.' : 'Signed out, nothing leaves your browser.'}
+	</p>
+
 	<MixSection world={data.world} sources={data.sources} />
 
 	<section id="sources" class="rule" aria-labelledby="sources-title">
@@ -392,6 +397,13 @@
 		text-decoration: none;
 	}
 
+	.bridge {
+		font-size: 19px;
+		padding: 0 0 32px;
+	}
+	.bridge a {
+		font-weight: 600;
+	}
 	/* The 3px rule spans the page, as on #pace and #mix; the text keeps a 760px measure. */
 	#sources {
 		border-top-width: 3px;
