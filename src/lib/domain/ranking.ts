@@ -68,3 +68,28 @@ export function histogram(values: number[], bins = 20): Histogram {
 	for (const v of values) counts[Math.min(bins - 1, Math.max(0, Math.floor(v / step)))]++;
 	return { max, step, counts };
 }
+
+/** Ranks for values sorted from highest to lowest; equal values share a rank (1, 1, 3). */
+export function competitionRanks(sortedDesc: number[]): number[] {
+	return sortedDesc.map((v, i) => (i > 0 && sortedDesc[i - 1] === v ? -1 : i + 1)).map((r, i, all) => {
+		let j = i;
+		while (all[j] === -1) j--;
+		return all[j];
+	});
+}
+
+export interface Standing {
+	rank: number;
+	/** Other entries with exactly the same value. */
+	tiedWith: number;
+	/** Share of the other entries with a lower value, in whole percent; null when there are no others. */
+	betterThanPct: number | null;
+}
+
+/** Where `value` stands among all values (its own included). */
+export function standing(values: number[], value: number): Standing {
+	const above = values.filter((v) => v > value).length;
+	const below = values.filter((v) => v < value).length;
+	const others = values.length - 1;
+	return { rank: above + 1, tiedWith: Math.max(0, values.length - above - below - 1), betterThanPct: others > 0 ? Math.round((below / others) * 100) : null };
+}

@@ -5,7 +5,7 @@
 	import SourceNote from '#lib/components/SourceNote.svelte';
 	import { AREA_COLOUR, AREA_LABEL, PRIVATE_MIX_COLOUR } from '#lib/area-style.ts';
 	import { AREAS } from '#lib/domain/lookthrough.ts';
-	import type { PublicRankingEntry } from '#lib/domain/ranking.ts';
+	import { competitionRanks, type PublicRankingEntry } from '#lib/domain/ranking.ts';
 
 	let { data } = $props();
 
@@ -19,8 +19,11 @@
 
 	const me = $derived(data.viewer?.entry ?? null);
 	const rows = $derived.by(() => {
-		const list: { rank: number; e: PublicRankingEntry; me: boolean }[] = data.top.map((e, i) => ({ rank: i + 1, e, me: e.handle === me?.handle }));
-		if (me && data.viewer?.rank && data.viewer.rank > list.length) list.push({ rank: data.viewer.rank, e: me, me: true });
+		// data.top is the start of the full sorted list, so ranks computed on it match the full ranking.
+		const ranks = competitionRanks(data.top.map((e) => e.wattsPer1000Eur));
+		const list: { rank: number; e: PublicRankingEntry; me: boolean }[] = data.top.map((e, i) => ({ rank: ranks[i], e, me: e.handle === me?.handle }));
+		const st = data.viewer?.standing;
+		if (me && st && !list.some((r) => r.me)) list.push({ rank: st.rank, e: me, me: true });
 		return list;
 	});
 	const mixLabel = (e: PublicRankingEntry) =>
@@ -48,9 +51,10 @@
 		{#if data.viewer}
 			<p class="you" data-testid="you">
 				{#if me}
-					Your value: <strong>{fmt(me.wattsPer1000Eur)} W</strong>, rank {data.viewer.rank} of {data.count}{data.viewer.betterThanPct !== null
-						? `, better than ${data.viewer.betterThanPct}% of the other public portfolios`
-						: ''}.
+					{@const st = data.viewer.standing!}
+					Your value: <strong>{fmt(me.wattsPer1000Eur)} W</strong>, rank {st.rank} of {data.count}{st.tiedWith
+						? `, tied with ${st.tiedWith} ${st.tiedWith === 1 ? 'other' : 'others'}`
+						: ''}{st.betterThanPct ? `, higher than ${st.betterThanPct}% of the other public portfolios` : ''}.
 				{:else if data.viewer.isPublic}
 					You are public but not ranked yet: <a href={resolve('/account')}>save a portfolio to your account</a>.
 				{:else}

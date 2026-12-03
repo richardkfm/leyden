@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { histogram, mixPercent, niceCeil, sortRanking, toPublicEntry } from './ranking.ts';
+import { competitionRanks, histogram, mixPercent, niceCeil, sortRanking, standing, toPublicEntry } from './ranking.ts';
 
 describe('toPublicEntry', () => {
 	// Everything a server might have at hand when building an entry.
@@ -83,4 +83,16 @@ describe('histogram', () => {
 		[1200, 2000],
 		[3000, 5000]
 	])('niceCeil(%d) = %d', (v, out) => expect(niceCeil(v)).toBe(out));
+});
+
+describe('competitionRanks and standing', () => {
+	it('gives equal values the same rank', () => {
+		expect(competitionRanks([500, 389, 389, 120, 120, 120, 5])).toEqual([1, 2, 2, 4, 4, 4, 7]);
+		expect(competitionRanks([])).toEqual([]);
+	});
+	it('counts ties and lower values, never "better than" the tied', () => {
+		expect(standing([389, 389], 389)).toEqual({ rank: 1, tiedWith: 1, betterThanPct: 0 });
+		expect(standing([500, 389, 389, 100], 389)).toEqual({ rank: 2, tiedWith: 1, betterThanPct: 33 });
+		expect(standing([42], 42)).toEqual({ rank: 1, tiedWith: 0, betterThanPct: null });
+	});
 });
