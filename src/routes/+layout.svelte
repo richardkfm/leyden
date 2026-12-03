@@ -36,11 +36,11 @@
 			{#if data.user}
 				<form class="acct" method="post" action={resolve('/auth/signout')}>
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
-					<a href={resolve('/account')} data-testid="header-handle">{data.user.handle}</a> · <button type="submit">Sign out</button>
+					<a href={resolve('/account')} data-testid="header-handle" aria-current={current(resolve('/account'))}>{data.user.handle}</a> · <button type="submit">Sign out</button>
 				</form>
 			{:else}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
-				<a class="acct" href={resolve('/account')}>Sign in</a>
+				<a class="acct" href={resolve('/account')} aria-current={current(resolve('/account'))}>Sign in</a>
 			{/if}
 		</div>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
@@ -97,6 +97,14 @@
 		display: inline-flex;
 		align-items: center;
 		min-height: 44px;
+	}
+	a.acct {
+		text-decoration: none;
+	}
+	a.acct[aria-current='page'],
+	.acct a[aria-current='page'] {
+		text-decoration: underline;
+		text-underline-offset: 6px;
 	}
 	.acct button {
 		all: unset;
