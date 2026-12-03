@@ -102,9 +102,9 @@ export function lookThrough(
 		const usd = convert(amount, currency, 'USD', perEur);
 		if (s.fund) {
 			for (const { ticker, weight } of s.fund.holdings) {
-					const held = own(snaps, ticker);
-					if (held) stake(held, usd * weight);
-				}
+				const held = own(snaps, ticker);
+				if (held) stake(held, usd * weight);
+			}
 			for (const a of AREAS) res.byArea[a] += amount * (s.fund.mix[a] ?? 0);
 			for (const r of REGIONS) regionAmt[r] += amount * (s.fund.regions[r] ?? 0);
 		} else {
