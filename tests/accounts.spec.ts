@@ -28,7 +28,7 @@ async function linkFor(request: APIRequestContext, email: string): Promise<strin
 
 /** The account page has hydrated, so inputs filled now are not reset. */
 async function accountReady(page: Page) {
-	await expect(page.getByRole('button', { name: 'Save my portfolio to my account' })).toBeEnabled();
+	await expect(page.locator('[data-hydrated="true"]')).toHaveCount(1);
 }
 
 async function signIn(page: Page, email = `ana.${uid()}@example.org`) {
@@ -228,6 +228,7 @@ test.describe('accounts', () => {
 		await expect(page.getByTestId('you')).toContainText('Your value:');
 		await expect(page.getByTestId('mock-badge')).toBeVisible();
 		await expect(page.getByTestId('disclaimer')).toBeVisible();
+		await expect(page.getByTestId('source-note')).toContainText('Built watts per €1,000');
 		const row = page.getByTestId('ranking-row').filter({ hasText: pub });
 		await expect(row.getByRole('img')).toHaveAttribute('aria-label', /^Mix: Solar \d+%, Wind \d+%/);
 
@@ -301,6 +302,8 @@ test.describe('accounts', () => {
 		await page.goto('/portfolio');
 		await expect(page.getByTestId('sync-status')).toContainText('Changes are saved to your account.');
 		await expect(page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem')).toHaveCount(3);
+		await expect(page.getByText('Signed in, your portfolio is saved to your account')).toBeVisible();
+		await expect(page.getByText('nothing you enter is sent')).toHaveCount(0);
 
 		await page.getByLabel('Add a stock or fund').selectOption('FLNC');
 		await page.getByLabel(/^Amount,/).fill('500');
@@ -310,6 +313,46 @@ test.describe('accounts', () => {
 		const saved = (await (await page.request.get('/api/portfolio')).json()) as { portfolio: { holdings: { ticker: string }[] } };
 		expect(saved.portfolio.holdings.map((h) => h.ticker)).toContain('FLNC');
 		expect(await page.evaluate(() => localStorage.getItem('leyden-portfolio'))).toBeNull();
+	});
+
+	test('an older tab cannot overwrite a newer save; it reloads and says so', async ({ page }) => {
+		await signIn(page);
+		expect((await putPortfolio(page)).status()).toBe(200);
+		const other = await page.context().newPage();
+		await page.goto('/portfolio');
+		await other.goto('/portfolio');
+		for (const p of [page, other]) await expect(p.getByTestId('sync-status')).toContainText('Changes are saved to your account.');
+
+		await page.getByLabel('Add a stock or fund').selectOption('FLNC');
+		await page.getByLabel(/^Amount,/).fill('500');
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
+		await expect(page.getByTestId('sync-status')).toHaveText(/^Saved to your account\./);
+
+		await other.getByLabel('Add a stock or fund').selectOption('VWS');
+		await other.getByLabel(/^Amount,/).fill('700');
+		await other.getByRole('button', { name: 'Add', exact: true }).click();
+		await expect(other.getByTestId('sync-status')).toContainText('changed on another tab or device');
+		await expect(other.getByRole('list', { name: 'Your holdings' }).getByRole('listitem')).toHaveCount(4);
+
+		const saved = (await (await page.request.get('/api/portfolio')).json()) as { portfolio: { holdings: { ticker: string }[] } };
+		expect(saved.portfolio.holdings.map((h) => h.ticker)).toEqual(['NEE', 'FSLR', 'OTHER', 'FLNC']);
+	});
+
+	test('a saved portfolio the server cannot read is never replaced by the browser copy', async ({ page }) => {
+		const { email } = await signIn(page);
+		expect((await putPortfolio(page)).status()).toBe(200);
+		const sql = postgres(DB!, { max: 1 });
+		await sql`update portfolios set data = jsonb_set(data, '{holdings,0,amount}', '3e9') where user_id = (select id from users where email = ${email})`;
+		await sql.end();
+		await page.evaluate((p) => localStorage.setItem('leyden-portfolio', JSON.stringify(p)), { ...PORTFOLIO, holdings: [{ ticker: 'VWS', amount: 1 }] });
+
+		expect((await page.request.get('/api/portfolio')).status()).toBe(409);
+		await page.goto('/portfolio');
+		await expect(page.getByTestId('sync-status')).toContainText('could not be read');
+		await expect(page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem')).toHaveCount(0);
+		await page.goto('/account');
+		await expect(page.getByTestId('saved-status')).toContainText('could not be read');
+		await expect(page.getByRole('button', { name: 'Save my portfolio to my account' })).toHaveCount(0);
 	});
 
 	test('delete account removes the user and all data', async ({ page }) => {

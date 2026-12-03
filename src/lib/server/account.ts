@@ -1,6 +1,6 @@
 // Owner-only account and portfolio operations. Every function takes the signed-in user's id from
 // the session, never from the request.
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { normalizeHandle } from '#lib/handle.ts';
 import { parsePortfolio, type Portfolio } from '#lib/portfolio.ts';
 import { db, isUniqueViolation } from '#lib/server/db/index.ts';
@@ -57,25 +57,51 @@ export async function deleteAccount(userId: string): Promise<void> {
 	invalidateRanking();
 }
 
-export async function loadPortfolio(userId: string): Promise<{ portfolio: Portfolio; updatedAt: Date } | null> {
+export type StoredPortfolio = { portfolio: Portfolio; updatedAt: Date } | 'none' | 'unreadable';
+
+/** The saved portfolio; 'unreadable' when a row exists that no longer parses, so callers never mistake it for none. */
+export async function loadPortfolio(userId: string): Promise<StoredPortfolio> {
 	const d = await db();
 	const row = await d.query.portfolios.findFirst({ where: eq(portfolios.userId, userId) });
-	const portfolio = row ? parsePortfolio(row.data) : null;
-	return row && portfolio ? { portfolio, updatedAt: row.updatedAt } : null;
+	if (!row) return 'none';
+	const portfolio = parsePortfolio(row.data);
+	return portfolio ? { portfolio, updatedAt: row.updatedAt } : 'unreadable';
 }
 
-/** Stores a portfolio after validating it. Returns false if it is not a valid portfolio. */
-export async function savePortfolio(userId: string, input: unknown): Promise<boolean> {
+/**
+ * Stores a portfolio after validating it. `base` is the updatedAt the client last read (null: it read none);
+ * when given, the write happens only if the stored version still matches, so an older copy never overwrites a
+ * newer one from another tab or device. Without `base` the write is unconditional.
+ */
+export async function savePortfolio(
+	userId: string,
+	input: unknown,
+	base?: Date | null
+): Promise<{ updatedAt: Date } | 'invalid' | 'conflict'> {
 	const portfolio = parsePortfolio(input);
-	if (!portfolio) return false;
+	if (!portfolio) return 'invalid';
 	const d = await db();
 	const now = new Date();
-	await d
-		.insert(portfolios)
-		.values({ userId, data: portfolio, updatedAt: now })
-		.onConflictDoUpdate({ target: portfolios.userId, set: { data: portfolio, updatedAt: now } });
+	let written: unknown[];
+	if (base === undefined) {
+		written = await d
+			.insert(portfolios)
+			.values({ userId, data: portfolio, updatedAt: now })
+			.onConflictDoUpdate({ target: portfolios.userId, set: { data: portfolio, updatedAt: now } })
+			.returning({ userId: portfolios.userId });
+	} else if (base === null) {
+		written = await d.insert(portfolios).values({ userId, data: portfolio, updatedAt: now }).onConflictDoNothing().returning({ userId: portfolios.userId });
+	} else {
+		written = await d
+			.update(portfolios)
+			.set({ data: portfolio, updatedAt: now })
+			// Postgres keeps microseconds and JavaScript milliseconds, so compare at milliseconds.
+			.where(and(eq(portfolios.userId, userId), sql`date_trunc('milliseconds', ${portfolios.updatedAt}) = ${base.toISOString()}::timestamptz`))
+			.returning({ userId: portfolios.userId });
+	}
+	if (written.length === 0) return 'conflict';
 	invalidateRanking();
-	return true;
+	return { updatedAt: now };
 }
 
 export async function deletePortfolio(userId: string): Promise<void> {

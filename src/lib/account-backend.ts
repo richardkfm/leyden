@@ -9,6 +9,7 @@ export type AccountStatus =
 	| { kind: 'from-browser' } // the account has none yet; showing this browser's copy until the first change
 	| { kind: 'saving' }
 	| { kind: 'saved' }
+	| { kind: 'conflict' } // a change was refused because the account changed elsewhere; now showing the newer one
 	| { kind: 'error'; error: SyncError };
 
 export interface AccountBackendOptions {
@@ -18,11 +19,16 @@ export interface AccountBackendOptions {
 	delayMs?: number;
 	fetchFn?: typeof fetch;
 	timers?: { set: (fn: () => void, ms: number) => unknown; clear: (t: unknown) => void };
+	/** Where to listen for the page becoming visible again, to pick up changes made on another device. */
+	events?: () => EventTarget | undefined;
 }
+
+const EMPTY: Loaded = { portfolio: null, dropped: 0, unreadable: false };
 
 /**
  * Saves are coalesced: save() returns at once and the latest portfolio is sent after delayMs without changes,
- * with at most one request in flight. The outcome is reported through onStatus.
+ * with at most one request in flight. Each save names the version it is based on, so a copy that is out of date
+ * (another tab or device saved since) is refused instead of overwriting newer data; the page then reloads.
  */
 export function accountBackend(opts: AccountBackendOptions): PortfolioBackend & { flush(): Promise<void> } {
 	const delay = opts.delayMs ?? 600;
@@ -30,18 +36,29 @@ export function accountBackend(opts: AccountBackendOptions): PortfolioBackend & 
 	let pending: Portfolio | null = null;
 	let timer: unknown = null;
 	let inFlight: Promise<void> | null = null;
-	// False until the account copy was read: never overwrite an account we could not read.
-	let loaded = false;
+	// The account version this tab last read or wrote: an ISO time, null for "none saved", undefined before a
+	// successful read. Never write while undefined: an account we could not read must not be overwritten.
+	let version: string | null | undefined;
+	let conflicted = false;
+	const reloaders = new Set<() => void>();
 
 	async function push() {
+		if (timer !== null) timers.clear(timer);
 		timer = null;
-		if (inFlight) await inFlight;
+		while (inFlight) await inFlight;
 		const p = pending;
-		if (!p) return;
+		if (!p || version === undefined) return;
 		pending = null;
 		opts.onStatus({ kind: 'saving' });
-		inFlight = saveToAccount(p, opts.fetchFn).then((r) => {
+		inFlight = saveToAccount(p, version, opts.fetchFn).then((r) => {
 			inFlight = null;
+			if (r.ok) version = r.value.updatedAt;
+			if (!r.ok && r.error === 'conflict') {
+				pending = null;
+				conflicted = true;
+				for (const f of reloaders) f();
+				return;
+			}
 			// A newer change is waiting: its own push reports the outcome.
 			if (pending) return;
 			opts.onStatus(r.ok ? { kind: 'saved' } : { kind: 'error', error: r.error });
@@ -51,19 +68,29 @@ export function accountBackend(opts: AccountBackendOptions): PortfolioBackend & 
 
 	return {
 		async load(): Promise<Loaded> {
+			// Send what is waiting first, so a reload never drops the user's last change.
+			await push();
 			const r = await loadFromAccount(opts.fetchFn);
-			if (r.ok) loaded = true;
-			if (r.ok && r.value) {
-				opts.onStatus({ kind: 'account' });
+			if (!r.ok) {
+				version = undefined;
+				opts.onStatus({ kind: 'error', error: r.error });
+				return EMPTY;
+			}
+			version = r.value ? r.value.updatedAt : null;
+			const status = (kind: 'account' | 'from-browser') => {
+				opts.onStatus({ kind: conflicted ? 'conflict' : kind });
+				conflicted = false;
+			};
+			if (r.value) {
+				status('account');
 				return { portfolio: r.value.portfolio, dropped: 0, unreadable: false };
 			}
-			if (!r.ok) opts.onStatus({ kind: 'error', error: r.error });
 			const local = await opts.fallback.load();
-			if (r.ok) opts.onStatus(local.portfolio?.holdings.length ? { kind: 'from-browser' } : { kind: 'account' });
+			status(local.portfolio?.holdings.length ? 'from-browser' : 'account');
 			return local;
 		},
 		async save(p) {
-			if (!loaded) {
+			if (version === undefined) {
 				opts.onStatus({ kind: 'error', error: 'unavailable' });
 				return;
 			}
@@ -71,9 +98,18 @@ export function accountBackend(opts: AccountBackendOptions): PortfolioBackend & 
 			if (timer !== null) timers.clear(timer);
 			timer = timers.set(() => void push(), delay);
 		},
-		async flush() {
-			if (timer !== null) timers.clear(timer);
-			await push();
+		flush: push,
+		watch(onChange) {
+			reloaders.add(onChange);
+			const target = opts.events?.();
+			const onVisible = () => {
+				if ((target as Document | undefined)?.visibilityState === 'visible') onChange();
+			};
+			target?.addEventListener('visibilitychange', onVisible);
+			return () => {
+				reloaders.delete(onChange);
+				target?.removeEventListener('visibilitychange', onVisible);
+			};
 		}
 	};
 }

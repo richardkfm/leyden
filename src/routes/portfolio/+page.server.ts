@@ -1,5 +1,5 @@
-// Public data only. The portfolio itself never reaches the server: it lives in the browser
-// and the look-through is computed there with the domain code.
+// Public data only. The portfolio never goes through this load: signed out it lives in the browser, signed in
+// the page fetches it from /api/portfolio. Either way the look-through is computed in the browser.
 import { dataset } from '#lib/server/dataset.ts';
 import { allSnapshots, marketInfo } from '#lib/server/market/index.ts';
 

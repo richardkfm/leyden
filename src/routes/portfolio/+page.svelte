@@ -24,7 +24,7 @@
 	// Signed in: the portfolio lives in the account. Signed out: only in this browser.
 	let sync = $state<AccountStatus | null>(null);
 	// Chosen once per page load; signing in or out reloads the page.
-	const account = untrack(() => data.user) ? accountBackend({ onStatus: (s) => (sync = s), fallback: localBackend() }) : null;
+	const account = untrack(() => data.user) ? accountBackend({ onStatus: (s) => (sync = s), fallback: localBackend(), events: () => globalThis.document }) : null;
 	const store = createPortfolioStore(account ?? localBackend());
 	let mounted = $state(false);
 	onMount(() => {
@@ -44,8 +44,17 @@
 		'from-browser': 'Your account has no portfolio yet. This is the one from this browser; your next change saves it to your account.',
 		saving: 'Saving to your account…',
 		saved: 'Saved to your account.',
+		conflict: 'Your portfolio was changed on another tab or device. Your last change was not saved; this is the newer version.',
 		error: 'Could not reach your account; changes are not saved. Reload the page to try again.'
 	};
+	const syncText = (s: AccountStatus) =>
+		s.kind !== 'error'
+			? SYNC_TEXT[s.kind]
+			: s.error === 'signed-out'
+				? 'You are signed out; changes are not saved. Sign in again on the Account page.'
+				: s.error === 'unreadable'
+					? 'The portfolio saved in your account could not be read, so nothing is shown or saved. See the Account page.'
+					: SYNC_TEXT.error;
 
 	const p = $derived(store.portfolio);
 	const perEur = $derived(data.fx.perEur);
@@ -140,8 +149,9 @@
 			<p class="kicker">Your portfolio</p>
 			<h1 id="pf-title" class="serif">How much of the power shift do you own?</h1>
 			<p class="serif sub">
-				Enter your holdings or import a broker file. Everything stays in this browser: nothing you enter is sent to Leyden's
-				server.
+				Enter your holdings or import a broker file.
+				{#if data.user}Signed in, your portfolio is saved to your account, readable only by you.{:else}Everything stays in this
+					browser: nothing you enter is sent to Leyden's server.{/if}
 			</p>
 		</div>
 		<MockBadge show={data.market.mock} />
@@ -171,8 +181,8 @@
 					onimport={importFile}
 				/>
 				{#if data.user && sync}
-					<p class={['meta', sync.kind === 'error' && 'warn']} role="status" data-testid="sync-status">
-						{SYNC_TEXT[sync.kind]} <a href={resolve('/account')}>Account</a>
+					<p class={['meta', (sync.kind === 'error' || sync.kind === 'conflict') && 'warn']} role="status" data-testid="sync-status">
+						{syncText(sync)} <a href={resolve('/account')}>Account</a>
 					</p>
 				{/if}
 				{#if !store.saved}<p class="meta warn" role="alert">This browser would not save your portfolio; it will be gone when you leave.</p>{/if}
@@ -206,7 +216,7 @@
 		</div>
 	{:else}
 		<!-- Only once the page runs: without JavaScript the noscript note above says why nothing loads. -->
-		{#if mounted}<p class="meta loading">Loading your portfolio from this browser…</p>{/if}
+		{#if mounted}<p class="meta loading">Loading your portfolio from {data.user ? 'your account' : 'this browser'}…</p>{/if}
 	{/if}
 
 	<section class="hair sources" aria-labelledby="pf-sources">

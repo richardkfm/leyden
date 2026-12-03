@@ -30,12 +30,15 @@
 			return;
 		}
 		syncNote = 'Saving…';
-		const r = await saveToAccount(p);
+		// Only into an empty account: a portfolio saved meanwhile (another tab) is never replaced.
+		const r = await saveToAccount(p, null);
 		syncNote = r.ok
 			? 'Saved to your account.'
 			: r.error === 'signed-out'
 				? 'Your session ended. Sign in again.'
-				: 'Could not save. Try again later.';
+				: r.error === 'conflict'
+					? 'Your account already has a saved portfolio; it was not replaced.'
+					: 'Could not save. Try again later.';
 		if (r.ok) await invalidateAll();
 	}
 
@@ -44,7 +47,7 @@
 
 <svelte:head><title>Account · Leyden</title></svelte:head>
 
-<div class="page">
+<div class="page" data-hydrated={hydrated}>
 	<p class="kicker">Account</p>
 	{#if !data.enabled}
 		<h1 class="serif">Accounts</h1>
@@ -107,15 +110,19 @@
 		<section class="rule" aria-labelledby="saved-h">
 			<h2 id="saved-h" class="serif">Saved portfolio</h2>
 			<p data-testid="saved-status">
-				{#if a.saved}
+				{#if a.unreadable}
+					Your saved portfolio could not be read. It is kept as it is; remove it to start again.
+				{:else if a.saved}
 					Saved {when(a.saved.updatedAt)}, {a.saved.holdings} {a.saved.holdings === 1 ? 'holding' : 'holdings'}. Only you can read it.
 				{:else}
 					Nothing saved to your account yet. Signed out, your portfolio lives only in this browser.
 				{/if}
 			</p>
 			<div class="row">
-				<button class="btn dark" type="button" disabled={!hydrated} onclick={saveLocal}>Save my portfolio to my account</button>
-				{#if a.saved}
+				{#if !a.saved && !a.unreadable}
+					<button class="btn dark" type="button" disabled={!hydrated} onclick={saveLocal}>Save my portfolio to my account</button>
+				{/if}
+				{#if a.saved || a.unreadable}
 					<form method="post" action="?/forgetPortfolio">
 						<button class="btn light" type="submit">Remove saved portfolio</button>
 					</form>

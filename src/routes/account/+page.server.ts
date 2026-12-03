@@ -24,7 +24,8 @@ export async function load({ locals, url, setHeaders }) {
 		deleted,
 		account: {
 			...settings,
-			saved: saved ? { holdings: saved.portfolio.holdings.length, updatedAt: saved.updatedAt.toISOString() } : null
+			saved: typeof saved === 'object' ? { holdings: saved.portfolio.holdings.length, updatedAt: saved.updatedAt.toISOString() } : null,
+			unreadable: saved === 'unreadable'
 		}
 	};
 }
