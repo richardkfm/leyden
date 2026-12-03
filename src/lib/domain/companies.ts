@@ -1,6 +1,9 @@
 // Figures derived from market snapshots for the company list and company pages.
 import type { Company, Group } from '../data.ts';
 import type { Consensus, CompanySnapshot, PricePoint } from '../market.ts';
+import type { Horizon } from './lookthrough.ts';
+
+export const HORIZON_LABELS: Record<Horizon, string> = { quick: 'Quick winner', long: 'Long play', steady: 'Steady' };
 
 export const GROUP_LABELS: Record<Group, string> = {
 	own: 'Builders and owners',
