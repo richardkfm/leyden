@@ -39,6 +39,10 @@ export function accountBackend(opts: AccountBackendOptions): PortfolioBackend & 
 	// The account version this tab last read or wrote: an ISO time, null for "none saved", undefined before a
 	// successful read. Never write while undefined: an account we could not read must not be overwritten.
 	let version: string | null | undefined;
+	// The last version read successfully; kept through errors, to check nothing changed before saving again.
+	let known: string | null | undefined;
+	// Why the account could not be read, while it cannot.
+	let blocked: SyncError | null = null;
 	let conflicted = false;
 	const reloaders = new Set<() => void>();
 
@@ -46,24 +50,54 @@ export function accountBackend(opts: AccountBackendOptions): PortfolioBackend & 
 		if (timer !== null) timers.clear(timer);
 		timer = null;
 		while (inFlight) await inFlight;
+		if (!pending) return;
+		if (version === undefined && !(await resync())) return;
 		const p = pending;
-		if (!p || version === undefined) return;
+		if (!p) return;
 		pending = null;
 		opts.onStatus({ kind: 'saving' });
 		inFlight = saveToAccount(p, version, opts.fetchFn).then((r) => {
 			inFlight = null;
-			if (r.ok) version = r.value.updatedAt;
+			if (r.ok) version = known = r.value.updatedAt;
 			if (!r.ok && r.error === 'conflict') {
 				pending = null;
 				conflicted = true;
 				for (const f of reloaders) f();
 				return;
 			}
+			// Not sent: keep it, so the next change or reload sends it, unless a newer change is waiting.
+			if (!r.ok && r.error !== 'invalid' && !pending) pending = p;
 			// A newer change is waiting: its own push reports the outcome.
-			if (pending) return;
+			if (pending && pending !== p) return;
 			opts.onStatus(r.ok ? { kind: 'saved' } : { kind: 'error', error: r.error });
 		});
 		await inFlight;
+	}
+
+	/**
+	 * After a failed read: reads the account's version again. Saving resumes only if it is still the one this page
+	 * shows; otherwise the page reloads, so a copy from before the outage never overwrites newer data.
+	 */
+	async function resync(): Promise<boolean> {
+		if (blocked === 'unreadable') {
+			opts.onStatus({ kind: 'error', error: 'unreadable' });
+			return false;
+		}
+		const r = await loadFromAccount(opts.fetchFn);
+		if (!r.ok) {
+			opts.onStatus({ kind: 'error', error: r.error });
+			return false;
+		}
+		blocked = null;
+		const v = r.value ? r.value.updatedAt : null;
+		if (known !== undefined && v === known) {
+			version = v;
+			return true;
+		}
+		pending = null;
+		conflicted = true;
+		for (const f of reloaders) f();
+		return false;
 	}
 
 	return {
@@ -73,10 +107,12 @@ export function accountBackend(opts: AccountBackendOptions): PortfolioBackend & 
 			const r = await loadFromAccount(opts.fetchFn);
 			if (!r.ok) {
 				version = undefined;
+				blocked = r.error;
 				opts.onStatus({ kind: 'error', error: r.error });
-				return EMPTY;
+				return { ...EMPTY, keep: true };
 			}
-			version = r.value ? r.value.updatedAt : null;
+			blocked = null;
+			version = known = r.value ? r.value.updatedAt : null;
 			const status = (kind: 'account' | 'from-browser') => {
 				opts.onStatus({ kind: conflicted ? 'conflict' : kind });
 				conflicted = false;
@@ -90,8 +126,8 @@ export function accountBackend(opts: AccountBackendOptions): PortfolioBackend & 
 			return local;
 		},
 		async save(p) {
-			if (version === undefined) {
-				opts.onStatus({ kind: 'error', error: 'unavailable' });
+			if (blocked === 'unreadable') {
+				opts.onStatus({ kind: 'error', error: 'unreadable' });
 				return;
 			}
 			pending = p;

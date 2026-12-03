@@ -11,6 +11,8 @@ export interface Loaded {
 	dropped: number;
 	/** True when stored data existed but none of it could be read. */
 	unreadable: boolean;
+	/** Nothing could be read just now (e.g. offline): keep showing what is on screen. */
+	keep?: boolean;
 }
 
 export interface PortfolioBackend {
@@ -120,7 +122,7 @@ export function createPortfolioStore(backend: PortfolioBackend = localBackend())
 	async function reload(message: string | null, keepNotice = false) {
 		const at = edits;
 		const r = await read();
-		if (edits !== at) return;
+		if (edits !== at || r.keep) return;
 		portfolio = r.portfolio ?? emptyPortfolio();
 		notice = message ?? noticeFor(r) ?? (keepNotice ? notice : null);
 	}

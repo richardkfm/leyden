@@ -45,7 +45,7 @@
 		saving: 'Saving to your account…',
 		saved: 'Saved to your account.',
 		conflict: 'Your portfolio was changed on another tab or device. Your last change was not saved; this is the newer version.',
-		error: 'Could not reach your account; changes are not saved. Reload the page to try again.'
+		error: 'Could not reach your account; your latest change is not saved yet. It is sent with your next change once the account can be reached.'
 	};
 	const syncText = (s: AccountStatus) =>
 		s.kind !== 'error'

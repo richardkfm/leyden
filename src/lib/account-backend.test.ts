@@ -110,3 +110,70 @@ describe('accountBackend', () => {
 		expect(t.statuses.at(-1)).toBe('error');
 	});
 });
+
+describe('accountBackend after an outage', () => {
+	function server() {
+		const state = { up: true, version: 'v0' as string, puts: [] as Portfolio[] };
+		const fetchFn = (async (_url: string, init?: RequestInit) => {
+			if (!state.up) throw new TypeError('offline');
+			if (init?.method === 'PUT') {
+				state.puts.push(JSON.parse(String(init.body)));
+				state.version = `v${state.puts.length}`;
+				return new Response(JSON.stringify({ updatedAt: state.version }), { status: 200 });
+			}
+			return new Response(JSON.stringify({ portfolio: withHoldings(5), updatedAt: state.version }), { status: 200 });
+		}) as typeof fetch;
+		return { state, fetchFn };
+	}
+	const make = (fetchFn: typeof fetch, statuses: string[], reloads: number[]) => {
+		const b = accountBackend({
+			onStatus: (s) => statuses.push(s.kind === 'error' ? `error:${s.error}` : s.kind),
+			fallback: { load: async () => ({ portfolio: null, dropped: 0, unreadable: false }), save: async () => {} },
+			fetchFn,
+			timers: { set: () => 0, clear: () => {} }
+		});
+		b.watch!(() => reloads.push(1));
+		return b;
+	};
+
+	it('keeps what is shown when a reload fails, and saves again once the account is back unchanged', async () => {
+		const { state, fetchFn } = server();
+		const statuses: string[] = [], reloads: number[] = [];
+		const b = make(fetchFn, statuses, reloads);
+		await b.load();
+		state.up = false;
+		expect((await b.load()).keep).toBe(true);
+		await b.save(withHoldings(7));
+		await b.flush();
+		expect(state.puts).toEqual([]);
+		state.up = true;
+		await b.flush();
+		expect(state.puts.map((p) => p.holdings[0].amount)).toEqual([7]);
+		expect(statuses.at(-1)).toBe('saved');
+		expect(reloads).toEqual([]);
+	});
+
+	it('reloads instead of saving when the account changed during the outage', async () => {
+		const { state, fetchFn } = server();
+		const statuses: string[] = [], reloads: number[] = [];
+		const b = make(fetchFn, statuses, reloads);
+		await b.load();
+		state.up = false;
+		await b.load();
+		state.up = true;
+		state.version = 'changed-elsewhere';
+		await b.save(withHoldings(7));
+		await b.flush();
+		expect(state.puts).toEqual([]);
+		expect(reloads).toHaveLength(1);
+	});
+
+	it('an unreadable account stays blocked and says so', async () => {
+		const statuses: string[] = [];
+		const fetchFn = (async () => new Response('{"error":"x"}', { status: 409 })) as unknown as typeof fetch;
+		const b = make(fetchFn, statuses, []);
+		await b.load();
+		await b.save(withHoldings(1));
+		expect(statuses).toEqual(['error:unreadable', 'error:unreadable']);
+	});
+});
