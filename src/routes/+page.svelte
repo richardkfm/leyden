@@ -7,6 +7,7 @@
 	import MixSection from '#lib/components/MixSection.svelte';
 	import PaceSection from '#lib/components/PaceSection.svelte';
 	import { describeLens, domain, formatValue, legendEnds, LENSES, mix, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
+	import { marketSourceNumber } from '#lib/data.ts';
 	import { own } from '#lib/own.ts';
 
 	let { data } = $props();
@@ -30,6 +31,7 @@
 	const lens = $derived(LENSES.find((l) => l.key === lensKey)!);
 	const all = $derived(Object.values(data.countries));
 	const srcNum = (id: string) => data.sources.find((s) => s.id === id)?.n;
+	const marketN = $derived(marketSourceNumber(data.sources));
 
 	const valuesFor = (key: LensKey) => all.flatMap((c) => (c.values[key] ? [c.values[key].value] : []));
 	const lensValues = $derived(valuesFor(lensKey));
@@ -186,13 +188,13 @@
 					<a href={s.licenceUrl} rel="external">{s.licence}</a>.
 				</li>
 			{/each}
+			<li id="src-{marketN}" data-testid="src-market">
+				Market data: {data.marketInfo.provider}, for prices, analyst ratings and targets, market values, company plans, fund
+				holdings and 2030 projections.
+				{#if data.marketInfo.mock}These figures are generated so the pages can be tried out. They are not real and are labelled as mock wherever they appear.{/if}
+			</li>
 		</ol>
-		<p class="meta" id="src-market">
-			Market data (prices, analyst ratings and targets, market values, company plans, fund holdings, 2030 projections):
-			{data.marketInfo.provider}.
-			{#if data.marketInfo.mock}These figures are generated so the pages can be tried out. They are not real and are labelled as mock wherever they appear.{/if}
-			Which companies are listed and where they are active comes from their annual reports [{srcNum('leyden-companies')}].
-		</p>
+		<p class="meta">Which companies are listed and where they are active comes from their annual reports [{srcNum('leyden-companies')}].</p>
 	</section>
 </div>
 

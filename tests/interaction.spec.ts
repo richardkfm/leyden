@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator } from '@playwright/test';
 
-const SOURCE_COUNT = readFileSync(new URL('../data/sources.csv', import.meta.url), 'utf8').trim().split('\n').length - 1;
+// The rows of sources.csv plus the market data provider, which is listed last.
+const SOURCE_COUNT = readFileSync(new URL('../data/sources.csv', import.meta.url), 'utf8').trim().split('\n').length - 1 + 1;
 
 
 /** Point on the canvas at (dx, dy) globe radii from the centre; R is 0.94 of the half-width. */

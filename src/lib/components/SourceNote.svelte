@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import type { Source } from '#lib/data.ts';
+	import { marketSourceNumber, type Source } from '#lib/data.ts';
 	import type { MarketInfo } from '#lib/market.ts';
 
 	interface Props {
@@ -24,7 +24,7 @@
 <p class="meta source-note" data-testid="source-note">
 	{lead}
 	{used.length + (market ? 1 : 0) > 1 ? 'Sources' : 'Source'}:
-	{#each used as s, i (s.id)}{i ? ', ' : ''}<a href={href(`src-${s.n}`)}>{s.publisher} [{s.n}]</a>{/each}{#if market}{used.length ? '; ' : ''}<a href={href('src-market')}>{market.mock ? 'generated mock market data, not real' : 'market data from ' + market.provider}</a>{/if}.
+	{#each used as s, i (s.id)}{i ? ', ' : ''}<a href={href(`src-${s.n}`)}>{s.publisher} [{s.n}]</a>{/each}{#if market}{used.length ? '; ' : ''}<a href={href(`src-${marketSourceNumber(sources)}`)}>{market.mock ? 'generated mock market data, not real' : 'market data from ' + market.provider} [{marketSourceNumber(sources)}]</a>{/if}.
 </p>
 <!-- eslint-enable svelte/no-navigation-without-resolve -->
 

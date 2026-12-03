@@ -373,6 +373,17 @@ test('section rules follow the home page: none under the navigation, 3px between
 	expect(await top('main section, .page > section')).toBe('0px');
 });
 
+test('market figures link to the numbered market data source', async ({ page }) => {
+	await page.goto('/');
+	const n = await page.locator('#sources ol > li').count();
+	for (const path of ['/companies', '/companies/VWS']) {
+		await page.goto(path);
+		const link = page.getByTestId('source-note').first().getByRole('link', { name: /mock market data/ });
+		await expect(link).toHaveText(new RegExp(`\\[${n}\\]$`));
+		await expect(link).toHaveAttribute('href', new RegExp(`/#src-${n}$`));
+	}
+});
+
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');

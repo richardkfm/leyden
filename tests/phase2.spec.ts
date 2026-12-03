@@ -85,8 +85,11 @@ test.describe('home page sections', () => {
 		await expect(page.getByTestId('selected-name')).toHaveText('Germany');
 	});
 
-	test('market data entry in the sources', async ({ page }) => {
-		await expect(page.locator('#src-market')).toContainText('Market data');
+	test('market data is the last numbered entry in the sources', async ({ page }) => {
+		const last = page.locator('#sources ol > li').last();
+		await expect(last).toContainText('Market data');
+		const id = await last.getAttribute('id');
+		expect(id).toBe(`src-${await page.locator('#sources ol > li').count()}`);
 		await noOverflow(page);
 	});
 });

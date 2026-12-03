@@ -37,6 +37,8 @@
 	// Footnotes for the figures on this page, numbered in order of first use.
 	const notes = $derived([data.sources.target, data.sources.population, data.sources.companies, data.sources.fx].filter((s) => s !== null));
 	const ref = (id: string | undefined) => notes.findIndex((s) => s.id === id) + 1;
+	// The market data provider is not in sources.csv; it is the last footnote, as on the home page.
+	const marketRef = $derived(notes.length + 1);
 
 	const benchmark = $derived(
 		data.population
@@ -171,8 +173,8 @@
 				{/if}
 				<p class="meta hair note">
 					Amounts are converted to dollars with ECB reference rates<sup><a href="#pf-src-{ref(data.sources.fx?.id)}">{ref(data.sources.fx?.id)}</a></sup>
-					for the stake calculation.
-					{#if data.market.mock}Company capacity, market values, analyst figures and fund holdings are mock data.{/if}
+					for the stake calculation. Company capacity, market values, analyst figures and fund holdings come from the market
+					data provider<sup><a href="#pf-src-{marketRef}">{marketRef}</a></sup>{#if data.market.mock}; here they are mock data{/if}.
 					This is a calculator for your own targets, not a recommendation to buy or sell.
 				</p>
 			</div>
@@ -191,8 +193,9 @@
 					<a href={s.url} rel="external">{s.publisher}, {s.title}</a>, {s.year}. {s.usedFor}.
 				</li>
 			{/each}
+			<li id="pf-src-{marketRef}">Market data: {data.market.provider}{data.market.mock ? ', generated, not real prices' : ''}.</li>
 		</ol>
-		<p class="meta">Market data: {data.market.provider}{data.market.mock ? ', generated, not real prices' : ''}.</p>
+
 	</section>
 </div>
 
