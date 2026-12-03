@@ -31,8 +31,8 @@
 <div class="shell">
 	<header>
 		<div class="strip">
-			<span>{data.today}</span>
-			<span>Open data. Informational only, not investment advice</span>
+			<span class="date">{data.today}</span>
+			<span><span class="wide">Open data. </span>Informational only<span class="wide">, not investment advice</span></span>
 			{#if data.user}
 				<form class="acct" method="post" action={resolve('/auth/signout')}>
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
@@ -146,6 +146,19 @@
 	nav a[aria-current='page'] {
 		text-decoration: underline;
 		text-underline-offset: 6px;
+	}
+	/* Phones: the strip fits on one line, so the header leaves room for content. */
+	@media (max-width: 480px) {
+		header {
+			padding-top: 4px;
+		}
+		.date,
+		.wide {
+			display: none;
+		}
+		.title {
+			padding: 2px 0 8px;
+		}
 	}
 	footer {
 		margin-top: 56px;
