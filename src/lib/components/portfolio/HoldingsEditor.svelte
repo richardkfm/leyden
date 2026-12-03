@@ -121,7 +121,7 @@
 				<li class="row">
 					<span class="who">
 						<span class="serif name">{h.name}</span>
-						<span class="badge" style:color={h.badgeCol}><span class="label-long">{h.badge}</span><span class="label-short">{h.badgeShort}</span></span><span class="meta small">{h.share ? ` · ${h.share}` : ''}</span>
+						<span class="badge" style:color={h.badgeCol}><span class="label-long">{h.badge}</span><span class="label-short">{h.badgeShort}</span></span><span class="meta small nowrap">{h.share ? ` · ${h.share}` : ''}</span>
 					</span>
 					<input
 						type="text"
@@ -371,5 +371,8 @@
 		select {
 			font-size: 16px;
 		}
+	}
+	.nowrap {
+		white-space: nowrap;
 	}
 </style>

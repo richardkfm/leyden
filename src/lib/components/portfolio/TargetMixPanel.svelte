@@ -39,7 +39,7 @@
 	</div>
 	<p class="meta">
 		Set the split you want across the transition. Bars show where you are; the line marks your target. Amounts compare your
-		mix with that target, <strong class="strong" data-testid="by-area">by area, not by stock</strong>.
+		mix with that target, <strong class="strong" data-testid="by-area">by area, not by stock</strong>. They count only the part of your portfolio in companies and funds on Leyden's list.
 	</p>
 	{#if empty}
 		<p class="meta strong" data-testid="targetmix-empty">Add holdings in listed companies or funds to compare your mix with these targets.</p>

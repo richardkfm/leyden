@@ -325,6 +325,17 @@
 	.nd {
 		font-size: 11px;
 	}
+	/* On phones the dashed border alone marks these layers, so the switcher stays on two rows; screen readers still hear it. */
+	@media (max-width: 480px) {
+		.nd {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+	}
 	.ramp {
 		height: 10px;
 		margin: 6px 0 4px;
