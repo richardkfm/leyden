@@ -159,6 +159,15 @@ test('portfolio footnotes are numbered in order of first use', async ({ page }) 
 	await expect(page.getByTestId('target-sol')).toContainText('Solar target');
 });
 
+test('a lower-case ticker redirects permanently to the canonical one', async ({ request, page }) => {
+	const res = await request.get('/companies/vws', { maxRedirects: 0 });
+	expect(res.status()).toBe(301);
+	expect(res.headers().location).toBe('/companies/VWS');
+	await page.goto('/companies/vws');
+	await expect(page).toHaveURL(/\/companies\/VWS$/);
+	expect((await request.get('/companies/nope', { maxRedirects: 0 })).status()).toBe(404);
+});
+
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');
