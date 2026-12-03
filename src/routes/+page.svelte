@@ -21,7 +21,10 @@
 		const c = urlCountry;
 		if (c && own(data.countries, c)) untrack(() => (selected = c));
 		// An unknown code would leave a shared link claiming a country the page does not show.
-		else if (c !== null) untrack(() => replaceState(resolve('/'), page.state));
+		else if (c !== null)
+			// The path comes from resolve(); only the in-page anchor (#pace) is kept from the current address.
+			// eslint-disable-next-line svelte/no-navigation-without-resolve
+			untrack(() => replaceState(resolve('/') + page.url.hash, page.state));
 	});
 	/** Selects a country and records it in the URL (replacing the entry), so a reload or shared link keeps it. */
 	function choose(id: string) {

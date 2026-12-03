@@ -109,4 +109,6 @@ test('page makes no third-party requests', async ({ page, baseURL }) => {
 test('an unknown ?country= is removed from the address', async ({ page }) => {
 	await page.goto('/?country=abc');
 	await expect(page).toHaveURL(/\/$/);
+	await page.goto('/?country=999#pace');
+	await expect(page).toHaveURL(/\/#pace$/);
 });
