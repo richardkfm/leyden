@@ -1,0 +1,735 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Leyden interactive prototype</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600;6..72,700&display=swap">
+<style>
+body{margin:0;background:#FBFAF7}
+a{color:#12324F}a:hover{color:#000}
+h1,h2,h3,p{margin:0}
+.s{font-family:'Newsreader',Georgia,serif}
+.k{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#121212}
+.m{font-size:13px;color:#5A5A5A;line-height:1.45}
+.rule{border-top:1px solid #121212}
+.hair{border-top:1px solid #DFDCD5}
+.mock{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#A43A0C;border:1px solid #A43A0C;border-radius:2px;padding:2px 6px;white-space:nowrap}
+#map .m{color:#9FB0C2}#map .k{color:#F4F1EA}#map .rule{border-color:#5B7189}#map .hair{border-color:#2A3B4D}#map a{color:#BFD3E6}
+.btn{font:600 13px 'Libre Franklin',sans-serif;padding:10px 14px;min-height:44px;box-sizing:border-box;border:1px solid #121212;border-radius:3px;cursor:pointer}
+</style>
+</helmet>
+<div style="font-family: 'Libre Franklin', sans-serif; color: #121212; line-height: 1.5">
+<div style="max-width: 1200px; margin: 0 auto; padding: 0 24px 56px">
+
+<header style="text-align: center; padding: 22px 0 0">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; font-size: 12px; color: #5A5A5A">
+<span>Thursday, December 3, 2026</span><span>Prototype. Stock, analyst and company-plan figures are mock data</span>
+<sc-if value="{{ acct.signedIn }}" hint-placeholder-val="{{ false }}"><button onClick="{{ acct.signOut }}" style="all: unset; cursor: pointer; font-weight: 600; color: #121212; min-height: 32px">{{ acct.handle }} · Sign out</button></sc-if>
+<sc-if value="{{ acct.signedOut }}" hint-placeholder-val="{{ true }}"><button onClick="{{ acct.open }}" style="all: unset; cursor: pointer; font-weight: 600; color: #121212; text-decoration: underline; min-height: 32px">Sign in</button></sc-if>
+</div>
+<sc-if value="{{ acct.panel }}" hint-placeholder-val="{{ false }}">
+<div style="max-width: 420px; margin: 12px auto 0; text-align: left; border: 1px solid #121212; background: #fff; padding: 20px; display: flex; flex-direction: column; gap: 10px">
+<p class="s" style="font-size: 22px; font-weight: 600">Sign in or create an account</p>
+<sc-if value="{{ acct.notSent }}" hint-placeholder-val="{{ true }}">
+<label style="font-size: 12px; font-weight: 600">Email<input type="email" value="{{ acct.email }}" onChange="{{ acct.setEmail }}" placeholder="you@example.com" style="display: block; width: 100%; box-sizing: border-box; margin-top: 4px; min-height: 44px; font: 14px 'Libre Franklin', sans-serif; border: 1px solid #121212; border-radius: 3px; padding: 0 10px"></label>
+<button class="btn" style="background: #121212; color: #fff" onClick="{{ acct.send }}">Email me a sign-in link</button>
+<p class="m">No password. Your holdings stay private unless you choose otherwise.</p>
+</sc-if>
+<sc-if value="{{ acct.sent }}" hint-placeholder-val="{{ false }}">
+<p style="font-size: 14px">Link sent to <strong>{{ acct.email }}</strong>. It works for 15 minutes.</p>
+<button class="btn" style="background: #121212; color: #fff" onClick="{{ acct.confirm }}">Prototype: open the link</button>
+</sc-if>
+<button onClick="{{ acct.close }}" style="all: unset; cursor: pointer; font-size: 13px; text-decoration: underline; min-height: 32px">Cancel</button>
+</div>
+</sc-if>
+<div class="s" style="font-size: clamp(38px, 6vw, 60px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; padding: 10px 0 14px">Leyden</div>
+<nav class="rule" style="border-bottom: 3px double #121212; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 28px; font-size: 13px; font-weight: 600">
+<a href="#map" style="padding: 12px 0; text-decoration: none">World</a>
+<a href="#portfolio" style="padding: 12px 0; text-decoration: none">Your Portfolio</a>
+<a href="#pace" style="padding: 12px 0; text-decoration: none">Pace</a>
+<a href="#community" style="padding: 12px 0; text-decoration: none">Ranking</a>
+<a href="#mix" style="padding: 12px 0; text-decoration: none">Supply and Demand</a>
+<a href="#companies" style="padding: 12px 0; text-decoration: none">Companies</a>
+<a href="#sources" style="padding: 12px 0; text-decoration: none">Sources</a>
+</nav>
+</header>
+
+<section id="map" style="display: flex; flex-wrap: wrap; gap: 32px 48px; align-items: flex-start; background: #0E1621; color: #F4F1EA; margin: 0 calc(50% - 50vw); padding: 40px max(24px, calc(50vw - 600px)) 36px">
+<div style="flex: 1 1 360px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<p class="k" style="color: #F59B5B">The 2030 target</p>
+<h1 class="s" style="font-size: clamp(32px, 4.4vw, 50px); font-weight: 600; line-height: 1.06; letter-spacing: -0.015em">The world built 5.15 terawatts of renewables. It needs 11.2 by 2030.</h1>
+<p class="s" style="font-size: 19px; line-height: 1.4; color: #C9D2DC">Spin the globe to see where demand is rising, what is planned, what is built and how far each country is from its goal. Select a country for details.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 6px" role="group" aria-label="Map layer">
+<sc-for list="{{ lensBtns }}" as="l" hint-placeholder-count="5">
+<button class="btn" style="{{ l.style }}" onClick="{{ l.pick }}">{{ l.label }}</button>
+</sc-for>
+</div>
+<div>
+<p class="m" style="color: #F4F1EA; font-weight: 600">{{ lens.desc }}</p>
+<div style="height: 10px; margin: 6px 0 4px; background: {{ legendBg }}"></div>
+<div style="display: flex; justify-content: space-between" class="m"><span>{{ legendLo }}</span><span>{{ legendHi }}</span></div>
+</div>
+<div class="rule" style="padding-top: 14px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px"><h2 class="s" style="font-size: 28px; font-weight: 600">{{ selC.name }}</h2><span class="m">Selected</span></div>
+<sc-for list="{{ selRows }}" as="r" hint-placeholder-count="5">
+<div style="display: grid; grid-template-columns: 96px minmax(0, 1fr) 92px; gap: 10px; align-items: center; font-size: 13px">
+<span style="font-weight: 600">{{ r.label }}</span>
+<div style="height: 8px; background: #22344A"><div style="height: 8px; width: {{ r.w }}%; background: {{ r.col }}"></div></div>
+<span style="text-align: right"><strong>{{ r.val }}</strong><sc-if value="{{ r.mock }}" hint-placeholder-val="{{ false }}"><span style="color: #F59B5B">*</span></sc-if></span>
+</div>
+</sc-for>
+<p class="m"><span style="color: #F59B5B">*</span> Illustrative value for the prototype. Unmarked values are sourced.</p>
+<div class="hair" style="padding-top: 10px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center">
+<span class="k" style="margin-right: 6px">Listed companies active here</span>
+<sc-for list="{{ selCos }}" as="c" hint-placeholder-count="3">
+<a href="#companies" onClick="{{ c.pick }}" style="font-size: 13px; font-weight: 600; padding: 8px 10px; border: 1px solid #3E5670; border-radius: 3px; text-decoration: none">{{ c.name }}</a>
+</sc-for>
+</div>
+</div>
+</div>
+<div style="flex: 1.25 1 420px; min-width: 0; position: relative">
+<canvas ref="{{ setCanvas }}" role="img" aria-label="Rotating globe coloured by the selected map layer. Drag to turn, select a country for details." style="width: 100%; aspect-ratio: 1 / 1; display: block; cursor: grab; touch-action: none" onPointerDown="{{ pDown }}" onPointerMove="{{ pMove }}" onPointerUp="{{ pUp }}" onPointerLeave="{{ pLeave }}"></canvas>
+<sc-if value="{{ tip.show }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: {{ tip.x }}px; top: {{ tip.y }}px; transform: translate(-50%, -120%); background: #F4F1EA; color: #0E1621; padding: 8px 10px; font-size: 12px; pointer-events: none; white-space: nowrap; border-radius: 2px"><strong>{{ tip.name }}</strong><br>{{ tip.val }}</div>
+</sc-if>
+<p class="m" style="text-align: center">Drag to turn. Map: Natural Earth. Layer data: IRENA, IEA, Global Energy Monitor [1, 4, 5, 6]</p>
+</div>
+</section>
+
+<section id="portfolio" class="rule" style="border-top-width: 3px; padding: 20px 0 32px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end">
+<div style="flex: 999 1 420px; min-width: 0"><p class="k">Your portfolio</p><h2 class="s" style="font-size: clamp(28px, 3.4vw, 40px); font-weight: 600; line-height: 1.1">How much of the power shift do you own?</h2>
+<p class="s" style="font-size: 17px; color: #333; padding-top: 6px">Enter your holdings or import a broker file. Everything stays in this browser. A demo portfolio is loaded to start.</p></div>
+<span class="mock">Mock market data</span>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 32px 40px">
+<div style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<p class="k">Your look-through share</p>
+<div><p class="s" style="font-size: 56px; font-weight: 600; line-height: 1">{{ pf.built }}</p><p class="m">of clean capacity built or shipped by the companies you own, in proportion to your stake</p></div>
+<div style="font-size: 13px"><div style="display: flex; justify-content: space-between"><span>You, against the 2030 target per person</span><strong>{{ pf.perPct }}</strong></div>
+<div style="height: 10px; background: #ECE9E2; position: relative"><div style="height: 10px; width: {{ pf.perW }}%; background: #12324F"></div></div>
+<p class="m">11.2 TW shared by 8.2 billion people is about 1.4 kW each.</p></div>
+<div class="hair" style="padding-top: 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+<div><p class="s" style="font-size: 26px; font-weight: 600">{{ pf.planned }}</p><p class="m">in their project pipelines</p></div>
+<div><p class="s" style="font-size: 26px; font-weight: 600">{{ pf.bat }}</p><p class="m">of battery storage a year</p></div>
+<div><p class="s" style="font-size: 26px; font-weight: 600">{{ pf.trans }}</p><p class="m">of your money is in the transition</p></div>
+<div><p class="s" style="font-size: 26px; font-weight: 600">{{ pf.total }}</p><p class="m">total entered</p></div>
+</div>
+</div>
+
+<div style="flex: 1.3 1 380px; min-width: 0; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-bottom: 6px"><span class="k">Holdings</span><button class="btn" style="background: #fff; color: #121212; padding: 8px 12px" onClick="{{ resetDemo }}">Reload demo</button></div>
+<sc-for list="{{ pf.rows }}" as="h" hint-placeholder-count="6">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 96px 44px; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid #DFDCD5">
+<span style="min-width: 0"><span class="s" style="font-size: 16px; font-weight: 600; display: block; line-height: 1.2">{{ h.name }}</span><span style="font-size: 11px; font-weight: 700; letter-spacing: .04em; color: {{ h.badgeCol }}">{{ h.badge }}</span><span class="m" style="font-size: 12px"> · {{ h.share }}</span></span>
+<input type="number" min="0" step="100" value="{{ h.v }}" onChange="{{ h.setV }}" aria-label="{{ h.label }}" style="font: 600 14px 'Libre Franklin', sans-serif; width: 100%; box-sizing: border-box; min-height: 40px; padding: 6px 8px; border: 1px solid #C9C5BB; border-radius: 3px; text-align: right">
+<button onClick="{{ h.remove }}" aria-label="{{ h.removeLabel }}" style="min-height: 44px; min-width: 44px; border: 0; background: transparent; cursor: pointer; color: #5A5A5A"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 3 L13 13 M13 3 L3 13" style="stroke: currentColor; stroke-width: 1.6; fill: none"></path></svg></button>
+</div>
+</sc-for>
+<div class="rule" style="padding-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end">
+<label style="flex: 2 1 180px; min-width: 0; font-size: 12px; font-weight: 600">Add a stock or fund
+<select onChange="{{ setAddT }}" value="{{ addT }}" style="display: block; width: 100%; margin-top: 4px; min-height: 44px; font: 14px 'Libre Franklin', sans-serif; border: 1px solid #121212; border-radius: 3px; background: #fff; padding: 0 8px">
+<sc-for list="{{ addOpts }}" as="o" hint-placeholder-count="10"><option value="{{ o.v }}">{{ o.label }}</option></sc-for>
+</select></label>
+<label style="flex: 1 1 100px; min-width: 0; font-size: 12px; font-weight: 600">Amount, €
+<input type="number" min="0" step="100" value="{{ addV }}" onChange="{{ setAddV }}" style="display: block; width: 100%; box-sizing: border-box; margin-top: 4px; min-height: 44px; font: 14px 'Libre Franklin', sans-serif; border: 1px solid #121212; border-radius: 3px; padding: 0 8px"></label>
+<button class="btn" style="background: #121212; color: #fff" onClick="{{ addHolding }}">Add</button>
+</div>
+<div style="padding-top: 10px"><label style="font-size: 12px; font-weight: 600">Import a broker CSV (ticker or name, amount)
+<input type="file" accept=".csv,text/csv,text/plain" onChange="{{ importCsv }}" style="display: block; margin-top: 4px; font-size: 13px; min-height: 44px"></label>
+<p class="m">{{ impMsg }}</p></div>
+</div>
+
+<div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<p class="k">Quick winners and long plays</p>
+<div style="display: flex; height: 28px" role="img" aria-label="{{ hz.aria }}">
+<sc-for list="{{ hz.segs }}" as="s" hint-placeholder-count="4"><div style="width: {{ s.w }}%; background: {{ s.col }}"></div></sc-for>
+</div>
+<sc-for list="{{ hz.segs }}" as="s" hint-placeholder-count="4">
+<div style="display: flex; justify-content: space-between; gap: 8px; font-size: 13px"><span><span style="display: inline-block; width: 10px; height: 10px; background: {{ s.col }}; margin-right: 6px"></span>{{ s.label }}</span><strong>{{ s.pct }}</strong></div>
+</sc-for>
+<div class="hair" style="padding-top: 10px; display: flex; flex-direction: column; gap: 6px">
+<p class="m"><strong style="color: #121212">Quick winner:</strong> mean 12-month analyst target at least 15% above today's price.</p>
+<p class="m"><strong style="color: #121212">Long play:</strong> less near-term upside, but a projected gain of 60% or more by 2030.</p>
+<p class="m"><strong style="color: #121212">Steady:</strong> neither. Labels describe projections, which are often wrong, and are not advice.</p>
+</div>
+</div>
+</div>
+
+<div class="rule" style="padding-top: 16px; display: flex; flex-wrap: wrap; gap: 32px 40px">
+<div style="flex: 2 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: baseline"><h3 class="s" style="font-size: 24px; font-weight: 600">Even out: your mix against your target</h3><span style="font-size: 13px; font-weight: 600; color: {{ tm.sumCol }}">{{ tm.sumLabel }}</span></div>
+<p class="m">Set the split you want across the transition. Bars show where you are; the line marks your target. Amounts are what it would take to match it, by area, not by stock.</p>
+<sc-for list="{{ tm.rows }}" as="r" hint-placeholder-count="5">
+<div style="display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 2fr) 132px; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid #DFDCD5">
+<div style="min-width: 0"><p style="font-size: 14px; font-weight: 600">{{ r.label }}</p><p style="font-size: 12px; font-weight: 600; color: {{ r.dCol }}">{{ r.delta }}</p></div>
+<div style="position: relative; height: 18px; background: #ECE9E2"><div style="height: 18px; width: {{ r.cw }}%; background: {{ r.col }}"></div><div style="position: absolute; top: -4px; left: {{ r.tw }}%; width: 2px; height: 26px; background: #121212"></div></div>
+<div style="display: flex; align-items: center; justify-content: flex-end; gap: 4px">
+<button class="btn" style="background: #fff; color: #121212; padding: 0; width: 40px" onClick="{{ r.dec }}" aria-label="{{ r.decLabel }}">−</button>
+<span style="font-size: 14px; font-weight: 700; width: 42px; text-align: center">{{ r.t }}%</span>
+<button class="btn" style="background: #fff; color: #121212; padding: 0; width: 40px" onClick="{{ r.inc }}" aria-label="{{ r.incLabel }}">+</button>
+</div>
+</div>
+</sc-for>
+</div>
+<div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<h3 class="s" style="font-size: 24px; font-weight: 600">Where your money builds</h3>
+<p class="m">Look-through by the countries each company and fund is active in.</p>
+<sc-for list="{{ pf.regions }}" as="r" hint-placeholder-count="5">
+<div style="font-size: 13px"><div style="display: flex; justify-content: space-between"><span>{{ r.name }}</span><strong>{{ r.pct }}</strong></div><div style="height: 12px; width: {{ r.w }}%; background: #3E6C96"></div></div>
+</sc-for>
+<p class="m hair" style="padding-top: 10px">Amounts in euros are treated as dollars for the stake calculation. Fund holdings and country splits are mock. This is a calculator for your own targets, not a recommendation to buy or sell.</p>
+</div>
+</div>
+</section>
+
+<section id="community" class="rule" style="border-top-width: 3px; padding: 20px 0 32px; display: flex; flex-wrap: wrap; gap: 28px 48px">
+<div style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<p class="k">Your visibility</p>
+<h2 class="s" style="font-size: clamp(28px, 3.4vw, 38px); font-weight: 600; line-height: 1.1">Private by default</h2>
+<sc-if value="{{ acct.signedOut }}" hint-placeholder-val="{{ true }}">
+<p class="s" style="font-size: 17px; color: #333">Sign in to save your portfolio across devices and to join the ranking.</p>
+<button class="btn" style="background: #121212; color: #fff; align-self: flex-start" onClick="{{ acct.open }}">Sign in</button>
+</sc-if>
+<sc-if value="{{ acct.signedIn }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; gap: 4px" role="group" aria-label="Visibility">
+<sc-for list="{{ vis.btns }}" as="b" hint-placeholder-count="2"><button class="btn" style="{{ b.style }}" onClick="{{ b.pick }}">{{ b.label }}</button></sc-for>
+</div>
+<sc-if value="{{ vis.isPublic }}" hint-placeholder-val="{{ false }}">
+<label style="font-size: 12px; font-weight: 600">Public name<input type="text" value="{{ vis.handle }}" onChange="{{ vis.setHandle }}" maxlength="24" style="display: block; width: 100%; box-sizing: border-box; margin-top: 4px; min-height: 44px; font: 14px 'Libre Franklin', sans-serif; border: 1px solid #121212; border-radius: 3px; padding: 0 10px"></label>
+<label style="display: flex; gap: 10px; align-items: center; font-size: 14px; min-height: 44px"><input type="checkbox" checked="{{ vis.mix }}" onChange="{{ vis.toggleMix }}" style="width: 20px; height: 20px; accent-color: #12324F">Show my mix by area</label>
+</sc-if>
+<p class="m">{{ vis.note }}</p>
+</sc-if>
+<p class="m hair" style="padding-top: 10px">Never shown to anyone: amounts, holdings, total value, email.</p>
+</div>
+<div style="flex: 2 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: flex-end">
+<div><p class="k">Ranking</p><h2 class="s" style="font-size: clamp(24px, 3vw, 32px); font-weight: 600; line-height: 1.1">Most clean watts per €1,000 invested</h2></div>
+<span class="mock">Mock users</span>
+</div>
+<p class="m">Ranks how much built clean capacity each euro owns, so no one's wealth is visible. Your value: <strong style="color: #121212">{{ lb.mine }}</strong>, better than {{ lb.better }} of {{ lb.count }} public portfolios.</p>
+<svg viewBox="0 0 640 120" style="width: 100%; height: auto; display: block; font-family: 'Libre Franklin', sans-serif" role="img" aria-label="{{ lb.aria }}">
+<sc-for list="{{ lb.bins }}" as="b" hint-placeholder-count="20"><rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" style="fill: #A9BED1"></rect></sc-for>
+<line x1="{{ lb.youX }}" x2="{{ lb.youX }}" y1="6" y2="96" style="stroke: #A43A0C; stroke-width: 2"></line>
+<text x="{{ lb.youX }}" y="6" style="font-size: 11px; font-weight: 700; fill: #A43A0C; text-anchor: middle">You</text>
+<sc-for list="{{ lb.ticks }}" as="t" hint-placeholder-count="5"><text x="{{ t.x }}" y="114" style="font-size: 11px; fill: #5A5A5A; text-anchor: middle">{{ t.label }}</text></sc-for>
+</svg>
+<div class="rule" style="display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1.4fr) 96px; gap: 12px; padding: 8px 0; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase"><span>#</span><span>Name</span><span>Mix</span><span style="text-align: right">W per €1k</span></div>
+<sc-for list="{{ lb.rows }}" as="r" hint-placeholder-count="10">
+<div style="display: grid; grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1.4fr) 96px; gap: 12px; align-items: center; padding: 8px 0; border-top: 1px solid #DFDCD5; background: {{ r.bg }}">
+<span style="font-weight: 700">{{ r.rank }}</span>
+<span class="s" style="font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{ r.name }}</span>
+<div style="display: flex; height: 12px" aria-label="{{ r.mixLabel }}"><sc-for list="{{ r.mix }}" as="m" hint-placeholder-count="5"><div style="width: {{ m.w }}%; background: {{ m.col }}"></div></sc-for></div>
+<span style="text-align: right; font-weight: 700">{{ r.val }}</span>
+</div>
+</sc-for>
+<div style="display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: #333"><sc-for list="{{ groupLegend }}" as="g" hint-placeholder-count="5"><span><span style="display: inline-block; width: 10px; height: 10px; background: {{ g.col }}; margin-right: 6px"></span>{{ g.label }}</span></sc-for><span>Gray bar: mix kept private</span></div>
+</div>
+</section>
+
+<section id="pace" class="rule" style="border-top-width: 3px; padding: 20px 0 32px; display: flex; flex-wrap: wrap; gap: 24px 48px">
+<div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 14px">
+<p class="k">Scenario</p>
+<h2 class="s" style="font-size: clamp(28px, 3.4vw, 38px); font-weight: 600; line-height: 1.1">How fast does capacity have to grow?</h2>
+<p class="s" style="font-size: 17px; color: #333">Capacity grew 15.5% in 2025. Move the slider to test other rates.</p>
+<label for="rate" style="font-size: 13px; font-weight: 600">Annual growth, 2026–2030: <span class="s" style="font-size: 26px">{{ gLabel }}</span></label>
+<input id="rate" type="range" min="5" max="25" step="0.5" value="{{ g }}" onChange="{{ setG }}" style="width: 100%; accent-color: #12324F; height: 44px">
+<div class="hair" style="padding-top: 12px"><p class="k" style="color: {{ verdictCol }}">{{ verdictK }}</p><p class="s" style="font-size: 19px; line-height: 1.35">{{ verdict }}</p></div>
+<p class="m">Needed: 16.8% a year. Sources: IRENA [1, 2]</p>
+</div>
+<div style="flex: 2 1 520px; min-width: 0">
+<p style="font-size: 13px; min-height: 20px"><strong>{{ hoverLine }}</strong></p>
+<svg viewBox="0 0 640 300" style="width: 100%; height: auto; display: block; font-family: 'Libre Franklin', sans-serif" onMouseLeave="{{ clearHy }}" role="img" aria-label="Line chart of renewable capacity 2015 to 2030 with projection, required path and target">
+<sc-for list="{{ tr.yTicks }}" as="t" hint-placeholder-count="5">
+<line x1="44" x2="580" y1="{{ t.y }}" y2="{{ t.y }}" style="stroke: #E4E1DA"></line>
+<text x="38" y="{{ t.ty }}" style="font-size: 11px; fill: #5A5A5A; text-anchor: end">{{ t.label }}</text>
+</sc-for>
+<sc-for list="{{ tr.xTicks }}" as="t" hint-placeholder-count="4">
+<text x="{{ t.x }}" y="292" style="font-size: 11px; fill: #5A5A5A; text-anchor: middle">{{ t.label }}</text>
+</sc-for>
+<line x1="44" x2="580" y1="{{ tr.targetY }}" y2="{{ tr.targetY }}" style="stroke: #A43A0C; stroke-dasharray: 6 4; stroke-width: 1.5"></line>
+<text x="584" y="{{ tr.targetTy }}" style="font-size: 11px; font-weight: 700; fill: #A43A0C">11.2 TW</text>
+<path d="{{ tr.need }}" style="fill: none; stroke: #8A8A8A; stroke-width: 1.5; stroke-dasharray: 3 3"></path>
+<path d="{{ tr.proj }}" style="fill: none; stroke: #3E6C96; stroke-width: 2.5; stroke-dasharray: 8 4"></path>
+<path d="{{ tr.hist }}" style="fill: none; stroke: #12324F; stroke-width: 3"></path>
+<text x="584" y="{{ tr.projTy }}" style="font-size: 11px; font-weight: 700; fill: #3E6C96">{{ tr.projEnd }}</text>
+<sc-if value="{{ tr.hv.show }}" hint-placeholder-val="{{ false }}">
+<line x1="{{ tr.hv.x }}" x2="{{ tr.hv.x }}" y1="16" y2="270" style="stroke: #121212"></line>
+<circle cx="{{ tr.hv.x }}" cy="{{ tr.hv.y }}" r="5" style="fill: #12324F; stroke: #fff; stroke-width: 2"></circle>
+</sc-if>
+<sc-for list="{{ tr.cols }}" as="c" hint-placeholder-count="16">
+<rect x="{{ c.x }}" y="16" width="{{ c.w }}" height="254" style="fill: transparent" onMouseEnter="{{ c.enter }}"></rect>
+</sc-for>
+</svg>
+<div style="display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 12px; color: #333">
+<span><span style="display: inline-block; width: 18px; height: 3px; background: #12324F; vertical-align: middle; margin-right: 6px"></span>Built (IRENA)</span>
+<span><span style="display: inline-block; width: 18px; border-top: 3px dashed #3E6C96; vertical-align: middle; margin-right: 6px"></span>Your scenario</span>
+<span><span style="display: inline-block; width: 18px; border-top: 2px dotted #8A8A8A; vertical-align: middle; margin-right: 6px"></span>Path to target</span>
+</div>
+</div>
+</section>
+
+<section id="mix" class="rule" style="border-top-width: 3px; padding: 20px 0 32px; display: flex; flex-direction: column; gap: 20px">
+<div><p class="k">Supply and demand</p><h2 class="s" style="font-size: clamp(28px, 3.4vw, 38px); font-weight: 600; line-height: 1.1">What was built, where, and whether it kept up</h2></div>
+<div style="display: flex; flex-wrap: wrap; gap: 32px 40px">
+<div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<h3 class="s" style="font-size: 20px; font-weight: 600">Installed capacity by technology</h3>
+<svg viewBox="0 0 240 240" style="width: 100%; max-width: 280px; height: auto; display: block; margin: 0 auto" onMouseLeave="{{ clearDh }}" role="img" aria-label="Donut chart of 2025 renewable capacity by technology">
+<sc-for list="{{ donut.segs }}" as="d" hint-placeholder-count="4">
+<path d="{{ d.path }}" style="fill: {{ d.col }}; opacity: {{ d.op }}; stroke: #FBFAF7; stroke-width: 2; cursor: pointer" onMouseEnter="{{ d.enter }}"></path>
+</sc-for>
+<text x="120" y="112" style="font-size: 13px; fill: #5A5A5A; text-anchor: middle; font-family: 'Libre Franklin', sans-serif">{{ donut.label }}</text>
+<text x="120" y="140" style="font-size: 26px; font-weight: 600; fill: #121212; text-anchor: middle; font-family: 'Newsreader', serif">{{ donut.value }}</text>
+</svg>
+<p class="m" style="text-align: center">Hover a slice. End of 2025. Source: IRENA [1]</p>
+</div>
+<div style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap"><h3 class="s" style="font-size: 20px; font-weight: 600">Who added the 692 GW in 2025</h3>
+<div style="display: flex; gap: 4px"><sc-for list="{{ amBtns }}" as="b" hint-placeholder-count="2"><button class="btn" style="{{ b.style }}" onClick="{{ b.pick }}">{{ b.label }}</button></sc-for></div></div>
+<sc-for list="{{ adds }}" as="r" hint-placeholder-count="5">
+<div style="font-size: 13px"><div style="display: flex; justify-content: space-between"><span>{{ r.name }}</span><strong>{{ r.val }}</strong></div><div style="height: 16px; width: {{ r.w }}%; background: {{ r.col }}"></div></div>
+</sc-for>
+<p class="m">EU, U.S.: IEA [5]. China, India: IRENA [1]. Rest of world is the remainder.</p>
+</div>
+<div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<h3 class="s" style="font-size: 20px; font-weight: 600">The race against demand</h3>
+<p class="m" style="color: #333">Electricity added per year, TWh</p>
+<sc-for list="{{ race }}" as="r" hint-placeholder-count="3">
+<div style="font-size: 13px"><div style="display: flex; justify-content: space-between"><span>{{ r.name }}</span><strong>{{ r.val }}</strong></div><div style="height: 16px; width: {{ r.w }}%; background: {{ r.col }}"></div></div>
+</sc-for>
+<p class="s" style="font-size: 16px; color: #333">Clean power covered 2025's new demand with 38 TWh to spare. Demand growth is forecast to speed up by about a third.</p>
+<p class="m">Sources: Ember [3], IEA [4]</p>
+</div>
+<div style="flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<h3 class="s" style="font-size: 20px; font-weight: 600">Battery storage, the fastest riser</h3>
+<div style="display: flex; gap: 20px; flex-wrap: wrap"><div><p class="s" style="font-size: 34px; font-weight: 600; line-height: 1">108 GW</p><p class="m">added in 2025, up 40%</p></div><div><p class="s" style="font-size: 34px; font-weight: 600; line-height: 1; color: #4E7A1F">158 GW</p><p class="m">forecast for 2026</p></div></div>
+<p class="m" style="color: #333">Added in 2025, GW</p>
+<sc-for list="{{ batt }}" as="r" hint-placeholder-count="6">
+<div style="font-size: 13px"><div style="display: flex; justify-content: space-between"><span>{{ r.name }}</span><strong>{{ r.val }}</strong></div><div style="height: 14px; width: {{ r.w }}%; background: {{ r.col }}"></div></div>
+</sc-for>
+<p class="m">IEA [9]; Germany and UK: BNEF [10]; 2026 forecast: BNEF [10]</p>
+</div>
+</div>
+</section>
+
+<section id="companies" class="rule" style="border-top-width: 3px; padding: 20px 0 32px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: flex-end">
+<div style="flex: 999 1 420px; min-width: 0"><p class="k">Who closes the gap</p><h2 class="s" style="font-size: clamp(28px, 3.4vw, 38px); font-weight: 600; line-height: 1.1">Companies: project pipeline against analyst expectations</h2></div>
+<span class="mock">Mock market data</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 32px 40px">
+<div style="flex: 1.2 1 420px; min-width: 0">
+<p style="font-size: 13px; min-height: 20px"><strong>{{ sc.hoverLine }}</strong></p>
+<svg viewBox="0 0 640 340" style="width: 100%; height: auto; display: block; font-family: 'Libre Franklin', sans-serif" role="img" aria-label="Scatter chart of companies by pipeline and analyst upside">
+<sc-for list="{{ sc.yTicks }}" as="t" hint-placeholder-count="5">
+<line x1="56" x2="624" y1="{{ t.y }}" y2="{{ t.y }}" style="stroke: {{ t.col }}"></line>
+<text x="50" y="{{ t.ty }}" style="font-size: 11px; fill: #5A5A5A; text-anchor: end">{{ t.label }}</text>
+</sc-for>
+<sc-for list="{{ sc.xTicks }}" as="t" hint-placeholder-count="5">
+<text x="{{ t.x }}" y="318" style="font-size: 11px; fill: #5A5A5A; text-anchor: middle">{{ t.label }}</text>
+</sc-for>
+<text x="340" y="336" style="font-size: 11px; fill: #121212; font-weight: 600; text-anchor: middle">Project pipeline or order backlog, GW</text>
+<text x="56" y="10" style="font-size: 11px; fill: #121212; font-weight: 600">Upside to mean analyst target</text>
+<sc-for list="{{ sc.dots }}" as="d" hint-placeholder-count="13">
+<circle cx="{{ d.x }}" cy="{{ d.y }}" r="{{ d.r }}" style="fill: {{ d.col }}; fill-opacity: {{ d.op }}; stroke: {{ d.stroke }}; stroke-width: 2; cursor: pointer" onMouseEnter="{{ d.enter }}" onMouseLeave="{{ d.leave }}" onClick="{{ d.pick }}"></circle>
+</sc-for>
+</svg>
+<div style="display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 12px; color: #333">
+<sc-for list="{{ groupLegend }}" as="g" hint-placeholder-count="4"><span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: {{ g.col }}; margin-right: 6px"></span>{{ g.label }}</span></sc-for>
+<span>Circle size: market value</span>
+</div>
+</div>
+<div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 8px; flex-wrap: wrap">
+<span class="k">Watchlist</span>
+<button class="btn" style="{{ fcStyle }}" onClick="{{ toggleFc }}">{{ fcLabel }}</button>
+</div>
+<sc-for list="{{ list }}" as="c" hint-placeholder-count="10">
+<button onClick="{{ c.pick }}" style="all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) 72px 70px; gap: 10px; align-items: center; padding: 8px 8px; min-height: 48px; border-top: 1px solid #DFDCD5; background: {{ c.bg }}">
+<span style="min-width: 0"><span class="s" style="font-size: 16px; font-weight: 600; display: block; line-height: 1.2">{{ c.name }}</span><span class="m" style="font-size: 12px">{{ c.ticker }} · {{ c.group }} · </span><span style="font-size: 11px; font-weight: 700; color: {{ c.badgeCol }}">{{ c.badge }}</span></span>
+<svg viewBox="0 0 72 24" style="width: 72px; height: 24px" aria-hidden="true"><path d="{{ c.spark }}" style="fill: none; stroke: {{ c.sparkCol }}; stroke-width: 1.5"></path></svg>
+<span style="text-align: right; font-size: 13px"><strong>{{ c.price }}</strong><br><span style="color: {{ c.chgCol }}; font-weight: 600">{{ c.chg }}</span></span>
+</button>
+</sc-for>
+</div>
+</div>
+
+<div class="rule" style="padding-top: 16px; display: flex; flex-wrap: wrap; gap: 28px 40px">
+<div style="flex: 2 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 16px; align-items: flex-end">
+<div><p class="k">{{ co.ticker }} · {{ co.exch }}</p><h3 class="s" style="font-size: 32px; font-weight: 600; line-height: 1.1">{{ co.name }}</h3><p class="m">{{ co.role }}</p></div>
+<div style="display: flex; gap: 4px"><sc-for list="{{ rgBtns }}" as="b" hint-placeholder-count="4"><button class="btn" style="{{ b.style }}" onClick="{{ b.pick }}">{{ b.label }}</button></sc-for></div>
+</div>
+<p style="font-size: 14px; min-height: 22px"><span class="s" style="font-size: 26px; font-weight: 600">{{ chart.price }}</span> <span style="color: {{ chart.chgCol }}; font-weight: 600">{{ chart.chg }}</span> <span class="m">{{ chart.when }}</span></p>
+<svg viewBox="0 0 640 240" style="width: 100%; height: auto; display: block; font-family: 'Libre Franklin', sans-serif" role="img" aria-label="Mock price chart">
+<sc-for list="{{ chart.yTicks }}" as="t" hint-placeholder-count="4">
+<line x1="0" x2="580" y1="{{ t.y }}" y2="{{ t.y }}" style="stroke: #E4E1DA"></line>
+<text x="586" y="{{ t.ty }}" style="font-size: 11px; fill: #5A5A5A">{{ t.label }}</text>
+</sc-for>
+<path d="{{ chart.area }}" style="fill: #12324F; fill-opacity: 0.08"></path>
+<path d="{{ chart.line }}" style="fill: none; stroke: #12324F; stroke-width: 2"></path>
+<sc-if value="{{ chart.hv.show }}" hint-placeholder-val="{{ false }}">
+<line x1="{{ chart.hv.x }}" x2="{{ chart.hv.x }}" y1="0" y2="230" style="stroke: #121212"></line>
+<circle cx="{{ chart.hv.x }}" cy="{{ chart.hv.y }}" r="4.5" style="fill: #12324F; stroke: #fff; stroke-width: 2"></circle>
+</sc-if>
+<rect x="0" y="0" width="580" height="240" style="fill: transparent; cursor: crosshair" onMouseMove="{{ chart.move }}" onMouseLeave="{{ chart.leave }}"></rect>
+</svg>
+</div>
+<div style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 18px">
+<div><p class="k">Analyst ratings · {{ cons.n }} analysts</p>
+<div style="display: flex; height: 22px; margin: 8px 0 6px; font-size: 11px; font-weight: 700; color: #fff">
+<div style="width: {{ cons.bw }}%; background: #1C6B3C; display: flex; align-items: center; padding-left: 6px; box-sizing: border-box; overflow: hidden">{{ cons.b }}</div>
+<div style="width: {{ cons.hw }}%; background: #8A8A8A; display: flex; align-items: center; padding-left: 6px; box-sizing: border-box; overflow: hidden">{{ cons.h }}</div>
+<div style="width: {{ cons.sw }}%; background: #A43A0C; display: flex; align-items: center; padding-left: 6px; box-sizing: border-box; overflow: hidden">{{ cons.s }}</div>
+</div>
+<p class="m">Buy, hold, sell. Consensus: <strong style="color: #121212">{{ cons.label }}</strong></p></div>
+<div><p class="k">12-month price targets</p>
+<div style="position: relative; height: 34px; margin-top: 8px">
+<div style="position: absolute; left: 0; right: 0; top: 15px; height: 4px; background: #E4E1DA"></div>
+<div style="position: absolute; left: {{ tgt.lo }}%; width: {{ tgt.span }}%; top: 13px; height: 8px; background: #3E6C96"></div>
+<div style="position: absolute; left: {{ tgt.mean }}%; top: 6px; width: 2px; height: 22px; background: #12324F"></div>
+<div style="position: absolute; left: {{ tgt.now }}%; top: 9px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #FBFAF7; border: 2px solid #121212; box-sizing: border-box"></div>
+</div>
+<p class="m">Low {{ tgt.loL }} · mean {{ tgt.meanL }} · high {{ tgt.hiL }} · ring = price now</p></div>
+<div><p class="k">{{ plan.title }}</p>
+<sc-for list="{{ plan.rows }}" as="r" hint-placeholder-count="2">
+<div style="font-size: 13px; margin-top: 6px"><div style="display: flex; justify-content: space-between"><span>{{ r.label }}</span><strong>{{ r.val }}</strong></div><div style="height: 12px; background: #ECE9E2"><div style="height: 12px; width: {{ r.w }}%; background: {{ r.col }}"></div></div></div>
+</sc-for>
+<p class="m" style="padding-top: 6px">{{ plan.note }}</p></div>
+<p class="m hair" style="padding-top: 10px">All figures in this panel are generated mock data. Listed for information, not as investment advice.</p>
+</div>
+</div>
+</section>
+
+<section id="sources" class="rule" style="border-top-width: 3px; padding: 20px 0 0; display: flex; flex-wrap: wrap; gap: 24px 48px">
+<div style="flex: 1 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+<p class="k">Sources and methods</p>
+<h2 class="s" style="font-size: 28px; font-weight: 600; line-height: 1.12">What is real here, and what is not yet</h2>
+<p class="s" style="font-size: 16px; color: #333">Global totals, technology mix, 2025 additions and demand figures are sourced. Battery figures are sourced for the largest markets. Other country layer values are illustrative and marked with an asterisk. Stock prices, analyst ratings, price targets, 2030 projections, fund holdings and company plans are generated so the interactions can be tested.</p>
+</div>
+<ol style="flex: 2 1 480px; min-width: 0; margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; font-size: 14px">
+<li><a href="https://www.irena.org/Publications/2026/Jul/Renewable-Energy-Statistics-2026">IRENA, Renewable Energy Statistics 2026</a>. Global and country capacity, 2025 additions, technology mix. CC BY.</li>
+<li><a href="https://www.pv-tech.org/irena-global-renewable-capacity-additions-double-solar-pv-potential-feasible/">IRENA, COP31 Presidency and GRA, Delivering on the UAE Consensus, Sept 2026</a>. 11.2 TW target, 1.2 TW a year needed.</li>
+<li><a href="https://ember-energy.org/latest-insights/global-electricity-review-2026/">Ember, Global Electricity Review 2026</a>. Demand, clean generation growth, carbon intensity. CC BY 4.0.</li>
+<li><a href="https://www.iea.org/reports/electricity-2026">IEA, Electricity 2026</a>. Demand forecast 2026–2030 by region.</li>
+<li><a href="https://www.iea.org/reports/global-energy-review-2026/technology-solar-pv-and-wind">IEA, Global Energy Review 2026</a>. 2025 additions in the EU and the U.S.</li>
+<li><a href="https://globalenergymonitor.org/projects/global-solar-power-tracker">Global Energy Monitor, Solar and Wind Power Trackers</a>. Project pipelines, China 664 GW solar and 698 GW wind prospective.</li>
+<li>Country borders: Natural Earth 1:110m via world-atlas. Public domain.</li>
+<li>Market data, analyst targets, 2030 projections, fund holdings and company plans: mock. The production tool would use a licensed provider.</li>
+<li><a href="https://www.iea.org/commentaries/battery-storage-is-scaling-up-and-taking-on-a-larger-system-role">IEA, Battery storage is scaling up, 2026</a>. 108 GW added in 2025; China, U.S., Australia additions.</li>
+<li><a href="https://www.energy-storage.news/bloombergnef-forecasts-158gw-of-global-energy-storage-deployments-in-2026/">BloombergNEF, Energy Storage Market Outlook 1H 2026</a>. 2026 forecast; Germany and UK additions.</li>
+<li><a href="https://oilprice.com/Energy/Energy-General/The-Battery-Boom-Is-Becoming-Impossible-to-Ignore.html">OilPrice.com, The Battery Boom Is Becoming Impossible to Ignore, 2026</a>. Installed battery capacity in China, U.S., Germany, Italy, UK.</li>
+</ol>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":6500}}'>
+class Component extends DCLogic {
+constructor(props) {
+super(props);
+this.state = { lens: 'b', sel: '156', hov: null, tx: 0, ty: 0, g: 15.5, hy: null, dh: null, am: 'gw', tk: 'VWS', rg: '1Y', hx: null, sh: null, fc: false };
+this.lam = 70; this.phi = 18; this.drag = null; this.over = false; this.world = null; this.series = {};
+const rows = [
+['156','China',2258,440,1362,5.0,15,144.1,'bapds'],['840','United States',468,49,420,2.0,48,56.6,'bads'],['356','India',250.5,45,380,6.4,55,1.5,'bad'],
+['076','Brazil',228,18,140,3.5,30,1.0,'b'],['276','Germany',190,22,60,2.0,35,17.5,'s'],['724','Spain',95,16,70,2.0,28,3,''],
+['392','Japan',140,8,30,1.0,45,6,''],['410','South Korea',40,5,25,2.0,62,10,''],['036','Australia',55,7,90,1.5,40,12,''],
+['250','France',75,7,35,2.0,42,2,''],['826','United Kingdom',60,6,80,1.5,38,9.0,'s'],['704','Vietnam',45,4,70,8.0,50,0.5,''],
+['484','Mexico',40,3,45,3.0,58,1,''],['792','Turkey',65,6,40,4.0,36,1,''],['710','South Africa',15,3,30,1.5,65,2,''],
+['818','Egypt',9,2,35,5.0,70,1,''],['682','Saudi Arabia',10,6,60,4.0,60,8,''],['360','Indonesia',14,2,25,6.0,75,0.3,''],
+['124','Canada',105,3,20,2.0,30,2,''],['152','Chile',25,4,35,3.0,22,4,''],['380','Italy',80,7,40,2.0,44,9.2,'s'],
+['616','Poland',35,5,25,2.5,40,1,''],['586','Pakistan',25,6,15,4.0,55,0.5,''],['566','Nigeria',3,0.5,6,5.0,85,0.1,''],
+['032','Argentina',15,1,12,3.0,60,0.2,''],['208','Denmark',14,1,12,2.0,25,0.5,''],['752','Sweden',45,2,15,1.5,20,1,''],['578','Norway',40,1,8,1.0,15,0.3,'']];
+this.CT = {};
+rows.forEach((r) => { this.CT[r[0]] = { id: r[0], name: r[1], b: r[2], a: r[3], p: r[4], d: r[5], g: r[6], s: r[7], real: r[8] }; });
+this.LENS = [
+{ k: 'b', label: 'Built', unit: 'GW', desc: 'Installed renewable capacity, end of 2025, GW', log: true, lo: [36,58,84], hi: [150,205,255] },
+{ k: 'a', label: 'Added', unit: 'GW', desc: 'Renewable capacity added in 2025, GW', log: true, lo: [36,58,84], hi: [150,205,255] },
+{ k: 'p', label: 'Planned', unit: 'GW', desc: 'Solar and wind pipeline: announced, permitted or under construction, GW', log: true, lo: [28,66,70], hi: [110,232,220] },
+{ k: 's', label: 'Batteries', unit: 'GW', desc: 'Battery storage installed, end of 2025, GW', log: true, lo: [44,68,32], hi: [196,236,112] },
+{ k: 'd', label: 'Demand', unit: '% a year', desc: 'Electricity demand growth, % a year, latest year or forecast', log: false, lo: [58,42,80], hi: [218,176,255] },
+{ k: 'g', label: 'Gap', unit: '%', desc: 'Share of the national 2030 target still to be built, %', log: false, lo: [84,44,24], hi: [255,156,88] }];
+this.GROUPS = { own: ['Builders and owners', '#12324F'], sol: ['Solar', '#B86E00'], win: ['Wind', '#2A7F8E'], sto: ['Batteries and storage', '#4E7A1F'], grid: ['Grid', '#7A4E8C'], fund: ['Fund', '#6B6B6B'] };
+const co = [
+['NEE','NextEra Energy','NYSE','own','Largest wind and solar generator in the U.S.',['840'],30,160,78,'$',35,2],
+['IBE','Iberdrola','Madrid','own','Utility with renewables and power grids',['724','826','840','076'],22,110,17.5,'€',45,0.5],
+['ORSTED','Ørsted','Copenhagen','own','Offshore wind developer',['208','826','276','840'],12,18,130,'kr ',18,0.2],
+['ADANIGREEN','Adani Green Energy','NSE India','own','Solar and wind portfolio in India',['356'],35,20,980,'₹',15,1],
+['FSLR','First Solar','Nasdaq','sol','Thin-film solar modules',['840','356'],60,25,240,'$',14,0],
+['JKS','JinkoSolar','NYSE','sol','Largest solar module shipper',['156','840','724'],90,1.5,28,'$',85,3],
+['601012','LONGi Green Energy','Shanghai','sol','Solar wafers and modules',['156','356','036'],85,20,18,'¥',80,0],
+['VWS','Vestas','Copenhagen','win','Onshore and offshore wind turbines',['276','840','826','208','076'],55,28,165,'kr ',18,0],
+['ENR','Siemens Energy','Xetra','win','Wind turbines and grid technology',['276','826','840','156'],40,75,88,'€',10,0],
+['2208','Goldwind','Hong Kong','win','Wind turbines, mostly for China',['156','036'],70,6,9.5,'HK$',20,0],
+['300750','CATL','Shenzhen','sto','Battery cells for grid storage and cars',['156','276'],50,160,265,'¥',0,120],
+['300274','Sungrow','Shenzhen','sto','Inverters and battery storage systems',['156','036','356'],45,28,105,'¥',0,40],
+['FLNC','Fluence Energy','Nasdaq','sto','Grid-scale battery systems',['840','036','276','826'],30,3,14,'$',0,15],
+['1211','BYD','Hong Kong','sto','Batteries for storage and vehicles',['156','076','036'],40,120,98,'HK$',0,30],
+['373220','LG Energy Solution','Seoul','sto','Battery cells, storage plants in the U.S.',['410','840'],35,70,390000,'₩',0,20],
+['PRY','Prysmian','Milan','grid','Power cables and subsea links',['380','826','840','276'],25,30,92,'€',0,0],
+['ICLN','iShares Global Clean Energy','Nasdaq','fund','About 100 companies worldwide. Fee 0.39%',['840','156','724'],0,3.1,17,'$',0,0],
+['TAN','Invesco Solar','NYSE Arca','fund','Solar companies only. Fee 0.70%',['840','156'],0,2.1,48,'$',0,0]];
+this.CO = co.map((c) => ({ ticker: c[0], name: c[1], exch: c[2], grp: c[3], role: c[4], act: c[5], pipe: c[6], mcap: c[7], base: c[8], cur: c[9], att: c[10], bat: c[11] }));
+this.ETF = {
+ICLN: { mix: { sol: 0.3, win: 0.15, sto: 0.1, grid: 0.05, own: 0.4 }, reg: { '840': 0.35, EU: 0.3, '156': 0.15, '356': 0.05, R: 0.15 }, top: [['FSLR', 0.08], ['IBE', 0.07], ['VWS', 0.05], ['ENR', 0.05], ['ORSTED', 0.04], ['300274', 0.04], ['NEE', 0.03]] },
+TAN: { mix: { sol: 0.88, sto: 0.07, own: 0.05 }, reg: { '840': 0.4, '156': 0.3, EU: 0.15, '356': 0.05, R: 0.1 }, top: [['FSLR', 0.12], ['300274', 0.06], ['JKS', 0.04], ['601012', 0.04]] } };
+this.EU = ['276','724','250','826','380','208','752','578','616'];
+this.BUCKETS = [['sol', 'Solar'], ['win', 'Wind'], ['sto', 'Batteries and storage'], ['grid', 'Grid'], ['own', 'Builders and owners']];
+this.DEMO = [{ t: 'NEE', v: 2000 }, { t: 'ICLN', v: 3000 }, { t: 'VWS', v: 1500 }, { t: 'ORSTED', v: 1200 }, { t: '601012', v: 800 }, { t: '300750', v: 800 }, { t: 'OTHER', v: 6000, label: 'World equity ETF (not transition)' }];
+let saved = null; try { saved = JSON.parse(localStorage.getItem('gtt-portfolio') || 'null'); } catch (e) {}
+this.state.hold = (saved && saved.hold) || this.DEMO.map((h) => ({ ...h }));
+this.state.tgt = (saved && saved.tgt) || { sol: 25, win: 20, sto: 20, grid: 15, own: 20 };
+this.state.user = null; this.state.panel = false; this.state.email = ''; this.state.sent = false; this.state.pub = false; this.state.showMix = true; this.state.handle = 'leipzig_sun';
+this.state.addT = 'FLNC'; this.state.addV = 1000; this.state.impMsg = 'Example line: VWS;1500 or Vestas,1500';
+}
+componentDidUpdate(pp, ps) { if (ps.hold !== this.state.hold || ps.tgt !== this.state.tgt) { try { localStorage.setItem('gtt-portfolio', JSON.stringify({ hold: this.state.hold, tgt: this.state.tgt })); } catch (e) {} } }
+horizon(c) { const S = this.ser(c); const q = (S.mean / c.base - 1) * 100; if (q >= 15) return ['Quick winner', '#9A5B00']; if (S.p30 >= 60) return ['Long play', '#12324F']; return ['Steady', '#5A5A5A']; }
+parseCsv(text) {
+const add = []; let unk = 0;
+text.split(/\r?\n/).forEach((line) => {
+const sep = /[;\t]/.test(line) ? /[;\t]/ : /,/; const parts = line.split(sep).map((p) => p.trim().replace(/^"|"$/g, '')).filter(Boolean); if (parts.length < 2) return;
+const raw = parts[parts.length - 1]; const num = /,\d{1,2}$/.test(raw) ? parseFloat(raw.replace(/\./g, '').replace(',', '.')) : parseFloat(raw.replace(/[^0-9.\-]/g, ''));
+if (!isFinite(num) || num <= 0) return;
+const key = parts.slice(0, -1).join(' ').toLowerCase();
+const c = this.CO.find((x) => x.ticker.toLowerCase() === key || key.indexOf(x.ticker.toLowerCase()) === 0 || key.indexOf(x.name.toLowerCase()) >= 0 || x.name.toLowerCase().indexOf(key) === 0);
+if (c) add.push({ t: c.ticker, v: Math.round(num) }); else { add.push({ t: 'OTHER', v: Math.round(num), label: parts[0].slice(0, 40) + ' (not recognised)' }); unk++; }
+});
+return { add, unk };
+}
+componentDidMount() {
+fetch('/_blob/f7eed2a42cbd85148ca0ed00fbcae2d1').then((r) => r.json()).then((w) => { this.world = w; }).catch(() => {});
+const loop = () => { if (!this.drag && !this.over) this.lam -= 0.12; this.draw(); this.raf = requestAnimationFrame(loop); };
+this.raf = requestAnimationFrame(loop);
+}
+componentWillUnmount() { cancelAnimationFrame(this.raf); }
+rng(seed) { let h = 2166136261; for (const ch of seed) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } let a = h >>> 0; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+ser(c) {
+if (this.series[c.ticker]) return this.series[c.ticker];
+const r = this.rng(c.ticker), N = 1260, mu = (r() - 0.35) * 0.0016, vol = 0.012 + r() * 0.014; let p = 100; const out = [];
+for (let i = 0; i < N; i++) { p *= 1 + mu + (r() + r() + r() - 1.5) * vol; out.push(p); }
+const k = c.base / out[N - 1]; const s = out.map((v) => v * k);
+const n = 6 + Math.floor(r() * 30), b = Math.floor(n * (0.3 + r() * 0.5)), sl = Math.floor((n - b) * r() * 0.5);
+const mean = c.base * (0.92 + r() * 0.5), lo = mean * (0.62 + r() * 0.2), hi = mean * (1.15 + r() * 0.35);
+const goal = Math.round(c.pipe * (1.2 + r())), done = Math.round(c.pipe * (0.3 + r() * 0.6)), p30 = Math.round((r() * 1.6 - 0.1) * 100);
+this.series[c.ticker] = { s, n, b, h: n - b - sl, sl, mean, lo, hi, goal, done, p30 };
+return this.series[c.ticker];
+}
+lensDef() { return this.LENS.find((l) => l.k === this.state.lens); }
+colorFor(id) {
+const c = this.CT[id]; if (!c) return '#2B3A4A';
+const L = this.lensDef(); const vals = Object.values(this.CT).map((x) => x[L.k]);
+const f = (v) => (L.log ? Math.log10(Math.max(v, 0.3)) : v);
+const mn = Math.min(...vals.map(f)), mx = Math.max(...vals.map(f)); const t = (f(c[L.k]) - mn) / (mx - mn || 1);
+const m = L.lo.map((v, i) => Math.round(v + (L.hi[i] - v) * t)); return 'rgb(' + m.join(',') + ')';
+}
+proj(lon, lat) {
+const D = Math.PI / 180, L = (lon - this.lam) * D, P = lat * D, P0 = this.phi * D, cp = Math.cos(P);
+return [cp * Math.sin(L), Math.cos(P0) * Math.sin(P) - Math.sin(P0) * cp * Math.cos(L), Math.sin(P0) * Math.sin(P) + Math.cos(P0) * cp * Math.cos(L)];
+}
+inv(x, y) {
+const D = Math.PI / 180, rho = Math.hypot(x, y); if (rho > 1) return null; if (rho < 1e-9) return [this.lam, this.phi];
+const c = Math.asin(rho), sc = Math.sin(c), cc = Math.cos(c), P0 = this.phi * D;
+const lat = Math.asin(cc * Math.sin(P0) + (y * sc * Math.cos(P0)) / rho) / D;
+let lon = this.lam + Math.atan2(x * sc, rho * Math.cos(P0) * cc - y * Math.sin(P0) * sc) / D;
+lon = ((lon + 540) % 360) - 180; return [lon, lat];
+}
+geom() { const c = this.canvas; const w = c.clientWidth; return { w, R: w / 2 * 0.94, cx: w / 2, cy: w / 2 }; }
+draw() {
+const cv = this.canvas; if (!cv || !cv.clientWidth) return;
+const dpr = window.devicePixelRatio || 1, G = this.geom();
+if (cv.width !== Math.round(G.w * dpr)) { cv.width = Math.round(G.w * dpr); cv.height = Math.round(G.w * dpr); }
+const x = cv.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, G.w, G.w);
+const hg = x.createRadialGradient(G.cx, G.cy, G.R * 0.9, G.cx, G.cy, G.R * 1.07); hg.addColorStop(0, 'rgba(110,170,240,0.35)'); hg.addColorStop(1, 'rgba(110,170,240,0)'); x.beginPath(); x.arc(G.cx, G.cy, G.R * 1.07, 0, Math.PI * 2); x.fillStyle = hg; x.fill();
+const og = x.createRadialGradient(G.cx - G.R * 0.35, G.cy - G.R * 0.35, G.R * 0.1, G.cx, G.cy, G.R); og.addColorStop(0, '#1B3350'); og.addColorStop(1, '#0F1D2E'); x.beginPath(); x.arc(G.cx, G.cy, G.R, 0, Math.PI * 2); x.fillStyle = og; x.fill();
+x.strokeStyle = 'rgba(255,255,255,0.07)'; x.lineWidth = 0.6;
+const seg = (pts) => { let on = false; x.beginPath(); pts.forEach(([lo, la]) => { const p = this.proj(lo, la); if (p[2] > 0) { const sx = G.cx + p[0] * G.R, sy = G.cy - p[1] * G.R; on ? x.lineTo(sx, sy) : x.moveTo(sx, sy); on = true; } else on = false; }); x.stroke(); };
+for (let lo = -180; lo < 180; lo += 30) { const pts = []; for (let la = -80; la <= 80; la += 4) pts.push([lo, la]); seg(pts); }
+for (let la = -60; la <= 60; la += 30) { const pts = []; for (let lo = -180; lo <= 180; lo += 4) pts.push([lo, la]); seg(pts); }
+const W = this.world; let selPaths = [];
+if (W) W.forEach((f) => {
+x.fillStyle = this.colorFor(f.i);
+f.r.forEach((ring) => {
+let vis = false; const pts = [];
+for (let i = 0; i < ring.length; i += 2) { const p = this.proj(ring[i], ring[i + 1]); if (p[2] > 0) vis = true; else { const n = Math.hypot(p[0], p[1]) || 1; p[0] /= n; p[1] /= n; } pts.push(p); }
+if (!vis) return;
+x.beginPath(); pts.forEach((p, i) => { const sx = G.cx + p[0] * G.R, sy = G.cy - p[1] * G.R; i ? x.lineTo(sx, sy) : x.moveTo(sx, sy); }); x.closePath();
+x.fill(); x.strokeStyle = '#0E1621'; x.lineWidth = 0.5; x.stroke();
+if (f.i === this.state.sel || f.i === this.state.hov) selPaths.push(pts);
+});
+});
+selPaths.forEach((pts) => { x.beginPath(); pts.forEach((p, i) => { const sx = G.cx + p[0] * G.R, sy = G.cy - p[1] * G.R; i ? x.lineTo(sx, sy) : x.moveTo(sx, sy); }); x.closePath(); x.strokeStyle = '#FFFFFF'; x.lineWidth = 1.6; x.stroke(); });
+x.beginPath(); x.arc(G.cx, G.cy, G.R, 0, Math.PI * 2); x.strokeStyle = 'rgba(150,200,255,0.35)'; x.lineWidth = 1; x.stroke();
+}
+hit(px, py) {
+if (!this.world) return null; const G = this.geom(); const ll = this.inv((px - G.cx) / G.R, -(py - G.cy) / G.R); if (!ll) return null;
+const [lo, la] = ll;
+for (const f of this.world) for (const r of f.r) { let ins = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const xi = r[i], yi = r[i + 1], xj = r[j], yj = r[j + 1]; if ((yi > la) !== (yj > la) && lo < ((xj - xi) * (la - yi)) / (yj - yi) + xi) ins = !ins; } if (ins) return f; }
+return null;
+}
+fmtV(v, L) { if (L.unit === 'GW') return (v >= 100 ? Math.round(v).toLocaleString('en-US') : v) + ' GW'; return (L.k === 'd' ? '+' + v.toFixed(1) : v) + (L.k === 'd' ? '%/yr' : '%'); }
+money(c, v) { return c.cur + (v >= 100 ? v.toFixed(0) : v.toFixed(2)); }
+renderVals() {
+const st = this.state, L = this.lensDef();
+const lensBtns = this.LENS.map((l) => ({ label: l.label, pick: () => this.setState({ lens: l.k }), style: l.k === st.lens ? 'background:#F4F1EA;color:#0E1621;border-color:#F4F1EA' : 'background:transparent;color:#F4F1EA;border-color:#5B7189' }));
+const rgb = (a) => 'rgb(' + a.join(',') + ')';
+const vals = Object.values(this.CT).map((c) => c[L.k]);
+const selC = this.CT[st.sel] || this.CT['156'];
+const selRows = this.LENS.map((l) => { const mx = Math.max(...Object.values(this.CT).map((c) => c[l.k])); return { label: l.label, val: this.fmtV(selC[l.k], l), w: Math.max(2, (selC[l.k] / mx) * 100).toFixed(1), col: rgb(l.hi), mock: selC.real.indexOf(l.k) < 0 }; });
+const selCos = this.CO.filter((c) => c.grp !== 'fund' && c.act.indexOf(selC.id) >= 0).map((c) => ({ name: c.name, pick: () => this.setState({ tk: c.ticker, fc: true }) }));
+const hovC = st.hov ? this.CT[st.hov] : null;
+const tip = { show: !!st.hov, x: st.tx, y: st.ty, name: st.hovName || '', val: hovC ? L.label + ': ' + this.fmtV(hovC[L.k], L) + (hovC.real.indexOf(L.k) < 0 ? ' (illustrative)' : '') : 'No data in prototype' };
+const g = st.g / 100, base = 5.149;
+const H = [[2015,1.85],[2016,2.01],[2017,2.18],[2018,2.35],[2019,2.54],[2020,2.80],[2021,3.06],[2022,3.37],[2023,3.87],[2024,4.45],[2025,5.149]];
+const X = (yr) => 44 + ((yr - 2015) / 15) * 536, Y = (v) => 16 + (1 - v / 12) * 254;
+const pth = (pts) => pts.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(Math.min(p[1], 12.4)).toFixed(1)).join(' ');
+const proj = [], need = []; for (let y = 2025; y <= 2030; y++) { proj.push([y, base * Math.pow(1 + g, y - 2025)]); need.push([y, base * Math.pow(1.1681, y - 2025)]); }
+const v2030 = proj[5][1];
+const hvYear = st.hy; let hv = { show: false, x: 0, y: 0 }, hoverLine = 'Hover the chart for yearly values';
+if (hvYear) { const hp = hvYear <= 2025 ? H.find((h) => h[0] === hvYear)[1] : base * Math.pow(1 + g, hvYear - 2025); hv = { show: true, x: X(hvYear), y: Y(Math.min(hp, 12.4)) };
+hoverLine = hvYear + ': ' + (hvYear <= 2025 ? 'built ' + hp.toFixed(2) + ' TW' : 'your scenario ' + hp.toFixed(2) + ' TW · path to target ' + (base * Math.pow(1.1681, hvYear - 2025)).toFixed(2) + ' TW'); }
+const tr = { hist: pth(H), proj: pth(proj), need: pth(need), targetY: Y(11.2), targetTy: Y(11.2) + 4, projTy: Y(Math.min(v2030, 12.2)) + (Math.abs(v2030 - 11.2) < 0.6 ? 16 : 4), projEnd: v2030.toFixed(1) + ' TW', hv,
+yTicks: [0, 3, 6, 9, 12].map((v) => ({ y: Y(v), ty: Y(v) + 4, label: v + ' TW' })), xTicks: [2015, 2020, 2025, 2030].map((yr) => ({ x: X(yr), label: yr })),
+cols: Array.from({ length: 16 }, (_, i) => ({ x: X(2015 + i) - 17.9, w: 35.7, enter: () => this.setState({ hy: 2015 + i }) })) };
+const reach = 2025 + Math.log(11.2 / base) / Math.log(1 + g);
+const hitT = v2030 >= 11.2;
+const verdictK = hitT ? 'On track' : 'Off track', verdictCol = hitT ? '#1C6B3C' : '#A43A0C';
+const verdict = hitT ? 'At ' + st.g + '% a year the world reaches 11.2 TW in ' + Math.ceil(reach) + '.' : 'At ' + st.g + '% a year the world has ' + v2030.toFixed(1) + ' TW in 2030, ' + (11.2 - v2030).toFixed(1) + ' TW short. The target is reached in ' + Math.ceil(reach) + '.';
+const D = [['Solar', 2388, '#12324F'], ['Hydro', 1296, '#3E6C96'], ['Wind', 1291, '#2A7F8E'], ['Other', 174, '#A9BED1']];
+const tot = D.reduce((s, d) => s + d[1], 0); let a0 = -Math.PI / 2;
+const arc = (r0, r1, s, e) => { const p = (r, a) => (120 + r * Math.cos(a)).toFixed(2) + ' ' + (120 + r * Math.sin(a)).toFixed(2); const lg = e - s > Math.PI ? 1 : 0; return 'M' + p(r1, s) + ' A' + r1 + ' ' + r1 + ' 0 ' + lg + ' 1 ' + p(r1, e) + ' L' + p(r0, e) + ' A' + r0 + ' ' + r0 + ' 0 ' + lg + ' 0 ' + p(r0, s) + ' Z'; };
+const segs = D.map((d, i) => { const a1 = a0 + (d[1] / tot) * Math.PI * 2; const o = { path: arc(64, 108, a0, a1), col: d[2], op: st.dh === null || st.dh === i ? 1 : 0.3, enter: () => this.setState({ dh: i }) }; a0 = a1; return o; });
+const dd = st.dh === null ? null : D[st.dh];
+const donut = { segs, label: dd ? dd[0] + ' · ' + Math.round((dd[1] / tot) * 100) + '%' : 'Total, end of 2025', value: dd ? dd[1].toLocaleString('en-US') + ' GW' : '5,149 GW' };
+const A = [['China', 440, '#12324F'], ['European Union', 85, '#3E6C96'], ['United States', 49, '#3E6C96'], ['India', 45, '#3E6C96'], ['Rest of world', 73, '#A9BED1']];
+const adds = A.map((r) => ({ name: r[0], val: st.am === 'gw' ? r[1] + ' GW' : Math.round((r[1] / 692) * 100) + '%', w: ((r[1] / 440) * 100).toFixed(1), col: r[2] }));
+const amBtns = [['gw', 'GW'], ['pct', 'Share']].map((b) => ({ label: b[1], pick: () => this.setState({ am: b[0] }), style: b[0] === st.am ? 'background:#121212;color:#fff' : 'background:#fff;color:#121212' }));
+const race = [['New demand, 2025', 849, '#A43A0C'], ['New clean generation, 2025', 887, '#12324F'], ['New demand a year, 2026–30 forecast', 1100, '#A43A0C']].map((r) => ({ name: r[0], val: r[1].toLocaleString('en-US'), w: ((r[1] / 1100) * 100).toFixed(1), col: r[2] }));
+const stocks = this.CO.filter((c) => c.grp !== 'fund');
+const ups = stocks.map((c) => { const s = this.ser(c); return (s.mean / c.base - 1) * 100; });
+const pmax = 100, uMin = -20, uMax = 60;
+const SX = (v) => 56 + (v / pmax) * 568, SY = (u) => 14 + (1 - (u - uMin) / (uMax - uMin)) * 286;
+const hovCo = st.sh ? this.CO.find((c) => c.ticker === st.sh) : null;
+const sc = { dots: stocks.map((c, i) => ({ x: SX(c.pipe).toFixed(1), y: SY(Math.max(uMin, Math.min(uMax, ups[i]))).toFixed(1), r: (5 + Math.sqrt(c.mcap) * 1.6).toFixed(1), col: this.GROUPS[c.grp][1], op: c.ticker === st.tk ? 0.95 : 0.55, stroke: c.ticker === st.tk ? '#121212' : '#FBFAF7', enter: () => this.setState({ sh: c.ticker }), leave: () => this.setState({ sh: null }), pick: () => this.setState({ tk: c.ticker }) })),
+yTicks: [-20, 0, 20, 40, 60].map((u) => ({ y: SY(u), ty: SY(u) + 4, label: (u > 0 ? '+' : '') + u + '%', col: u === 0 ? '#8A8A8A' : '#E4E1DA' })),
+xTicks: [0, 25, 50, 75, 100].map((v) => ({ x: SX(v), label: v })),
+hoverLine: hovCo ? hovCo.name + ': ' + hovCo.pipe + ' GW pipeline, ' + (ups[stocks.indexOf(hovCo)] > 0 ? '+' : '') + ups[stocks.indexOf(hovCo)].toFixed(0) + '% to mean target, $' + hovCo.mcap + ' bn market value' : 'Hover a circle; select it to open the company below' };
+const groupLegend = ['own', 'sol', 'win', 'sto', 'grid'].map((k) => ({ label: this.GROUPS[k][0], col: this.GROUPS[k][1] }));
+const spark = (arr, w, h) => { const mn = Math.min(...arr), mx = Math.max(...arr); return arr.map((v, i) => (i ? 'L' : 'M') + ((i / (arr.length - 1)) * w).toFixed(1) + ' ' + (h - 2 - ((v - mn) / (mx - mn || 1)) * (h - 4)).toFixed(1)).join(' '); };
+const shown = st.fc ? this.CO.filter((c) => c.act.indexOf(selC.id) >= 0) : this.CO;
+const list = shown.map((c) => { const s = this.ser(c).s; const y = s.slice(-252); const ch = (y[y.length - 1] / y[0] - 1) * 100; const pts = []; for (let i = 0; i < y.length; i += 7) pts.push(y[i]);
+const hzc = this.horizon(c);
+return { badge: hzc[0], badgeCol: hzc[1], name: c.name, ticker: c.ticker, group: this.GROUPS[c.grp][0], price: this.money(c, c.base), chg: (ch >= 0 ? '▲ +' : '▼ ') + ch.toFixed(1) + '%', chgCol: ch >= 0 ? '#1C6B3C' : '#B3261E', spark: spark(pts, 72, 24), sparkCol: ch >= 0 ? '#1C6B3C' : '#B3261E', bg: c.ticker === st.tk ? '#EFEBE2' : 'transparent', pick: () => this.setState({ tk: c.ticker, hx: null }) }; });
+const fcLabel = st.fc ? 'Showing ' + selC.name + ' · show all' : 'Only ' + selC.name;
+const fcStyle = st.fc ? 'background:#121212;color:#fff' : 'background:#fff;color:#121212';
+const co = this.CO.find((c) => c.ticker === st.tk) || this.CO[0]; const S = this.ser(co);
+const n = { '1M': 21, '6M': 126, '1Y': 252, '5Y': 1260 }[st.rg]; const sl = S.s.slice(-n); const step = Math.max(1, Math.ceil(n / 130));
+const sm = []; for (let i = 0; i < sl.length; i += step) sm.push([i, sl[i]]); if (sm[sm.length - 1][0] !== sl.length - 1) sm.push([sl.length - 1, sl[sl.length - 1]]);
+const mn = Math.min(...sl) * 0.97, mx = Math.max(...sl) * 1.03;
+const CX = (i) => (i / (sl.length - 1)) * 580, CY = (v) => 8 + (1 - (v - mn) / (mx - mn)) * 222;
+const line = sm.map((p, i) => (i ? 'L' : 'M') + CX(p[0]).toFixed(1) + ' ' + CY(p[1]).toFixed(1)).join(' ');
+const dateAt = (i) => { const d = new Date(2026, 11, 3); d.setDate(d.getDate() - Math.round(((sl.length - 1 - i) * 7) / 5)); return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); };
+const hi = st.hx === null ? sl.length - 1 : st.hx; const pv = sl[hi]; const ch = (pv / sl[0] - 1) * 100;
+const chart = { line, area: line + ' L580 240 L0 240 Z', price: this.money(co, pv), chg: (ch >= 0 ? '▲ +' : '▼ ') + ch.toFixed(1) + '% since ' + dateAt(0), chgCol: ch >= 0 ? '#1C6B3C' : '#B3261E', when: st.hx === null ? 'latest' : dateAt(hi),
+hv: { show: st.hx !== null, x: CX(hi).toFixed(1), y: CY(pv).toFixed(1) },
+yTicks: [0, 1, 2, 3].map((k) => { const v = mn + ((mx - mn) * (k + 0.5)) / 4; return { y: CY(v), ty: CY(v) + 4, label: this.money(co, v) }; }),
+move: (e) => { const r = e.currentTarget.getBoundingClientRect(); const f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); this.setState({ hx: Math.round(f * (sl.length - 1)) }); },
+leave: () => this.setState({ hx: null }) };
+const rgBtns = ['1M', '6M', '1Y', '5Y'].map((k) => ({ label: k, pick: () => this.setState({ rg: k, hx: null }), style: k === st.rg ? 'background:#121212;color:#fff;padding:10px 12px' : 'background:#fff;color:#121212;padding:10px 12px' }));
+const bs = S.b / S.n, ss = S.sl / S.n;
+const cons = { n: S.n, b: S.b, h: S.h, s: S.sl, bw: (bs * 100).toFixed(1), hw: ((S.h / S.n) * 100).toFixed(1), sw: (ss * 100).toFixed(1), label: bs > 0.6 ? 'Buy' : bs > 0.4 ? 'Moderate buy' : ss > 0.25 ? 'Moderate sell' : 'Hold' };
+const tmn = Math.min(S.lo, co.base) * 0.95, tmx = Math.max(S.hi, co.base) * 1.05, TP = (v) => (((v - tmn) / (tmx - tmn)) * 100).toFixed(1);
+const tgt = { lo: TP(S.lo), span: (TP(S.hi) - TP(S.lo)).toFixed(1), mean: TP(S.mean), now: TP(co.base), loL: this.money(co, S.lo), meanL: this.money(co, S.mean), hiL: this.money(co, S.hi) };
+const isMaker = co.grp === 'sol' || co.grp === 'win' || co.grp === 'grid' || co.grp === 'sto';
+const batt = [['China', 63, '#4E7A1F'], ['United States', 19, '#4E7A1F'], ['Australia', 8, '#4E7A1F'], ['Germany', 3.8, '#4E7A1F'], ['United Kingdom', 2.6, '#4E7A1F'], ['Rest of world', 11.6, '#B9C9A6']].map((r) => ({ name: r[0], val: r[1] + ' GW', w: ((r[1] / 63) * 100).toFixed(1), col: r[2] }));
+const byT = {}; this.CO.forEach((c) => { byT[c.ticker] = c; });
+const hold = st.hold; const total = hold.reduce((s, h) => s + (+h.v || 0), 0);
+let kwB = 0, kwP = 0, kwhS = 0, transV = 0; const bucket = { sol: 0, win: 0, sto: 0, grid: 0, own: 0 }; const reg = { '156': 0, '840': 0, EU: 0, '356': 0, R: 0 };
+const regKey = (id) => (id === '156' || id === '840' || id === '356' ? id : this.EU.indexOf(id) >= 0 ? 'EU' : 'R');
+const stake = (c, v) => { const f = v / (c.mcap * 1e9); kwB += f * c.att * 1e6; kwP += f * c.pipe * 1e6; kwhS += f * c.bat * 1e6; };
+const hzV = { 'Quick winner': 0, 'Long play': 0, Steady: 0, Other: 0 };
+hold.forEach((h) => { const v = +h.v || 0; const c = byT[h.t]; if (!c) { hzV.Other += v; return; }
+transV += v; hzV[this.horizon(c)[0]] += v;
+if (c.grp === 'fund') { const E = this.ETF[c.ticker]; E.top.forEach(([t, w]) => stake(byT[t], v * w)); Object.keys(E.mix).forEach((k) => { bucket[k] += v * E.mix[k]; }); Object.keys(E.reg).forEach((k) => { reg[k] += v * E.reg[k]; }); }
+else { stake(c, v); bucket[c.grp] += v; c.act.forEach((id) => { reg[regKey(id)] += v / c.act.length; }); } });
+const kw = (x) => (x < 1 ? Math.round(x * 1000) + ' W' : x.toFixed(2) + ' kW');
+const eur = (x) => '€' + Math.round(x).toLocaleString('en-US');
+const perPerson = 1366;
+const pf = { built: kw(kwB), planned: kw(kwP), bat: kwhS < 1 ? Math.round(kwhS * 1000) + ' Wh' : kwhS.toFixed(2) + ' kWh', trans: total ? Math.round((transV / total) * 100) + '%' : '0%', total: eur(total),
+perPct: Math.round((kwB * 1000 / perPerson) * 100) + '% of 1.4 kW', perW: Math.min(100, (kwB * 1000 / perPerson) * 100).toFixed(1),
+rows: hold.map((h, i) => { const c = byT[h.t]; const hz = c ? this.horizon(c) : ['Not transition', '#8A8A8A']; const name = c ? c.name : h.label || 'Other holding';
+return { name, v: h.v, badge: hz[0], badgeCol: hz[1], share: total ? Math.round(((+h.v || 0) / total) * 100) + '% of portfolio' : '', label: 'Amount in euros for ' + name, removeLabel: 'Remove ' + name,
+setV: (e) => { const nh = st.hold.slice(); nh[i] = { ...nh[i], v: Math.max(0, parseFloat(e.target.value) || 0) }; this.setState({ hold: nh }); },
+remove: () => this.setState({ hold: st.hold.filter((_, j) => j !== i) }) }; }),
+regions: [['156', 'China'], ['840', 'United States'], ['EU', 'Europe'], ['356', 'India'], ['R', 'Rest of world']].map(([k, n]) => { const p = transV ? reg[k] / transV : 0; const mx = Math.max(...Object.values(reg)) / (transV || 1); return { name: n, pct: Math.round(p * 100) + '%', w: mx ? ((p / mx) * 100).toFixed(1) : 0 }; }) };
+const hzCols = { 'Quick winner': '#C98A1E', 'Long play': '#12324F', Steady: '#8FB0CC', Other: '#DAD6CC' };
+const hzLab = { 'Quick winner': 'Quick winners', 'Long play': 'Long plays', Steady: 'Steady', Other: 'Not transition' };
+const hz = { segs: Object.keys(hzV).map((k) => ({ label: hzLab[k], col: hzCols[k], w: total ? ((hzV[k] / total) * 100).toFixed(1) : 0, pct: total ? Math.round((hzV[k] / total) * 100) + '%' : '0%' })), aria: '' };
+hz.aria = 'Portfolio split: ' + hz.segs.map((s) => s.label + ' ' + s.pct).join(', ');
+const tsum = this.BUCKETS.reduce((s, b) => s + st.tgt[b[0]], 0);
+const tstep = (k, d) => () => this.setState({ tgt: { ...st.tgt, [k]: Math.max(0, Math.min(100, st.tgt[k] + d)) } });
+const tm = { sumLabel: tsum === 100 ? 'Targets add up to 100%' : 'Targets add up to ' + tsum + '%. Adjust to 100%', sumCol: tsum === 100 ? '#1C6B3C' : '#A43A0C',
+rows: this.BUCKETS.map(([k, label]) => { const cur = transV ? (bucket[k] / transV) * 100 : 0; const t = st.tgt[k]; const d = cur - t; const money = (t / 100) * transV - bucket[k];
+return { label, t, cw: Math.min(100, cur).toFixed(1), tw: Math.min(100, t).toFixed(1), col: this.GROUPS[k][1],
+delta: 'Now ' + Math.round(cur) + '% · ' + (Math.abs(d) < 1 ? 'on target' : (d > 0 ? Math.round(d) + ' pts over, ' + eur(-money) + ' more than target' : Math.round(-d) + ' pts under, ' + eur(money) + ' short')),
+dCol: Math.abs(d) < 1 ? '#1C6B3C' : d > 0 ? '#9A5B00' : '#12324F', dec: tstep(k, -5), inc: tstep(k, 5), decLabel: 'Lower ' + label + ' target', incLabel: 'Raise ' + label + ' target' }; }) };
+const signedIn = !!st.user;
+const acct = { signedIn, signedOut: !signedIn, handle: signedIn ? st.user : '', panel: st.panel && !signedIn, sent: st.sent, notSent: !st.sent, email: st.email,
+open: () => this.setState({ panel: true, sent: false }), close: () => this.setState({ panel: false }), setEmail: (e) => this.setState({ email: e.target.value }),
+send: () => { if (/.+@.+\..+/.test(st.email)) this.setState({ sent: true }); }, confirm: () => this.setState({ user: st.email.split('@')[0], panel: false, sent: false }),
+signOut: () => this.setState({ user: null, pub: false }) };
+const vis = { isPublic: st.pub, handle: st.handle, mix: st.showMix, setHandle: (e) => this.setState({ handle: e.target.value }), toggleMix: () => this.setState({ showMix: !st.showMix }),
+btns: [[false, 'Private'], [true, 'Public']].map(([v, l]) => ({ label: l, pick: () => this.setState({ pub: v }), style: v === st.pub ? 'background:#121212;color:#fff' : 'background:#fff;color:#121212' })),
+note: st.pub ? 'You appear in the ranking as ' + st.handle + (st.showMix ? ', with your mix by area.' : '. Your mix stays hidden.') : 'Only you can see your portfolio. You are not in the ranking.' };
+const myEff = total ? (kwB * 1000) / (total / 1000) : 0;
+const lr = this.rng('ranking'); const names = ['solarsiebert', 'windward_ana', 'gridlocked', 'ampere_ola', 'kilowatt_kim', 'sunny_side', 'pv_paolo', 'offshore_li', 'batterie_bea', 'ohm_sweet_ohm', 'jule_watts', 'greenmarcus'];
+const others = Array.from({ length: 240 }, (_, i) => { const e = Math.round(Math.exp(3.5 + (lr() + lr() + lr()) * 1.15)); const m = this.BUCKETS.map(() => lr() * lr()); const ms = m.reduce((a, b) => a + b, 0);
+return { name: names[i] || 'user_' + (1000 + i), eff: e, mix: lr() < 0.7 ? m.map((x) => x / ms) : null }; });
+if (signedIn && st.pub) others.push({ name: st.handle + ' (you)', eff: Math.round(myEff), mix: st.showMix && transV ? this.BUCKETS.map(([k]) => bucket[k] / transV) : null, me: true });
+others.sort((a, b) => b.eff - a.eff);
+const emax = 1200, bw = 30, nb = 20, cnt = Array(nb).fill(0); others.forEach((o) => { cnt[Math.min(nb - 1, Math.floor(o.eff / (emax / nb)))]++; }); const cmax = Math.max(...cnt);
+const LX = (v) => 10 + (Math.min(v, emax) / emax) * 620;
+const better = others.filter((o) => !o.me && o.eff < myEff).length;
+const lb = { mine: Math.round(myEff) + ' W', better: Math.round((better / others.filter((o) => !o.me).length) * 100) + '%', count: others.filter((o) => !o.me).length,
+youX: LX(myEff).toFixed(1), aria: 'Histogram of public portfolios by watts per 1,000 euros, with your position marked',
+bins: cnt.map((c, i) => ({ x: (10 + i * 31).toFixed(1), w: bw, h: ((c / cmax) * 84).toFixed(1), y: (96 - (c / cmax) * 84).toFixed(1) })),
+ticks: [0, 300, 600, 900, 1200].map((v) => ({ x: LX(v), label: v + (v === 1200 ? '+ W' : ' W') })),
+rows: others.slice(0, 10).concat(others.slice(10).filter((o) => o.me)).map((o) => ({ rank: others.indexOf(o) + 1, name: o.name, val: o.eff.toLocaleString('en-US') + ' W', bg: o.me ? '#F3EBDD' : 'transparent',
+mixLabel: o.mix ? 'Mix: ' + this.BUCKETS.map(([k, l], i) => l + ' ' + Math.round(o.mix[i] * 100) + '%').join(', ') : 'Mix kept private',
+mix: o.mix ? this.BUCKETS.map(([k], i) => ({ w: (o.mix[i] * 100).toFixed(1), col: this.GROUPS[k][1] })) : [{ w: 100, col: '#DAD6CC' }] })) };
+const addOpts = this.CO.map((c) => ({ v: c.ticker, label: c.name + ' (' + c.ticker + ')' })).concat([{ v: 'OTHER', label: 'Other holding, not transition' }]);
+const plan = co.grp === 'fund' ? { title: 'Fund', rows: [], note: co.role + '. Fee from issuer, May 2026; holdings and returns are mock.' } :
+{ title: isMaker ? 'Production plan' : 'Build-out plan', note: isMaker ? 'Stated yearly output goal against current yearly output.' : 'Stated 2030 capacity goal against capacity delivered so far.',
+rows: [{ label: isMaker ? 'Goal, GW a year' : 'Goal for 2030, GW', val: S.goal + ' GW', w: 100, col: '#A9BED1' }, { label: isMaker ? 'Current, GW a year' : 'Delivered, GW', val: S.done + ' GW', w: ((S.done / S.goal) * 100).toFixed(1), col: '#12324F' }] };
+return { lensBtns, lens: L, legendBg: 'linear-gradient(90deg,' + rgb(L.lo) + ',' + rgb(L.hi) + ')', legendLo: this.fmtV(Math.min(...vals), L), legendHi: this.fmtV(Math.max(...vals), L),
+selC, selRows, selCos, tip, setCanvas: (el) => { this.canvas = el; },
+pDown: (e) => { this.drag = { x: e.clientX, y: e.clientY, moved: false }; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {} },
+pMove: (e) => { const r = e.currentTarget.getBoundingClientRect(); this.over = true;
+if (this.drag) { const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y; if (Math.abs(dx) + Math.abs(dy) > 3) this.drag.moved = true; this.lam -= dx * 0.35; this.phi = Math.max(-70, Math.min(70, this.phi + dy * 0.35)); this.drag.x = e.clientX; this.drag.y = e.clientY; }
+const f = this.hit(e.clientX - r.left, e.clientY - r.top); this.setState({ hov: f ? f.i : null, hovName: f ? f.n : '', tx: e.clientX - r.left, ty: e.clientY - r.top }); },
+pUp: () => { if (this.drag && !this.drag.moved && this.state.hov && this.CT[this.state.hov]) this.setState({ sel: this.state.hov }); this.drag = null; },
+pLeave: () => { this.over = false; this.drag = null; this.setState({ hov: null }); },
+g: st.g, gLabel: st.g.toFixed(1) + '%', setG: (e) => this.setState({ g: parseFloat(e.target.value) }), verdict, verdictK, verdictCol, tr, hoverLine, clearHy: () => this.setState({ hy: null }),
+donut, clearDh: () => this.setState({ dh: null }), adds, amBtns, race,
+sc, groupLegend, list, fcLabel, fcStyle, toggleFc: () => this.setState({ fc: !st.fc }),
+co, chart, rgBtns, cons, tgt, plan, batt, pf, hz, tm, addOpts, acct, vis, lb, addT: st.addT, addV: st.addV, impMsg: st.impMsg,
+setAddT: (e) => this.setState({ addT: e.target.value }), setAddV: (e) => this.setState({ addV: e.target.value }),
+addHolding: () => { const v = Math.max(0, parseFloat(st.addV) || 0); if (!v) return; const ex = st.hold.findIndex((h) => h.t === st.addT && st.addT !== 'OTHER');
+const nh = st.hold.slice(); if (ex >= 0) nh[ex] = { ...nh[ex], v: (+nh[ex].v || 0) + v }; else nh.push({ t: st.addT, v, label: st.addT === 'OTHER' ? 'Other holding' : undefined }); this.setState({ hold: nh }); },
+resetDemo: () => this.setState({ hold: this.DEMO.map((h) => ({ ...h })), impMsg: 'Demo portfolio loaded.' }),
+importCsv: (e) => { const f = e.target.files && e.target.files[0]; if (!f) return; const rd = new FileReader();
+rd.onload = () => { const r = this.parseCsv(String(rd.result)); if (!r.add.length) { this.setState({ impMsg: 'No rows with a name and an amount were found.' }); return; }
+this.setState({ hold: r.add, impMsg: 'Imported ' + r.add.length + ' holdings' + (r.unk ? ', ' + r.unk + ' not recognised and counted as not transition.' : '.') }); };
+rd.readAsText(f); } };
+}
+}
+</script>
+</body>
+</html>

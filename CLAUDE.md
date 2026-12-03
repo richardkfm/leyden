@@ -1,0 +1,186 @@
+# Leyden
+
+Open-source web tool for globally minded small investors. It shows where
+renewable capacity and battery storage are being built, how far the world is
+from its 2030 goal (11.2 TW), and which listed companies and funds do the
+building. Users can enter a portfolio and see their "look-through watts": their
+stake in the clean capacity those companies build.
+
+Status: planning. No application code yet. Items marked **(open)** await the
+owner's decision; do not settle them yourself.
+
+## Hard constraints
+
+- **Self-hostable** with one `docker compose up`. Small and maintainable: prefer
+  fewer dependencies and less code over cleverness.
+- **English UI**, works well on phones (design at 390 px wide first, touch
+  targets at least 44 px).
+- **Informational only.** No buy/sell recommendations. Every investment view
+  (portfolio, companies, ranking) carries a disclaimer.
+- **Privacy.** Portfolios are private by default. Amounts, holdings and total
+  value are never exposed to anyone but the owner, not even in public profiles.
+  Email addresses are never shown either.
+- **Data sources:** IRENA, Ember (CC BY), IEA, Global Energy Monitor. Every
+  chart shows its source. Every figure in the UI traces to a CSV row with a
+  source.
+- **Market data** (prices, analyst targets) sits behind a provider interface. A
+  deterministic mock provider ships first; mock data is labelled as mock in the UI.
+- **Ask the owner first** before choosing a licence (leaning AGPL) or adding any
+  paid service.
+
+## Stack
+
+- **SvelteKit** (Svelte 5, TypeScript strict, `adapter-node`), server-rendered.
+- **PostgreSQL + Drizzle ORM** (drizzle-kit migrations) for accounts, sessions
+  and saved portfolios. **(open)** whether Postgres enters the compose file in
+  Phase 1 or only in Phase 4, when something first needs it.
+- **Globe:** Canvas 2D with `d3-geo` (orthographic) and Natural Earth 1:110m
+  borders, vendored in the repo. No WebGL, no map tiles.
+- **Charts:** hand-written SVG Svelte components (`d3-scale`/`d3-shape` for
+  maths only). No chart library.
+- **Styling:** plain CSS with custom properties. Fonts (Newsreader, Libre
+  Franklin) are self-hosted; the app makes no third-party requests at runtime.
+- **Auth (Phase 4):** email magic link written in-house (hashed single-use
+  token, 15-minute expiry, HttpOnly session cookie), mail via any SMTP server
+  (`nodemailer`); Mailpit in the dev compose profile.
+- **Tests:** Vitest (unit), Playwright (end-to-end, desktop and phone viewport).
+
+## Architecture
+
+```
+data/                     reference data as CSV, the single source of figures
+  sources.csv             id, publisher, title, year, licence, url
+  countries.csv           one row per country x metric, with source_id
+  ...                     later: world series, companies, fund holdings
+docs/prototype/           design prototype (reference only)
+scripts/fetch-data        refreshes data/*.csv from the free sources
+src/
+  lib/domain/             pure TypeScript, no I/O, runs on server and client
+    scenario.ts           growth path, year the target is reached
+    lookthrough.ts        stake -> watts built, pipeline, storage; fund look-through
+    horizon.ts            quick winner / long play / steady labels
+    targetmix.ts          current mix against target mix
+    ranking.ts            watts per EUR 1,000
+    brokercsv.ts          broker CSV parsing
+  lib/server/
+    data/                 CSV loader + validation (fails the build on bad rows)
+    market/               MarketDataProvider interface, mock provider
+    db/                   Drizzle schema and queries (Phase 4)
+    auth/                 magic link, sessions (Phase 4)
+  lib/components/         Globe, charts, SourceNote, Disclaimer, MockBadge
+  routes/                 pages and endpoints
+tests/                    Playwright specs
+compose.yaml  Dockerfile
+```
+
+Rules that hold the design together:
+
+1. **Calculations live in `lib/domain`** as pure functions with unit tests.
+   Components and routes call them; they never re-implement a formula.
+2. **Figures come from `/data`.** No number is hard-coded in a component. The
+   loader rejects any row without a known `source_id`. Each chart renders a
+   `SourceNote` built from the rows it used. A value that is not sourced is
+   absent ("No data"); there are no illustrative values. The CSVs are filled
+   from free sources by `scripts/fetch-data` (see "Data sources" below) and
+   committed, so the running app needs no API key and makes no outbound calls
+   for reference data.
+3. **Market data only through `MarketDataProvider`** (quote, price history,
+   analyst consensus and targets, company fundamentals such as market value).
+   The mock provider is seeded by ticker, so the same input always gives the
+   same output and tests are stable. Real providers are added later as further
+   implementations, chosen by an environment variable.
+4. **Privacy by construction.**
+   - Signed-out portfolios live in the browser (`localStorage`) and are never
+     sent to the server; look-through is computed client-side with the domain
+     code.
+   - Signed-in portfolios are stored server-side and readable only by their
+     owner's session.
+   - Public profiles and the ranking are built from a dedicated allow-list type:
+     handle, watts per EUR 1,000 and, if the user opts in, the mix by area in
+     percent. Nothing else leaves the server. A test asserts that public
+     responses contain no amounts, holdings, totals or email.
+   - No analytics, no third-party scripts, no portfolio data in logs or URLs.
+5. **Disclaimer and mock labels are components**, not copy pasted per page, and
+   Playwright checks that every investment view renders them.
+
+### Calculation logic (from the prototype script)
+
+- **Scenario:** capacity(y) = base x (1 + g)^(y - 2025), base 5.149 TW at end of
+  2025, target 11.2 TW in 2030, needed rate about 16.8% a year. Verdict: on
+  track if capacity(2030) >= 11.2; also the year the target is reached.
+- **Look-through watts:** stake = amount / company market value. Watts built =
+  stake x attributable capacity; likewise for project pipeline and battery
+  storage. Funds are looked through to their holdings by weight. Benchmark:
+  11.2 TW / 8.2 billion people, about 1.4 kW each.
+- **Horizon labels:** quick winner = mean 12-month analyst target at least 15%
+  above the price; long play = projected gain to 2030 of 60% or more; otherwise
+  steady. Labels describe projections, not advice, and say so.
+- **Target mix:** five areas (solar, wind, batteries and storage, grid, builders
+  and owners). Shows current share against target and the euro amount by area
+  (never by stock) needed to match.
+- **Ranking:** built watts per EUR 1,000 of the whole portfolio entered, so
+  wealth is not visible.
+- The prototype treats euros as dollars. Production lets the user enter and
+  view amounts in EUR or USD and converts with ECB reference rates. Company
+  figures in other currencies are converted the same way.
+
+### Data sources (free, checked 2026-12-03)
+
+| View / need | Source | Access |
+| --- | --- | --- |
+| Built, Added | IRENA IRENASTAT, table `Country_ELECSTAT_2026_H2` (capacity in MW by country, technology, year to 2025) | PxWeb JSON API at `pxweb.irena.org/api/v1/en/IRENASTAT`, no key |
+| Demand | Ember, yearly electricity demand by country (CC BY 4.0) | REST API at `api.ember-energy.org/v1`, free key |
+| Planned | Global Energy Monitor solar and wind trackers (CC BY 4.0) | no API; spreadsheet download, aggregated by script |
+| Batteries | no free country-level API found yet | open |
+| Gap (national 2030 targets) | no free API found yet | open |
+| EUR/USD and other rates | ECB reference rates | `api.frankfurter.dev`, or the ECB daily XML; no key |
+| Population | World Bank `SP.POP.TOTL` | `api.worldbank.org/v2`, no key |
+
+A view without a sourced dataset stays switched off or shows "No data" rather
+than invented numbers.
+
+### Design reference
+
+`docs/prototype/leyden-prototype.dc.html` is a clickable prototype with mock
+data in a custom template syntax
+(viewable at https://claude.ai/artifact/98sj3Zw2DqnfYAKu9m5AeD). Use it for
+layout, look, behaviour and the calculation logic in its script. **Do not copy
+its code.** Look: dark hero (`#0E1621`) with the globe, then an editorial light
+page (`#FBFAF7`, ink `#121212`, navy `#12324F`, rust `#A43A0C`), Newsreader for
+headlines, Libre Franklin for text.
+
+## Roadmap
+
+- **Phase 1:** scaffold; dark hero with a rotating, draggable globe and
+  switchable views (Built, Added, Planned, Batteries, Demand, Gap);
+  selected-country panel. Country data from a CSV in `/data` with a source
+  column.
+- **Phase 2:** scenario chart, supply/demand charts, company pages.
+- **Phase 3:** portfolio (manual entry and broker CSV import, target mix, quick
+  winners vs. long plays, look-through watts).
+- **Phase 4:** accounts with email magic link, public/private switch, ranking by
+  watts per EUR 1,000.
+
+Work one phase at a time. Stop at the end of each phase for the owner's OK.
+
+## How to work
+
+- **Commit in small steps** with clear messages. One concern per commit.
+- **Use subagents in parallel** to test and improve each piece of work:
+  - **Tester:** unit tests and Playwright end-to-end tests, including a phone
+    viewport.
+  - **Reviewer:** reads each diff for bugs, security problems and privacy leaks.
+  - **Design check:** screenshots each screen (desktop and phone) and lists
+    differences from the prototype.
+  - **Data check:** every figure shown has a source and a matching CSV entry.
+  Fix what they find and re-run them until they come back clean.
+- **Ask before** choosing a licence or adding any paid service. Ask also when a
+  decision would weaken a hard constraint above.
+- Never invent a data figure. If a sourced value cannot be found, leave it out
+  and say so.
+- No code comments that restate the code; explain only what is not obvious.
+
+## Commands
+
+To be filled in when the scaffold lands (Phase 1): dev server, unit tests,
+end-to-end tests, lint/type check, `docker compose up`.
