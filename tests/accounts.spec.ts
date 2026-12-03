@@ -208,12 +208,14 @@ test.describe('accounts', () => {
 		await rename(page, pub);
 		await expect(page.getByRole('button', { name: 'Private' })).toHaveAttribute('aria-pressed', 'true');
 		await expect(page.getByTestId('visibility-note')).toContainText('You are not in the ranking');
+		await expect(page.getByLabel('Show my mix by area')).toHaveCount(0);
 		expect((await putPortfolio(page)).status()).toBe(200);
 		await page.getByRole('button', { name: 'Public' }).click();
 		await expect(page.getByRole('button', { name: 'Public' })).toHaveAttribute('aria-pressed', 'true');
 		await accountReady(page);
-		await page.getByLabel('Show my mix by area').check();
-		await page.getByRole('button', { name: 'Save', exact: true }).click();
+		// Saves on change, like the visibility buttons: there is no separate Save button.
+		await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
+		await page.getByLabel('Show my mix by area').click();
 		await expect(page.getByTestId('visibility-note')).toContainText(`You appear in the ranking as ${pub}, with your mix by area.`);
 
 		// A private user with a saved portfolio.
