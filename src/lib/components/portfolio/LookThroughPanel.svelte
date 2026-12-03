@@ -14,6 +14,8 @@
 	}
 	let { lt, currency, benchmark, mock }: { lt: LookThrough; currency: Currency; benchmark: Benchmark | null; mock: boolean } = $props();
 
+	const pct = (v: number) => Math.round(v * 100) + '%';
+
 	const share = $derived(benchmark ? lt.builtW / benchmark.w : 0);
 </script>
 
@@ -39,6 +41,13 @@
 			<p class="meta">Per-person benchmark: no data.</p>
 		{/if}
 	</div>
+	{#if lt.funds.length}
+		<ul class="meta coverage" data-testid="fund-coverage">
+			{#each lt.funds as f (f.ticker)}
+				<li>Looked through: {pct(f.coverage)} of {f.ticker}'s weight; the rest is not counted.</li>
+			{/each}
+		</ul>
+	{/if}
 	<div class="grid hair">
 		<div><p class="serif mid" data-testid="pipeline-w">{formatPower(lt.pipelineW)}</p><p class="meta">in their project pipelines</p></div>
 		<div><p class="serif mid" data-testid="storage-wh">{formatEnergy(lt.storageWhPerYear)}</p><p class="meta">of battery storage a year</p></div>
@@ -81,6 +90,11 @@
 	.fill {
 		height: 10px;
 		background: var(--navy);
+	}
+	.coverage {
+		list-style: none;
+		margin: 0;
+		padding: 0;
 	}
 	.grid {
 		padding-top: 12px;

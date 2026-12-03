@@ -8,7 +8,7 @@
 	import SourceNote from '#lib/components/SourceNote.svelte';
 	import { C, GROUP_COLORS } from '#lib/components/palette.ts';
 	import { GROUP_LABELS, HORIZON_DEFINITION, HORIZON_LABELS, lastDays, RANGES, type RangeKey } from '#lib/domain/companies.ts';
-	import { AREAS, horizon, REGIONS } from '#lib/domain/lookthrough.ts';
+	import { AREAS, fundCoverage, horizon, REGIONS } from '#lib/domain/lookthrough.ts';
 	import { num } from '#lib/format.ts';
 	import type { RegionKey } from '#lib/market.ts';
 
@@ -20,6 +20,8 @@
 	const series = $derived(lastDays(data.history, RANGES.find((r) => r.key === range)!.days));
 	const hz = $derived(horizon(s));
 	const pct = (v: number) => Math.round(v * 100) + '%';
+	// Look-through counts only the holdings among the companies Leyden lists.
+	const coverage = $derived(s.fund ? fundCoverage(s.fund, Object.fromEntries(data.holdings.filter((h) => h.listed).map((h) => [h.ticker, true]))) : 0);
 	const REGION_LABELS: Record<RegionKey, string> = { '156': 'China', '840': 'United States', EU: 'European Union', '356': 'India', R: 'Rest of world' };
 	const plan = $derived(
 		s.plan && {
@@ -86,6 +88,7 @@
 								</li>
 							{/each}
 						</ul>
+						<p class="meta" data-testid="fund-coverage">Looked through: {pct(coverage)} of {co.ticker}'s weight; the rest is not counted.</p>
 					</div>
 					<div>
 						<p class="kicker">By area</p>
