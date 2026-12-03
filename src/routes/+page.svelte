@@ -134,15 +134,17 @@
 					</div>
 				{/each}
 				<p class="meta">Every value is sourced. Layers without a free dataset show “No data”.</p>
-				<div class="hair chips" data-testid="active-here">
-					<span class="kicker">Listed companies active here</span>
-					{#each activeHere as c (c.ticker)}
-						<a class="chip" href={resolve('/companies/[ticker]', { ticker: c.ticker })}>{c.name}</a>
-					{:else}
-						<span class="meta">None of the companies Leyden lists.</span>
-					{/each}
-				</div>
 			</div>
+		</div>
+
+		<!-- Outside .copy so that on phones it sits below the globe and a change in its height never moves the globe. -->
+		<div class="hair chips" data-testid="active-here">
+			<span class="kicker">Listed companies active here</span>
+			{#each activeHere as c (c.ticker)}
+				<a class="chip" href={resolve('/companies/[ticker]', { ticker: c.ticker })}>{c.name}</a>
+			{:else}
+				<span class="meta">None of the companies Leyden lists.</span>
+			{/each}
 		</div>
 
 		<div class="visual">
@@ -202,10 +204,12 @@
 	}
 
 	#map {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 32px 48px;
-		align-items: flex-start;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+		grid-template-areas: 'copy visual' 'chips visual';
+		grid-template-rows: auto 1fr;
+		gap: 10px 48px;
+		align-items: start;
 		background: var(--night);
 		color: var(--night-ink);
 		margin: 0 calc(50% - 50vw);
@@ -228,15 +232,23 @@
 		color: #bfd3e6;
 	}
 	.copy {
-		flex: 1 1 360px;
+		grid-area: copy;
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
 	}
 	.visual {
-		flex: 1.25 1 420px;
+		grid-area: visual;
 		min-width: 0;
+	}
+	@media (max-width: 879px) {
+		#map {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-areas: 'copy' 'visual' 'chips';
+			grid-template-rows: auto;
+			row-gap: 24px;
+		}
 	}
 	h1 {
 		font-size: clamp(32px, 4.4vw, 50px);
@@ -356,6 +368,7 @@
 		text-align: center;
 	}
 	.chips {
+		grid-area: chips;
 		padding-top: 10px;
 		display: flex;
 		flex-wrap: wrap;

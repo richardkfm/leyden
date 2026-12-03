@@ -288,6 +288,10 @@ test('the companies scatter stays in view beside the watchlist on desktop', asyn
 
 test('scatter links have 24px tap areas and tab from left to right', async ({ page }) => {
 	await page.goto('/companies');
+	// The chart sizes its viewBox to its width once it runs; wait for that.
+	await expect
+		.poll(() => page.getByTestId('scatter').evaluate((svg: SVGSVGElement) => Math.abs(svg.viewBox.baseVal.width - Math.max(300, svg.clientWidth))))
+		.toBeLessThan(1);
 	const hits = await page.getByTestId('scatter').locator('a circle.hit').evaluateAll((els) =>
 		els.map((e) => ({ cx: Number(e.getAttribute('cx')), r: Number(e.getAttribute('r')), w: e.getBoundingClientRect().width }))
 	);
@@ -300,6 +304,17 @@ test('a storage maker shows no zero capacity figure', async ({ page }) => {
 	await page.goto('/companies/FLNC');
 	await expect(page.locator('.facts')).not.toContainText('0.0 GW');
 	await expect(page.locator('.facts')).toContainText('Storage a year');
+});
+
+test('the globe does not move when the company chips change', async ({ page }) => {
+	await page.goto('/');
+	const canvas = page.locator('#map canvas');
+	const top = async () => (await canvas.boundingBox())!.y + (await page.evaluate(() => scrollY));
+	await expect(page.getByTestId('active-here').locator('a.chip').first()).toBeVisible();
+	const before = await top();
+	await page.getByLabel('Choose a country').selectOption({ label: 'Iceland' });
+	await expect(page.getByTestId('active-here')).toContainText('None of the companies');
+	expect(Math.abs((await top()) - before)).toBeLessThan(1);
 });
 
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
