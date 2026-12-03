@@ -4,7 +4,7 @@ import { and, eq, gt, isNull, lt } from 'drizzle-orm';
 import { randomHandle } from '#lib/handle.ts';
 import { db, isUniqueViolation } from '#lib/server/db/index.ts';
 import { loginTokens, sessions, users } from '#lib/server/db/schema.ts';
-import { sendLoginLink } from './mail.ts';
+import { nodeEnv, sendLoginLink } from './mail.ts';
 import { RateLimiter } from './ratelimit.ts';
 import {
 	LOGIN_TOKEN_TTL_MS,
@@ -26,6 +26,16 @@ const perEmail = new RateLimiter(5, 15 * 60 * 1000);
 const perIp = new RateLimiter(30, 15 * 60 * 1000);
 
 export type RequestResult = 'sent' | 'invalid' | 'limited';
+
+/**
+ * The origin for links in emails. Without ORIGIN, the URL comes from the request's Host header,
+ * which a stranger could set to their own site and so receive the victim's link; production
+ * therefore requires ORIGIN.
+ */
+export function linkOrigin(url: URL): string | null {
+	if (nodeEnv() === 'production' && !process.env['ORIGIN']) return null;
+	return url.origin;
+}
 
 /**
  * Emails a sign-in link. Returns 'sent' whether or not an account exists, so the reply does not

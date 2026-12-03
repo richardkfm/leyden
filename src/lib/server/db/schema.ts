@@ -1,7 +1,6 @@
 // Accounts, sign-in and saved portfolios. Tokens and session ids are stored only as SHA-256 hashes.
 import { sql } from 'drizzle-orm';
 import { boolean, check, index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { Portfolio } from '../../portfolio.ts';
 
 export const users = pgTable(
 	'users',

@@ -9,6 +9,7 @@ import * as schema from './schema.ts';
 export type Db = PostgresJsDatabase<typeof schema>;
 
 let client: Db | null = null;
+let pool: postgres.Sql | null = null;
 let migrated: Promise<void> | null = null;
 
 /** True when this server has a database, so accounts and the ranking exist. */
@@ -16,7 +17,12 @@ export const accountsEnabled = Boolean(DATABASE_URL);
 
 function connect(): Db {
 	if (!DATABASE_URL) throw new Error('DATABASE_URL is not set');
-	client ??= drizzle(postgres(DATABASE_URL, { max: 10, onnotice: () => {} }), { schema });
+	if (!client) {
+		pool = postgres(DATABASE_URL, { max: 10, idle_timeout: 60, onnotice: () => {} });
+		client = drizzle(pool, { schema });
+		// adapter-node emits this on SIGTERM/SIGINT; open connections would otherwise keep the process alive.
+		(process as NodeJS.EventEmitter).once('sveltekit:shutdown', () => void pool?.end({ timeout: 5 }));
+	}
 	return client;
 }
 

@@ -1,14 +1,14 @@
 // Sends sign-in links over SMTP. Without SMTP_URL, outside production, the link goes to the server
 // log so a developer can sign in locally.
 import { MAIL_FROM, SMTP_URL } from '$app/env/private';
-import nodemailer from 'nodemailer';
+import nodemailer, { type Transporter } from 'nodemailer';
 
 /** Read at runtime on purpose, so a build does not freeze it. */
 export function nodeEnv(): string {
 	return process.env['NODE_ENV'] ?? 'development';
 }
 
-let transport: nodemailer.Transporter | null = null;
+let transport: Transporter | null = null;
 
 /** Test-only: the last link per email, read by the Playwright specs. Empty unless NODE_ENV=test. */
 export const testLinks = new Map<string, string>();
