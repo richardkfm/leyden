@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { linear, linePath, nearestIndex, niceTicks, thin } from '#lib/chart.ts';
+	import { innerTicks, linear, linePath, nearestIndex, thin } from '#lib/chart.ts';
 	import { changePct } from '#lib/domain/companies.ts';
 	import type { PricePoint } from '#lib/market.ts';
-	import { day, money, signedPct } from '#lib/format.ts';
+	import { axisMoney, day, money, signedPct } from '#lib/format.ts';
 	import { C } from './palette.ts';
 
 	let { series, currency, label }: { series: PricePoint[]; currency: string; label: string } = $props();
@@ -10,13 +10,16 @@
 	let width = $state(640);
 	const w = $derived(Math.max(300, width));
 	const h = $derived(w < 480 ? 200 : 240);
-	const m = $derived({ l: 0, r: w < 480 ? 64 : 76, t: 8, b: 22 });
-
 	const lo = $derived(Math.min(...series.map((p) => p.close)));
 	const hi = $derived(Math.max(...series.map((p) => p.close)));
-	const yTicks = $derived(niceTicks(lo * 0.98, hi * 1.02, 4));
+	// The domain hugs the data; the round ticks sit inside it.
+	const dom = $derived([lo * 0.97, hi * 1.03] as [number, number]);
+	const yTicks = $derived(innerTicks(dom[0], dom[1], 6));
+	const yLabels = $derived(axisMoney(yTicks, currency));
+	// Room for the longest label at 11px (at most about 8px a character, ₩ and digits included), so none is cut off on phones.
+	const m = $derived({ l: 0, r: Math.max(...yLabels.map((s) => s.length)) * 8 + 8, t: 8, b: 22 });
 	const x = $derived(linear([0, series.length - 1], [m.l, w - m.r]));
-	const y = $derived(linear([yTicks[0], yTicks[yTicks.length - 1]], [h - m.b, m.t]));
+	const y = $derived(linear(dom, [h - m.b, m.t]));
 	const pts = $derived(thin(series.map((p, i) => [i, p.close] as [number, number]), 260));
 	const line = $derived(linePath(pts.map(([i, v]) => [x(i), y(v)])));
 	const area = $derived(`${line} L${x(series.length - 1).toFixed(1)} ${h - m.b} L${x(0).toFixed(1)} ${h - m.b} Z`);
@@ -56,9 +59,9 @@
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a focusable group the keyboard can explore, with a live readout above) -->
 <div class="frame" bind:clientWidth={width} tabindex="0" role="group" aria-label="Price chart. Use the left and right arrow keys to read prices." onkeydown={key} onblur={() => (cursor = null)}>
 	<svg viewBox="0 0 {w} {h}" role="img" aria-label={summary} onpointerdown={move} onpointermove={move} onpointerleave={leave} data-testid="price-chart">
-		{#each yTicks as t (t)}
+		{#each yTicks as t, i (t)}
 			<line x1={m.l} x2={w - m.r} y1={y(t)} y2={y(t)} stroke={C.grid} />
-			<text x={w - m.r + 6} y={y(t) + 4} class="tick">{money(t, currency)}</text>
+			<text x={w - m.r + 6} y={y(t) + 4} class="tick">{yLabels[i]}</text>
 		{/each}
 		{#each xTicks as i, k (k)}
 			<text x={x(i)} y={h - 6} class="tick" text-anchor={k === 0 ? 'start' : k === 2 ? 'end' : 'middle'}>{day(series[i].date)}</text>

@@ -240,6 +240,20 @@ test('the scenario axis ends just above the target', async ({ page }) => {
 	expect(ticks.filter((t) => t.endsWith('TW'))).toEqual(['0 TW', '3 TW', '6 TW', '9 TW', '12 TW']);
 });
 
+test('price axis labels fit in the chart and carry no needless decimals', async ({ page }) => {
+	for (const ticker of ['VWS', '373220', '601012', 'FLNC', 'ICLN']) {
+		await page.goto(`/companies/${ticker}`);
+		const chart = page.getByTestId('price-chart');
+		const overflow = await chart.evaluate((svg: SVGSVGElement) => {
+			const w = svg.viewBox.baseVal.width;
+			return [...svg.querySelectorAll<SVGTextElement>('text.tick')].map((t) => t.getBBox()).filter((b) => b.x + b.width > w + 0.5).length;
+		});
+		expect(overflow, ticker).toBe(0);
+		const labels = await chart.locator('text.tick').allTextContents();
+		expect(labels.filter((l) => /\.00\b/.test(l)), ticker).toEqual([]);
+	}
+});
+
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');
