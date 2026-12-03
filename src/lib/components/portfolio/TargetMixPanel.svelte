@@ -46,7 +46,7 @@
 			</div>
 			<div class="step">
 				<button type="button" class="btn" aria-label="Lower {label} target" disabled={r.targetPct <= 0} onclick={() => onstep(r.area, -1)}>−</button>
-				<span class="t" aria-label="{label} target">{r.targetPct}%</span>
+				<span class="t"><span class="visually-hidden">{label} target </span>{r.targetPct}%</span>
 				<button type="button" class="btn" aria-label="Raise {label} target" disabled={r.targetPct >= 100} onclick={() => onstep(r.area, 1)}>+</button>
 			</div>
 		</div>

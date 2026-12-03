@@ -33,7 +33,7 @@
 	const sum = $derived(targetSum(p.targets));
 
 	// Footnotes for the figures on this page, numbered in order of first use.
-	const notes = $derived([data.sources.target, data.sources.population, data.sources.fx, data.sources.companies].filter((s) => s !== null));
+	const notes = $derived([data.sources.target, data.sources.population, data.sources.companies, data.sources.fx].filter((s) => s !== null));
 	const ref = (id: string | undefined) => notes.findIndex((s) => s.id === id) + 1;
 
 	const benchmark = $derived(

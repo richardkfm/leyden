@@ -149,6 +149,16 @@ test('a click on a donut legend entry selects it until clicked again', async ({ 
 	await expect(mix.getByTestId('donut')).toContainText('Total');
 });
 
+test('portfolio footnotes are numbered in order of first use', async ({ page }) => {
+	await page.goto('/portfolio');
+	await page.getByRole('button', { name: 'Load demo portfolio' }).click();
+	const refs = await page.locator('main sup a, .page sup a').allTextContents();
+	const firsts = refs.map(Number).filter((n, i, all) => all.indexOf(n) === i);
+	expect(firsts).toEqual(firsts.map((_, i) => i + 1));
+	expect(firsts.length).toBeGreaterThanOrEqual(4);
+	await expect(page.getByTestId('target-sol')).toContainText('Solar target');
+});
+
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');
