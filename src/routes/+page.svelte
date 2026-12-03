@@ -169,7 +169,7 @@
 
 	<MixSection world={data.world} sources={data.sources} />
 
-	<section id="sources" aria-labelledby="sources-title">
+	<section id="sources" class="rule" aria-labelledby="sources-title">
 		<p class="kicker">Sources and methods</p>
 		<h2 id="sources-title" class="serif">Where the numbers come from</h2>
 		<p class="meta">
@@ -392,11 +392,15 @@
 		text-decoration: none;
 	}
 
+	/* The 3px rule spans the page, as on #pace and #mix; the text keeps a 760px measure. */
 	#sources {
-		padding: 48px 0 24px;
+		border-top-width: 3px;
+		padding: 20px 0 24px;
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
+	}
+	#sources > * {
 		max-width: 760px;
 	}
 	#sources h2 {
