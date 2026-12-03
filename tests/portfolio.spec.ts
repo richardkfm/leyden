@@ -132,7 +132,9 @@ test('target steppers move in steps of 5 and check the sum', async ({ page }) =>
 
 	await loadDemo(page);
 	// Amounts are by area, never by stock.
-	await expect(page.getByTestId('target-grid')).toContainText(/pts under, €[\d,]+ short/);
+	await expect(page.getByTestId('target-grid')).toContainText(/pts under, €[\d,]+ below your own target/);
+	await expect(page.getByTestId('targetmix')).not.toContainText(/ short|more than target/);
+	await expect(page.getByTestId('by-area')).toBeVisible();
 });
 
 test('portfolio and targets survive a reload', async ({ page }) => {

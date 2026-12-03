@@ -25,8 +25,8 @@
 		if (r.status === 'on') return now + ' · on target';
 		const pts = Math.round(Math.abs(r.deltaPts)) + ' pts';
 		return r.status === 'over'
-			? `${now} · ${pts} over, ${formatMoney(-r.toMatch, currency)} more than target`
-			: `${now} · ${pts} under, ${formatMoney(r.toMatch, currency)} short`;
+			? `${now} · ${pts} over, ${formatMoney(-r.toMatch, currency)} above your own target`
+			: `${now} · ${pts} under, ${formatMoney(r.toMatch, currency)} below your own target`;
 	}
 </script>
 
@@ -38,8 +38,8 @@
 		</span>
 	</div>
 	<p class="meta">
-		Set the split you want across the transition. Bars show where you are; the line marks your target. Amounts are what it
-		would take to match it, by area, not by stock.
+		Set the split you want across the transition. Bars show where you are; the line marks your target. Amounts compare your
+		mix with that target, <strong class="strong" data-testid="by-area">by area, not by stock</strong>.
 	</p>
 	{#if empty}
 		<p class="meta strong" data-testid="targetmix-empty">Add holdings in listed companies or funds to compare your mix with these targets.</p>
