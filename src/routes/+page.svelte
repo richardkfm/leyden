@@ -21,7 +21,7 @@
 		const c = urlCountry;
 		if (c && own(data.countries, c)) untrack(() => (selected = c));
 	});
-	/** Selects a country and records it in the URL, so Back and Forward return to it. */
+	/** Selects a country and records it in the URL (replacing the entry), so a reload or shared link keeps it. */
 	function choose(id: string) {
 		if (!own(data.countries, id)) return;
 		selected = id;
