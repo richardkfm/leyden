@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import Disclaimer from '#lib/components/Disclaimer.svelte';
 	import MockBadge from '#lib/components/MockBadge.svelte';
 	import HoldingsEditor, { type HoldingRow } from '#lib/components/portfolio/HoldingsEditor.svelte';
@@ -15,17 +15,37 @@
 	import { formatMoney, formatShare } from '#lib/domain/units.ts';
 	import { MAX_AMOUNT } from '#lib/portfolio.ts';
 	import { own } from '#lib/own.ts';
-	import { createPortfolioStore } from '#lib/portfolio-store.svelte.ts';
+	import { createPortfolioStore, localBackend } from '#lib/portfolio-store.svelte.ts';
+	import { accountBackend, type AccountStatus } from '#lib/account-backend.ts';
+	import { resolve } from '$app/paths';
 
 	let { data } = $props();
 
-	const store = createPortfolioStore();
+	// Signed in: the portfolio lives in the account. Signed out: only in this browser.
+	let sync = $state<AccountStatus | null>(null);
+	// Chosen once per page load; signing in or out reloads the page.
+	const account = untrack(() => data.user) ? accountBackend({ onStatus: (s) => (sync = s), fallback: localBackend() }) : null;
+	const store = createPortfolioStore(account ?? localBackend());
 	let mounted = $state(false);
 	onMount(() => {
 		mounted = true;
 		store.load();
-		return () => store.destroy();
+		const leave = () => void account?.flush();
+		addEventListener('pagehide', leave);
+		return () => {
+			removeEventListener('pagehide', leave);
+			leave();
+			store.destroy();
+		};
 	});
+
+	const SYNC_TEXT: Record<AccountStatus['kind'], string> = {
+		account: 'Changes are saved to your account.',
+		'from-browser': 'Your account has no portfolio yet. This is the one from this browser; your next change saves it to your account.',
+		saving: 'Saving to your account…',
+		saved: 'Saved to your account.',
+		error: 'Could not reach your account; changes are not saved. Reload the page to try again.'
+	};
 
 	const p = $derived(store.portfolio);
 	const perEur = $derived(data.fx.perEur);
@@ -150,6 +170,11 @@
 					ondemo={loadDemo}
 					onimport={importFile}
 				/>
+				{#if data.user && sync}
+					<p class={['meta', sync.kind === 'error' && 'warn']} role="status" data-testid="sync-status">
+						{SYNC_TEXT[sync.kind]} <a href={resolve('/account')}>Account</a>
+					</p>
+				{/if}
 				{#if !store.saved}<p class="meta warn" role="alert">This browser would not save your portfolio; it will be gone when you leave.</p>{/if}
 			</div>
 			<div class="col c3">

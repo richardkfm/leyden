@@ -43,6 +43,8 @@ export async function saveToAccount(portfolio: Portfolio, fetchFn: typeof fetch 
 	try {
 		res = await fetchFn(ENDPOINT, {
 			method: 'PUT',
+			// Lets a save started just before the page closes finish.
+			keepalive: true,
 			credentials: 'same-origin',
 			headers: { 'content-type': 'application/json', accept: 'application/json' },
 			body: JSON.stringify(valid)

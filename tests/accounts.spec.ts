@@ -295,6 +295,23 @@ test.describe('accounts', () => {
 		await expect(page.getByTestId('saved-status')).toContainText('3 holdings');
 	});
 
+	test('signed in, the portfolio page loads from and saves to the account, not this browser', async ({ page }) => {
+		await signIn(page);
+		expect((await putPortfolio(page)).status()).toBe(200);
+		await page.goto('/portfolio');
+		await expect(page.getByTestId('sync-status')).toContainText('Changes are saved to your account.');
+		await expect(page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem')).toHaveCount(3);
+
+		await page.getByLabel('Add a stock or fund').selectOption('FLNC');
+		await page.getByLabel(/^Amount,/).fill('500');
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
+		await expect(page.getByTestId('sync-status')).toContainText('Saved to your account.');
+
+		const saved = (await (await page.request.get('/api/portfolio')).json()) as { portfolio: { holdings: { ticker: string }[] } };
+		expect(saved.portfolio.holdings.map((h) => h.ticker)).toContain('FLNC');
+		expect(await page.evaluate(() => localStorage.getItem('leyden-portfolio'))).toBeNull();
+	});
+
 	test('delete account removes the user and all data', async ({ page }) => {
 		const { email } = await signIn(page);
 		const name = `gone_${uid()}`;
