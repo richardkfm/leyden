@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Globe from '#lib/components/Globe.svelte';
-	import { domain, formatValue, LENSES, mix, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
+	import { describeLens, domain, formatValue, legendEnds, LENSES, mix, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
 
 	let { data } = $props();
 
@@ -16,14 +16,25 @@
 	const hasData = $derived(lensValues.length > 0);
 	const dom = $derived(domain(lensValues, lens.log));
 
-	const fillFor = $derived((id: string) => {
-		const d = data.countries[id]?.values[lensKey];
-		return d ? mix(lens.lo, lens.hi, scale(d.value, dom[0], dom[1], lens.log)) : NO_DATA_FILL;
+	// $derived.by reads the layer state here, so a layer change yields a new function and the globe redraws.
+	const fillFor = $derived.by(() => {
+		const key = lensKey, L = lens, [lo, hi] = dom;
+		return (id: string) => {
+			const d = data.countries[id]?.values[key];
+			return d ? mix(L.lo, L.hi, scale(d.value, lo, hi, L.log)) : NO_DATA_FILL;
+		};
 	});
-	const describe = $derived((id: string) => {
-		const d = data.countries[id]?.values[lensKey];
-		return d ? lens.label + ': ' + formatValue(d.value, lens.unit) : 'No data';
+	const describe = $derived.by(() => {
+		const key = lensKey, L = lens;
+		return (id: string) => {
+			const d = data.countries[id]?.values[key];
+			return d ? L.label + ': ' + formatValue(d.value, L.unit) : 'No data';
+		};
 	});
+	const nameFor = (id: string) => data.countries[id]?.name;
+	const yearOf = (key: LensKey) => all.find((c) => c.values[key])?.values[key]?.year;
+	const lensDesc = $derived(describeLens(lens, yearOf(lensKey)));
+	const ends = $derived(legendEnds(dom, lens));
 	const legendBg = $derived(`linear-gradient(90deg, ${mix(lens.lo, lens.hi, 0)}, ${mix(lens.lo, lens.hi, 1)})`);
 
 	const country = $derived(data.countries[selected]);
@@ -34,7 +45,8 @@
 			return {
 				label: l.label,
 				val: d ? formatValue(d.value, l.unit) : 'No data',
-				w: d && max ? Math.max(2, (Math.abs(d.value) / max) * 100) : 0,
+				// Net retirements (negative Added) draw no bar; the figure itself shows the sign.
+				w: d && max && d.value > 0 ? Math.max(2, (d.value / max) * 100) : 0,
 				col: mix(l.lo, l.hi, 1)
 			};
 		})
@@ -48,6 +60,8 @@
 	);
 	const builtTw = $derived(data.world.built.value.toFixed(2));
 	const targetTw = $derived(data.world.target.value);
+	const targetYear = $derived(data.world.target.year);
+	const builtYear = $derived(data.world.built.year);
 </script>
 
 <div class="page">
@@ -65,9 +79,9 @@
 
 	<section id="map" aria-labelledby="hero-title">
 		<div class="copy">
-			<p class="kicker" style:color="var(--accent)">The 2030 target</p>
+			<p class="kicker" style:color="var(--accent)">The {targetYear} target</p>
 			<h1 id="hero-title" class="serif">
-				The world built {builtTw} terawatts of renewables. It needs {targetTw} by 2030.
+				The world built {builtTw} terawatts of renewables. It needs {targetTw} by {targetYear}.
 				<sup><a href="#src-{srcNum(data.world.built.sourceId)}" aria-label="Source {srcNum(data.world.built.sourceId)}">{srcNum(data.world.built.sourceId)}</a>,
 					<a href="#src-{srcNum(data.world.target.sourceId)}" aria-label="Source {srcNum(data.world.target.sourceId)}">{srcNum(data.world.target.sourceId)}</a></sup>
 			</h1>
@@ -80,10 +94,10 @@
 				{/each}
 			</div>
 			<div class="legend" data-testid="legend">
-				<p class="meta strong">{lens.desc}</p>
+				<p class="meta strong">{lensDesc}</p>
 				{#if hasData}
 					<div class="ramp" style:background={legendBg}></div>
-					<div class="meta ends"><span>{formatValue(dom[0], lens.unit)}</span><span>{formatValue(dom[1], lens.unit)}</span></div>
+					<div class="meta ends"><span>{ends[0]}</span><span>{ends[1]}</span></div>
 				{:else}
 					<p class="meta">No free, sourced dataset for this layer yet, so no country is coloured. See <a href="#sources">Sources</a>.</p>
 				{/if}
@@ -113,7 +127,7 @@
 		</div>
 
 		<div class="visual">
-			<Globe {fillFor} {describe} {selected} onselect={(id) => (selected = id)} />
+			<Globe {fillFor} {describe} {nameFor} {selected} onselect={(id) => data.countries[id] && (selected = id)} />
 			<p class="meta note" data-testid="layer-source">
 				Drag to turn. Map: Natural Earth [{srcNum('natural-earth')}].
 				{#if layerSources.length}
@@ -129,15 +143,19 @@
 		<p class="kicker">Sources and methods</p>
 		<h2 id="sources-title" class="serif">Where the numbers come from</h2>
 		<p class="meta">
-			Built is installed renewable capacity at the end of 2025. Added is the change from the end of 2024, net of
-			retirements. Demand is the change in electricity demand from 2024 to 2025. Planned, Batteries and Gap have no free
+			Built is installed renewable capacity at the end of {builtYear}. Added is the change from the end of {builtYear - 1},
+			net of retirements; a few countries retired more than they added. Demand is the change in electricity demand from
+			{builtYear - 1} to {builtYear}. Built and Added colours use a log scale, with everything at or below 0.1 GW in the lowest
+			colour. Demand colours are clipped to the 2nd and 98th percentile. Planned, Batteries and Gap have no free
 			country-level dataset yet and show no data. Data refreshed with <code>npm run fetch-data</code>.
 		</p>
 		<ol>
 			{#each data.sources as s (s.id)}
 				<li id="src-{s.n}">
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external source link -->
-					<a href={s.url} rel="external">{s.publisher}, {s.title}</a>, {s.year}. {s.usedFor}. {s.licence}.
+					<a href={s.url} rel="external">{s.publisher}, {s.title}</a>, {s.year}. {s.usedFor}.
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external licence link -->
+					<a href={s.licenceUrl} rel="external">{s.licence}</a>.
 				</li>
 			{/each}
 		</ol>
@@ -235,10 +253,17 @@
 	}
 	h1 sup {
 		font-family: var(--sans);
-		font-size: 12px;
+		font-size: 13px;
 		font-weight: 600;
 		letter-spacing: 0;
 		vertical-align: super;
+	}
+	h1 sup a {
+		display: inline-block;
+		min-width: 24px;
+		min-height: 24px;
+		line-height: 24px;
+		text-align: center;
 	}
 	.lede {
 		font-size: 19px;
@@ -286,7 +311,8 @@
 		font-weight: 600;
 	}
 	select {
-		font: 13px var(--sans);
+		/* 16px keeps iOS Safari from zooming in on focus. */
+		font: 16px var(--sans);
 		min-height: 44px;
 		max-width: 200px;
 		background: transparent;

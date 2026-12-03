@@ -4,6 +4,7 @@ export type Rgb = [number, number, number];
 export interface Lens {
 	key: LensKey;
 	label: string;
+	/** Legend text. {y} is replaced with the data year, {p} with the year before. */
 	desc: string;
 	unit: 'GW' | '% a year' | '%';
 	log: boolean;
@@ -12,11 +13,11 @@ export interface Lens {
 }
 
 export const LENSES: Lens[] = [
-	{ key: 'built', label: 'Built', desc: 'Installed renewable capacity, end of 2025, GW', unit: 'GW', log: true, lo: [36, 58, 84], hi: [150, 205, 255] },
-	{ key: 'added', label: 'Added', desc: 'Net renewable capacity added in 2025, GW', unit: 'GW', log: true, lo: [36, 58, 84], hi: [150, 205, 255] },
+	{ key: 'built', label: 'Built', desc: 'Installed renewable capacity, end of {y}, GW', unit: 'GW', log: true, lo: [36, 58, 84], hi: [150, 205, 255] },
+	{ key: 'added', label: 'Added', desc: 'Net renewable capacity added in {y}, GW', unit: 'GW', log: true, lo: [36, 58, 84], hi: [150, 205, 255] },
 	{ key: 'planned', label: 'Planned', desc: 'Solar and wind pipeline: announced, permitted or under construction, GW', unit: 'GW', log: true, lo: [28, 66, 70], hi: [110, 232, 220] },
-	{ key: 'batteries', label: 'Batteries', desc: 'Battery storage installed, end of 2025, GW', unit: 'GW', log: true, lo: [44, 68, 32], hi: [196, 236, 112] },
-	{ key: 'demand', label: 'Demand', desc: 'Electricity demand growth, 2025 against 2024, % a year', unit: '% a year', log: false, lo: [58, 42, 80], hi: [218, 176, 255] },
+	{ key: 'batteries', label: 'Batteries', desc: 'Battery storage installed, end of {y}, GW', unit: 'GW', log: true, lo: [44, 68, 32], hi: [196, 236, 112] },
+	{ key: 'demand', label: 'Demand', desc: 'Electricity demand growth, {y} against {p}, % a year', unit: '% a year', log: false, lo: [58, 42, 80], hi: [218, 176, 255] },
 	{ key: 'gap', label: 'Gap', desc: 'Share of the national 2030 target still to be built, %', unit: '%', log: false, lo: [84, 44, 24], hi: [255, 156, 88] }
 ];
 
@@ -35,23 +36,43 @@ export function mix(lo: Rgb, hi: Rgb, t: number): string {
 }
 
 /**
- * Domain for colouring. Linear lenses use the 2nd and 98th percentile so a few
- * outliers (tiny grids with huge swings) do not wash out every other country.
+ * Domain for colouring, and the legend's end labels, so both are real data values.
+ * Log lenses use the true min and max (scale() clamps values below 0.1 GW to the
+ * lowest colour). Linear lenses use the 2nd and 98th percentile so a few outliers
+ * (tiny grids with huge swings) do not wash out every other country.
  */
 export function domain(values: number[], log: boolean): [number, number] {
 	if (!values.length) return [0, 1];
 	const s = [...values].sort((a, b) => a - b);
-	if (log) return [Math.max(s[0], 0.1), s[s.length - 1]];
+	if (log) return [s[0], s[s.length - 1]];
 	const q = (p: number) => s[Math.min(s.length - 1, Math.max(0, Math.round(p * (s.length - 1))))];
 	return [q(0.02), q(0.98)];
 }
 
 export function formatValue(v: number, unit: Lens['unit']): string {
+	const fixed = (x: number, d: number) => {
+		const s = x.toFixed(d);
+		return Number(s) === 0 ? (0).toFixed(d) : s;
+	};
 	if (unit === 'GW') {
 		const a = Math.abs(v);
-		const n = a >= 100 ? Math.round(v).toLocaleString('en-US') : a >= 10 ? v.toFixed(1) : a >= 1 ? v.toFixed(2) : v.toFixed(3);
+		const n = a >= 100 ? Math.round(v).toLocaleString('en-US') : a >= 10 ? fixed(v, 1) : a >= 1 ? fixed(v, 2) : fixed(v, 3);
 		return n + ' GW';
 	}
-	if (unit === '% a year') return (v > 0 ? '+' : '') + v.toFixed(1) + '% a year';
-	return v.toFixed(0) + '%';
+	if (unit === '% a year') {
+		const s = fixed(v, Math.abs(v) < 0.1 ? 2 : 1);
+		return (Number(s) > 0 ? '+' : '') + s + '% a year';
+	}
+	return fixed(v, 0) + '%';
+}
+
+export function describeLens(l: Lens, year: number | undefined): string {
+	if (year === undefined) return l.desc.replace(/,? ?(end of |in )?\{y\}( against \{p\})?/, '');
+	return l.desc.replace('{y}', String(year)).replace('{p}', String(year - 1));
+}
+
+/** Legend end labels. Linear lenses are clipped to percentiles, so their ends say so. */
+export function legendEnds(dom: [number, number], l: Lens): [string, string] {
+	const lo = formatValue(dom[0], l.unit), hi = formatValue(dom[1], l.unit);
+	return l.log ? [lo, hi] : ['≤ ' + lo, '≥ ' + hi];
 }
