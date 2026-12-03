@@ -133,6 +133,9 @@
 				</li>
 			{/each}
 		</ul>
+		<p class="meta small notes" data-testid="not-in-list-note">
+			Only the companies and funds in Leyden's list are looked through. Anything else counts toward your total but adds 0 W.
+		</p>
 		<p class="meta small notes" data-testid="horizon-definition">{HORIZON_DEFINITION}</p>
 	{/if}
 
@@ -146,7 +149,7 @@
 				<optgroup label="Funds">
 					{#each funds as c (c.ticker)}<option value={c.ticker}>{c.name} ({c.ticker})</option>{/each}
 				</optgroup>
-				<option value={OTHER}>Other holding, not transition</option>
+				<option value={OTHER}>Other holding, counted as 0 W</option>
 			</select>
 		</label>
 		{#if addTicker === OTHER}

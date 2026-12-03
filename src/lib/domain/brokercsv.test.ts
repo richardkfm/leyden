@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_HOLDINGS } from '../portfolio.ts';
-import { amountHeaderRank, decodeFile, detectSeparator, importSummary, matchCompany, parseAmount, parseBrokerCsv, parseMoneyInput, type BrokerImport } from './brokercsv.ts';
+import { amountHeaderRank, decodeFile, detectSeparator, importSummary, matchCompany, otherLabel, parseAmount, parseBrokerCsv, parseMoneyInput, type BrokerImport } from './brokercsv.ts';
 
 const companies = [
 	{ ticker: 'NEE', name: 'NextEra Energy' },
@@ -115,7 +115,7 @@ describe('parseBrokerCsv', () => {
 	it('imports unknown names as holdings outside the transition', () => {
 		const r = parseBrokerCsv('Apple Inc;5000\nVWS;1000', companies);
 		expect(r.holdings).toEqual([
-			{ ticker: 'OTHER', amount: 5000, label: 'Apple Inc (not recognised)' },
+			{ ticker: 'OTHER', amount: 5000, label: 'Apple Inc' },
 			{ ticker: 'VWS', amount: 1000 }
 		]);
 		expect(r).toMatchObject({ recognised: 1, notRecognised: 1, skipped: 0 });
@@ -175,12 +175,12 @@ describe('parseBrokerCsv', () => {
 	it('without a header does not read numbers as names', () => {
 		const withByd = [...companies, { ticker: '1211', name: 'BYD Company' }];
 		const r = parseBrokerCsv('Some ETF;1211;45,20;54.772,40', withByd);
-		expect(r.holdings).toEqual([{ ticker: 'OTHER', amount: 54772.4, label: 'Some ETF (not recognised)' }]);
+		expect(r.holdings).toEqual([{ ticker: 'OTHER', amount: 54772.4, label: 'Some ETF' }]);
 	});
 	it('does not match on a ticker when the name in the same row says otherwise', () => {
 		const r = parseBrokerCsv('Symbol,Description,Value\nENR,ENERGIZER HOLDINGS INC,1500\nENR,SIEMENS ENERGY AG,700\nVWS,,300\n', companies);
 		expect(r.holdings).toEqual([
-			{ ticker: 'OTHER', amount: 1500, label: 'ENERGIZER HOLDINGS INC (not recognised)' },
+			{ ticker: 'OTHER', amount: 1500, label: 'ENERGIZER HOLDINGS INC' },
 			{ ticker: 'ENR', amount: 700 },
 			{ ticker: 'VWS', amount: 300 }
 		]);
@@ -216,12 +216,21 @@ describe('importSummary', () => {
 	it('uses the singular for one holding and adds up', () => {
 		expect(importSummary({ ...base, holdings: [h], recognised: 1 }, '€1,000,000,000')).toBe('Imported 1 holding: 1 recognised.');
 		expect(importSummary({ ...base, holdings: [h, h, h], recognised: 2, notRecognised: 1, merged: 1 }, '€1')).toBe(
-			'Imported 3 holdings: 2 recognised, 1 not recognised and counted as not transition. 1 row was added to a holding of the same company listed earlier.'
+			"Imported 3 holdings: 2 recognised, 1 not in Leyden's list and counted as 0 W. 1 row was added to a holding of the same company listed earlier."
 		);
 	});
 	it('says which rows were left out and why', () => {
 		expect(importSummary({ ...base, notPositive: 2, overCap: 1, skipped: 1 }, '€1,000,000,000')).toBe(
 			'No rows with a name and an amount above zero were found. Nothing was changed. Left out: 2 rows with an amount of zero or less, 1 row over the limit of €1,000,000,000 per holding, 1 line without a name and an amount.'
 		);
+	});
+});
+
+describe('otherLabel', () => {
+	it('drops the suffix earlier imports added and falls back to a generic name', () => {
+		expect(otherLabel('Apple Inc (not recognised)')).toBe('Apple Inc');
+		expect(otherLabel('Savings account')).toBe('Savings account');
+		expect(otherLabel(undefined)).toBe('Other holding');
+		expect(otherLabel(' (not recognised)')).toBe('Other holding');
 	});
 });

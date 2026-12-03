@@ -7,7 +7,7 @@
 	import RegionBars from '#lib/components/portfolio/RegionBars.svelte';
 	import TargetMixPanel from '#lib/components/portfolio/TargetMixPanel.svelte';
 	import { DEMO_CURRENCY, DEMO_HOLDINGS } from '#lib/demo.ts';
-	import { decodeFile, importSummary, parseBrokerCsv } from '#lib/domain/brokercsv.ts';
+	import { decodeFile, importSummary, NOT_IN_LIST, otherLabel, parseBrokerCsv } from '#lib/domain/brokercsv.ts';
 	import { addHolding, convertHoldings, removeHolding, setAmount } from '#lib/domain/holdings.ts';
 	import { horizon, lookThrough, perPersonW, type Area, type Currency, type Horizon } from '#lib/domain/lookthrough.ts';
 	import { compareMix, stepTarget, targetSum } from '#lib/domain/targetmix.ts';
@@ -87,14 +87,14 @@
 		quick: [HORIZON_LABELS.quick, HORIZON_SHORT.quick, '#12324F'],
 		long: [HORIZON_LABELS.long, HORIZON_SHORT.long, '#12324F'],
 		steady: [HORIZON_LABELS.steady, HORIZON_SHORT.steady, '#5A5A5A'],
-		other: ['Not transition', 'Not transition', '#5A5A5A']
+		other: [...NOT_IN_LIST, '#5A5A5A']
 	};
 	const rows: HoldingRow[] = $derived(
 		p.holdings.map((h) => {
 			const c = own(byTicker, h.ticker), s = own(data.snapshots, h.ticker);
 			const [badge, badgeShort, badgeCol] = BADGES[c && s ? horizon(s) : 'other'];
 			return {
-				name: c ? c.name : h.label || 'Other holding',
+				name: c ? c.name : otherLabel(h.label),
 				badge,
 				badgeShort,
 				badgeCol,

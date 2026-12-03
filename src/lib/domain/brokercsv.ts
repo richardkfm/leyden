@@ -29,7 +29,17 @@ export interface BrokerImport {
 	skipped: number;
 }
 
-export const NOT_RECOGNISED = ' (not recognised)';
+/** Earlier imports appended this to unknown names. Saved portfolios may still carry it; it is not shown. */
+export const LEGACY_NOT_RECOGNISED = ' (not recognised)';
+
+/** The name shown for a holding outside Leyden's list. */
+export function otherLabel(label: string | undefined): string {
+	const l = label?.endsWith(LEGACY_NOT_RECOGNISED) ? label.slice(0, -LEGACY_NOT_RECOGNISED.length) : label;
+	return l?.trim() || 'Other holding';
+}
+
+/** The badge of a holding outside Leyden's list, long and short. */
+export const NOT_IN_LIST = ["Not in Leyden's list: counted as 0 W", 'Not in list: 0 W'] as const;
 
 const CURRENCY = /€|\$|£|¥|₹|\b(?:eur|usd|gbp|chf|dkk|sek|nok|jpy|cny|hkd|inr|krw)\b/gi;
 
@@ -262,7 +272,7 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[]): B
 		const label = keys.find(isNameCell) ?? keys[0];
 		const h: Holding = company
 			? { ticker: company.ticker, amount }
-			: { ticker: OTHER, amount, label: label.replace(/\s+/g, ' ').slice(0, 40).trim() + NOT_RECOGNISED };
+			: { ticker: OTHER, amount, label: label.replace(/\s+/g, ' ').slice(0, 40).trim() };
 		if (company) {
 			byTicker.set(company.ticker, h);
 			res.recognised++;
@@ -279,7 +289,7 @@ export function importSummary(r: BrokerImport, cap: string): string {
 	const out: string[] = [];
 	if (r.holdings.length) {
 		const parts = [`${r.recognised} recognised`];
-		if (r.notRecognised) parts.push(`${r.notRecognised} not recognised and counted as not transition`);
+		if (r.notRecognised) parts.push(`${r.notRecognised} not in Leyden's list and counted as 0 W`);
 		out.push(`Imported ${count(r.holdings.length, 'holding', 'holdings')}: ${parts.join(', ')}.`);
 	} else out.push('No rows with a name and an amount above zero were found. Nothing was changed.');
 	if (r.merged) out.push(`${count(r.merged, 'row was', 'rows were')} added to a holding of the same company listed earlier.`);

@@ -10,7 +10,7 @@
 		{ key: 'quick', label: HORIZON_LABELS.quick, col: '#12324F', def: 'Mean 12-month analyst target at least 15% above today’s price.' },
 		{ key: 'long', label: HORIZON_LABELS.long, col: '#4D7396', def: 'Otherwise, a projected gain of 60% or more by 2030.' },
 		{ key: 'steady', label: HORIZON_LABELS.steady, col: '#A9BED1', def: 'Listed companies and funds that meet neither.' },
-		{ key: 'other', label: 'Not transition', col: '#DAD6CC', def: 'Holdings outside Leyden’s list.' }
+		{ key: 'other', label: 'Not in Leyden’s list', col: '#DAD6CC', def: 'Counted as 0 W: not looked through.' }
 	] as const;
 
 	const segs = $derived(SEGMENTS.map((s) => ({ ...s, share: total ? byHorizon[s.key] / total : 0 })));
