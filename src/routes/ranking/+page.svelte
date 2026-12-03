@@ -57,6 +57,11 @@
 					Your portfolio is private, so you are not in the ranking. <a href={resolve('/account')}>Change visibility</a>
 				{/if}
 			</p>
+		{:else}
+			<div class="join" data-testid="ranking-join">
+				<p>Sign in to join the ranking.</p>
+				<a class="btn dark" href={resolve('/account')}>Sign in</a>
+			</div>
 		{/if}
 
 		{#if data.count === 0}
@@ -134,6 +139,18 @@
 	}
 	.you {
 		font-size: 14px;
+	}
+	.join {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 16px;
+		font-size: 14px;
+	}
+	.join .btn {
+		display: inline-flex;
+		align-items: center;
+		text-decoration: none;
 	}
 	.hist {
 		position: relative;
