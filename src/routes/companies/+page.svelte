@@ -95,8 +95,8 @@
 								<span class="name">
 									<span class="serif">{c.name}</span>
 									<span class="meta small">{c.ticker} · {GROUP_LABELS[c.group]}</span>
-									<!-- The separator sits inside the badge, so the label never wraps on its own or breaks in two. -->
-									<span class="badge" data-testid="horizon-badge"><span class="meta small">·&nbsp;</span><span class="label-long">{HORIZON_LABELS[hz]}</span><span class="label-short">{HORIZON_SHORT[hz]}</span></span>
+									<!-- On a line of its own, so rows keep the same height whatever the label's length. -->
+									<span class="badge" data-testid="horizon-badge"><span class="label-long">{HORIZON_LABELS[hz]}</span><span class="label-short">{HORIZON_SHORT[hz]}</span></span>
 								</span>
 								<Sparkline values={data.sparks[c.ticker]} color={ch >= 0 ? C.up : C.down} />
 								<span class="px">
@@ -226,6 +226,7 @@
 		font-size: 12px;
 	}
 	.badge {
+		display: block;
 		font-size: 11px;
 		font-weight: 700;
 		white-space: nowrap;

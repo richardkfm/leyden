@@ -63,7 +63,7 @@ test('horizon labels are neutral and defined where they are used', async ({ page
 	await expect(list).not.toContainText(/Quick winner|Long play/);
 	await expect(page.getByTestId('horizon-definition')).toContainText('Analyst target ≥15% above price: the mean 12-month analyst target');
 	const badges = await page.getByTestId('horizon-badge').evaluateAll((els) => els.map((e) => (e as HTMLElement).innerText));
-	const allowed = isMobile ? /^· (Target \+15%|2030 \+60%|Neither)$/ : /^· (Analyst target ≥15% above price|2030 projection ≥60%|Neither)$/;
+	const allowed = isMobile ? /^(Target ≥15%|2030 ≥60%|Neither)$/ : /^(Analyst target ≥15% above price|2030 projection ≥60%|Neither)$/;
 	for (const b of badges) expect(b.replace(/\s+/g, ' ').trim()).toMatch(allowed);
 });
 
