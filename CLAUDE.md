@@ -53,6 +53,7 @@ data/                     reference data as CSV, the single source of figures
   countries.csv           one row per country x metric, with source_id
   ...                     later: world series, companies, fund holdings
 docs/prototype/           design prototype (reference only)
+scripts/fetch-data        refreshes data/*.csv from the free sources
 src/
   lib/domain/             pure TypeScript, no I/O, runs on server and client
     scenario.ts           growth path, year the target is reached
@@ -79,8 +80,10 @@ Rules that hold the design together:
 2. **Figures come from `/data`.** No number is hard-coded in a component. The
    loader rejects any row without a known `source_id`. Each chart renders a
    `SourceNote` built from the rows it used. A value that is not sourced is
-   either absent ("No data") or carries an explicit `illustrative` flag that
-   the UI shows **(open: whether illustrative values are allowed at all)**.
+   absent ("No data"); there are no illustrative values. The CSVs are filled
+   from free sources by `scripts/fetch-data` (see "Data sources" below) and
+   committed, so the running app needs no API key and makes no outbound calls
+   for reference data.
 3. **Market data only through `MarketDataProvider`** (quote, price history,
    analyst consensus and targets, company fundamentals such as market value).
    The mock provider is seeded by ticker, so the same input always gives the
@@ -117,8 +120,24 @@ Rules that hold the design together:
   (never by stock) needed to match.
 - **Ranking:** built watts per EUR 1,000 of the whole portfolio entered, so
   wealth is not visible.
-- The prototype treats euros as dollars. Production converts currencies with
-  rates from the market data provider **(open: EUR only, or user-chosen currency)**.
+- The prototype treats euros as dollars. Production lets the user enter and
+  view amounts in EUR or USD and converts with ECB reference rates. Company
+  figures in other currencies are converted the same way.
+
+### Data sources (free, checked 2026-12-03)
+
+| View / need | Source | Access |
+| --- | --- | --- |
+| Built, Added | IRENA IRENASTAT, table `Country_ELECSTAT_2026_H2` (capacity in MW by country, technology, year to 2025) | PxWeb JSON API at `pxweb.irena.org/api/v1/en/IRENASTAT`, no key |
+| Demand | Ember, yearly electricity demand by country (CC BY 4.0) | REST API at `api.ember-energy.org/v1`, free key |
+| Planned | Global Energy Monitor solar and wind trackers (CC BY 4.0) | no API; spreadsheet download, aggregated by script |
+| Batteries | no free country-level API found yet | open |
+| Gap (national 2030 targets) | no free API found yet | open |
+| EUR/USD and other rates | ECB reference rates | `api.frankfurter.dev`, or the ECB daily XML; no key |
+| Population | World Bank `SP.POP.TOTL` | `api.worldbank.org/v2`, no key |
+
+A view without a sourced dataset stays switched off or shows "No data" rather
+than invented numbers.
 
 ### Design reference
 
