@@ -34,8 +34,11 @@ test.describe('home page sections', () => {
 	test('the slider changes the verdict', async ({ page }) => {
 		const verdict = page.getByTestId('verdict');
 		const slider = page.getByLabel(/Annual growth/);
-		await slider.fill('25');
-		await expect(page.getByTestId('rate-value')).toHaveText('25.0%');
+		// A fill before hydration is lost, so retry until the page reacts.
+		await expect(async () => {
+			await slider.fill('25');
+			await expect(page.getByTestId('rate-value')).toHaveText('25.0%', { timeout: 500 });
+		}).toPass();
 		await expect(verdict).toContainText('On track');
 		await expect(verdict).toContainText('2029');
 		await slider.fill('10');
