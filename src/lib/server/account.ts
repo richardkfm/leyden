@@ -5,6 +5,7 @@ import { normalizeHandle } from '#lib/handle.ts';
 import { parsePortfolio, type Portfolio } from '#lib/portfolio.ts';
 import { db, isUniqueViolation } from '#lib/server/db/index.ts';
 import { loginTokens, portfolios, users } from '#lib/server/db/schema.ts';
+import { invalidateRanking } from '#lib/server/ranking.ts';
 
 export interface AccountSettings {
 	handle: string;
@@ -27,10 +28,12 @@ export async function changeHandle(userId: string, input: unknown): Promise<Hand
 	const handle = normalizeHandle(input);
 	if (!handle) return 'invalid';
 	const d = await db();
+	// Saying "taken" shows that the handle exists even if its owner is private; handles must be unique.
 	const other = await d.query.users.findFirst({ where: eq(users.handle, handle), columns: { id: true } });
 	if (other && other.id !== userId) return 'taken';
 	try {
 		await d.update(users).set({ handle }).where(eq(users.id, userId));
+		invalidateRanking();
 	} catch (e) {
 		if (isUniqueViolation(e)) return 'taken';
 		throw e;
@@ -41,6 +44,7 @@ export async function changeHandle(userId: string, input: unknown): Promise<Hand
 export async function setVisibility(userId: string, v: { isPublic?: boolean; showMix?: boolean }): Promise<void> {
 	const d = await db();
 	await d.update(users).set(v).where(eq(users.id, userId));
+	invalidateRanking();
 }
 
 /** Deletes the account, its sessions, its saved portfolio and any pending sign-in links. */
@@ -50,6 +54,7 @@ export async function deleteAccount(userId: string): Promise<void> {
 		const [u] = await tx.delete(users).where(eq(users.id, userId)).returning({ email: users.email });
 		if (u) await tx.delete(loginTokens).where(eq(loginTokens.email, u.email));
 	});
+	invalidateRanking();
 }
 
 export async function loadPortfolio(userId: string): Promise<{ portfolio: Portfolio; updatedAt: Date } | null> {
@@ -69,10 +74,12 @@ export async function savePortfolio(userId: string, input: unknown): Promise<boo
 		.insert(portfolios)
 		.values({ userId, data: portfolio, updatedAt: now })
 		.onConflictDoUpdate({ target: portfolios.userId, set: { data: portfolio, updatedAt: now } });
+	invalidateRanking();
 	return true;
 }
 
 export async function deletePortfolio(userId: string): Promise<void> {
 	const d = await db();
 	await d.delete(portfolios).where(eq(portfolios.userId, userId));
+	invalidateRanking();
 }

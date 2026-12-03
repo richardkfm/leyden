@@ -201,7 +201,9 @@ Work one phase at a time. Stop at the end of each phase for the owner's OK.
 - `/account`: handle, Private/Public, show mix, save the browser portfolio,
   delete account. `/api/portfolio` (GET/PUT): owner only, same origin, JSON up
   to 64 KiB, validated by `parsePortfolio`; `src/lib/portfolio-sync.ts` is the
-  browser client. `/api/ranking`: public JSON of `PublicRankingEntry` only.
+  browser client. `/api/ranking`: public JSON of `PublicRankingEntry` only. The ranking
+  is cached in memory for 60 s and cleared whenever a portfolio, handle or
+  visibility changes through the app (direct database edits show within a minute).
 - Changing the schema: edit `src/lib/server/db/schema.ts`, then
   `npx drizzle-kit generate --name <what>` and commit the new file in `drizzle/`.
 

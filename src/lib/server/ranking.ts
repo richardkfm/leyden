@@ -7,11 +7,11 @@ import { dataset } from '#lib/server/dataset.ts';
 import { db } from '#lib/server/db/index.ts';
 import { portfolios, users } from '#lib/server/db/schema.ts';
 import { allSnapshots } from '#lib/server/market/index.ts';
+import { ttlCache } from '#lib/server/ttlcache.ts';
 
 const companies = Object.fromEntries(dataset.companies.map((c) => [c.ticker, c]));
 
-/** Public accounts with a saved, non-empty portfolio, best first. */
-export async function publicRanking(): Promise<PublicRankingEntry[]> {
+async function computeRanking(): Promise<PublicRankingEntry[]> {
 	const d = await db();
 	const rows = await d
 		.select({ handle: users.handle, showMix: users.showMix, data: portfolios.data })
@@ -28,4 +28,17 @@ export async function publicRanking(): Promise<PublicRankingEntry[]> {
 		entries.push(toPublicEntry(r, lt));
 	}
 	return sortRanking(entries);
+}
+
+// Recomputed at most once a minute, and right after any change to what it shows.
+const cache = ttlCache(60_000, computeRanking);
+
+/** Public accounts with a saved, non-empty portfolio, best first. Shared: do not mutate. */
+export function publicRanking(): Promise<readonly PublicRankingEntry[]> {
+	return cache.get();
+}
+
+/** Call after a change to a portfolio, a handle or visibility. */
+export function invalidateRanking(): void {
+	cache.clear();
 }
