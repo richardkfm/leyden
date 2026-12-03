@@ -35,43 +35,22 @@ export function accountBackend(opts: AccountBackendOptions): PortfolioBackend & 
 	const timers = opts.timers ?? { set: (fn, ms) => setTimeout(fn, ms), clear: (t) => clearTimeout(t as ReturnType<typeof setTimeout>) };
 	let pending: Portfolio | null = null;
 	let timer: unknown = null;
-	let inFlight: Promise<void> | null = null;
-	// The account version this tab last read or wrote: an ISO time, null for "none saved", undefined before a
-	// successful read. Never write while undefined: an account we could not read must not be overwritten.
+	// Every send and version check runs on this chain, one at a time, so two never overlap.
+	let chain: Promise<void> = Promise.resolve();
+	// The account version the portfolio on screen is based on: an ISO time, null for "none saved", undefined after a
+	// failed read. Never write while undefined: an account we could not read must not be overwritten.
 	let version: string | null | undefined;
-	// The last version read successfully; kept through errors, to check nothing changed before saving again.
+	// The last version shown; kept through errors, to check nothing changed before saving again.
 	let known: string | null | undefined;
 	// Why the account could not be read, while it cannot.
 	let blocked: SyncError | null = null;
 	let conflicted = false;
 	const reloaders = new Set<() => void>();
 
-	async function push() {
-		if (timer !== null) timers.clear(timer);
-		timer = null;
-		while (inFlight) await inFlight;
-		if (!pending) return;
-		if (version === undefined && !(await resync())) return;
-		const p = pending;
-		if (!p) return;
+	function conflict() {
 		pending = null;
-		opts.onStatus({ kind: 'saving' });
-		inFlight = saveToAccount(p, version, opts.fetchFn).then((r) => {
-			inFlight = null;
-			if (r.ok) version = known = r.value.updatedAt;
-			if (!r.ok && r.error === 'conflict') {
-				pending = null;
-				conflicted = true;
-				for (const f of reloaders) f();
-				return;
-			}
-			// Not sent: keep it, so the next change or reload sends it, unless a newer change is waiting.
-			if (!r.ok && r.error !== 'invalid' && !pending) pending = p;
-			// A newer change is waiting: its own push reports the outcome.
-			if (pending && pending !== p) return;
-			opts.onStatus(r.ok ? { kind: 'saved' } : { kind: 'error', error: r.error });
-		});
-		await inFlight;
+		conflicted = true;
+		for (const f of reloaders) f();
 	}
 
 	/**
@@ -94,10 +73,32 @@ export function accountBackend(opts: AccountBackendOptions): PortfolioBackend & 
 			version = v;
 			return true;
 		}
-		pending = null;
-		conflicted = true;
-		for (const f of reloaders) f();
+		conflict();
 		return false;
+	}
+
+	async function send() {
+		if (!pending) return;
+		if (version === undefined && !(await resync())) return;
+		const p = pending;
+		if (!p) return;
+		pending = null;
+		opts.onStatus({ kind: 'saving' });
+		const r = await saveToAccount(p, version, opts.fetchFn);
+		if (r.ok) version = known = r.value.updatedAt;
+		else if (r.error === 'conflict') return conflict();
+		// Not sent: keep it, so the next change or reload sends it, unless a newer change is waiting.
+		else if (r.error !== 'invalid' && !pending) pending = p;
+		// A newer change is waiting: its own send reports the outcome.
+		if (pending && pending !== p) return;
+		opts.onStatus(r.ok ? { kind: 'saved' } : { kind: 'error', error: r.error });
+	}
+
+	function push(): Promise<void> {
+		if (timer !== null) timers.clear(timer);
+		timer = null;
+		chain = chain.then(send, send);
+		return chain;
 	}
 
 	return {
@@ -112,18 +113,21 @@ export function accountBackend(opts: AccountBackendOptions): PortfolioBackend & 
 				return { ...EMPTY, keep: true };
 			}
 			blocked = null;
-			version = known = r.value ? r.value.updatedAt : null;
+			const v = r.value ? r.value.updatedAt : null;
+			// The page may not show this result (an edit came in meanwhile): then the version must stay the one its
+			// portfolio is based on, so a later save is checked against what the server now holds.
+			const commit = () => void (version = known = v);
 			const status = (kind: 'account' | 'from-browser') => {
 				opts.onStatus({ kind: conflicted ? 'conflict' : kind });
 				conflicted = false;
 			};
 			if (r.value) {
 				status('account');
-				return { portfolio: r.value.portfolio, dropped: 0, unreadable: false };
+				return { portfolio: r.value.portfolio, dropped: 0, unreadable: false, commit };
 			}
 			const local = await opts.fallback.load();
 			status(local.portfolio?.holdings.length ? 'from-browser' : 'account');
-			return local;
+			return { ...local, commit };
 		},
 		async save(p) {
 			if (blocked === 'unreadable') {

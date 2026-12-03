@@ -3,6 +3,13 @@ import { accountBackend, type AccountStatus } from './account-backend.ts';
 import type { PortfolioBackend } from './portfolio-store.svelte.ts';
 import { emptyPortfolio, type Portfolio } from './portfolio.ts';
 
+/** Loads as the store does when it shows the result: the backend records the version only then. */
+async function shown(b: PortfolioBackend) {
+	const r = await b.load();
+	r.commit?.();
+	return r;
+}
+
 const withHoldings = (amount: number): Portfolio => ({ ...emptyPortfolio(), holdings: [{ ticker: 'NEE', amount }] });
 
 function setup(getBody: unknown, getStatus = 200, putStatus = 200) {
@@ -36,19 +43,19 @@ function setup(getBody: unknown, getStatus = 200, putStatus = 200) {
 describe('accountBackend', () => {
 	it('loads the account copy when there is one', async () => {
 		const t = setup({ portfolio: withHoldings(100), updatedAt: 'x' });
-		expect((await t.backend.load()).portfolio?.holdings[0].amount).toBe(100);
+		expect((await shown(t.backend)).portfolio?.holdings[0].amount).toBe(100);
 		expect(t.statuses).toEqual(['account']);
 	});
 
 	it('falls back to the browser copy when the account has none, and says so', async () => {
 		const t = setup({ portfolio: null });
-		expect((await t.backend.load()).portfolio).toBe(t.local);
+		expect((await shown(t.backend)).portfolio).toBe(t.local);
 		expect(t.statuses).toEqual(['from-browser']);
 	});
 
 	it('coalesces quick changes into one request with the latest portfolio', async () => {
 		const t = setup({ portfolio: null });
-		await t.backend.load();
+		await shown(t.backend);
 		await t.backend.save(withHoldings(1));
 		await t.backend.save(withHoldings(2));
 		await t.backend.save(withHoldings(3));
@@ -60,7 +67,7 @@ describe('accountBackend', () => {
 
 	it('names the version each save is based on', async () => {
 		const t = setup({ portfolio: withHoldings(5), updatedAt: 'v0' });
-		await t.backend.load();
+		await shown(t.backend);
 		await t.backend.save(withHoldings(1));
 		await t.backend.flush();
 		await t.backend.save(withHoldings(2));
@@ -70,7 +77,7 @@ describe('accountBackend', () => {
 
 	it('an empty account is written only if it is still empty', async () => {
 		const t = setup({ portfolio: null });
-		await t.backend.load();
+		await shown(t.backend);
 		await t.backend.save(withHoldings(1));
 		await t.backend.flush();
 		expect(t.bases).toEqual(['none']);
@@ -78,32 +85,32 @@ describe('accountBackend', () => {
 
 	it('on a conflict it asks the page to reload and then reports it', async () => {
 		const t = setup({ portfolio: withHoldings(5), updatedAt: 'v0' }, 200, 409);
-		await t.backend.load();
+		await shown(t.backend);
 		await t.backend.save(withHoldings(1));
 		await t.backend.flush();
 		expect(t.reloads).toHaveLength(1);
-		await t.backend.load();
+		await shown(t.backend);
 		expect(t.statuses.at(-1)).toBe('conflict');
 	});
 
 	it('sends a waiting change before reloading', async () => {
 		const t = setup({ portfolio: withHoldings(5), updatedAt: 'v0' });
-		await t.backend.load();
+		await shown(t.backend);
 		await t.backend.save(withHoldings(9));
-		await t.backend.load();
+		await shown(t.backend);
 		expect(t.puts.map((p) => p.holdings[0].amount)).toEqual([9]);
 		expect(t.gets()).toBe(2);
 	});
 
 	it('shows nothing rather than the browser copy when the account cannot be read', async () => {
 		const t = setup({ error: 'x' }, 409);
-		expect((await t.backend.load()).portfolio).toBeNull();
+		expect((await shown(t.backend)).portfolio).toBeNull();
 		expect(t.statuses).toEqual(['error']);
 	});
 
 	it('never overwrites an account it could not read', async () => {
 		const t = setup({}, 503);
-		await t.backend.load();
+		await shown(t.backend);
 		await t.backend.save(withHoldings(1));
 		await t.backend.flush();
 		expect(t.puts).toEqual([]);
@@ -117,6 +124,8 @@ describe('accountBackend after an outage', () => {
 		const fetchFn = (async (_url: string, init?: RequestInit) => {
 			if (!state.up) throw new TypeError('offline');
 			if (init?.method === 'PUT') {
+				const base = (init.headers as Record<string, string>)['x-portfolio-base'];
+				if (base !== undefined && base !== state.version) return new Response('{}', { status: 409 });
 				state.puts.push(JSON.parse(String(init.body)));
 				state.version = `v${state.puts.length}`;
 				return new Response(JSON.stringify({ updatedAt: state.version }), { status: 200 });
@@ -140,9 +149,9 @@ describe('accountBackend after an outage', () => {
 		const { state, fetchFn } = server();
 		const statuses: string[] = [], reloads: number[] = [];
 		const b = make(fetchFn, statuses, reloads);
-		await b.load();
+		await shown(b);
 		state.up = false;
-		expect((await b.load()).keep).toBe(true);
+		expect((await shown(b)).keep).toBe(true);
 		await b.save(withHoldings(7));
 		await b.flush();
 		expect(state.puts).toEqual([]);
@@ -157,9 +166,9 @@ describe('accountBackend after an outage', () => {
 		const { state, fetchFn } = server();
 		const statuses: string[] = [], reloads: number[] = [];
 		const b = make(fetchFn, statuses, reloads);
-		await b.load();
+		await shown(b);
 		state.up = false;
-		await b.load();
+		await shown(b);
 		state.up = true;
 		state.version = 'changed-elsewhere';
 		await b.save(withHoldings(7));
@@ -168,11 +177,40 @@ describe('accountBackend after an outage', () => {
 		expect(reloads).toHaveLength(1);
 	});
 
+	it('a reload the page did not show leaves the version alone, so the next save is checked', async () => {
+		const { state, fetchFn } = server();
+		const statuses: string[] = [], reloads: number[] = [];
+		const b = make(fetchFn, statuses, reloads);
+		await shown(b);
+		state.version = 'saved-by-another-tab';
+		await b.load(); // the store skipped it: an edit came in meanwhile, so commit() was not called
+		await b.save(withHoldings(7));
+		await b.flush();
+		expect(state.puts).toEqual([]);
+		expect(reloads).toHaveLength(1);
+	});
+
+	it('saves after an outage run one at a time, with no false conflict', async () => {
+		const { state, fetchFn } = server();
+		const statuses: string[] = [], reloads: number[] = [];
+		const b = make(fetchFn, statuses, reloads);
+		await shown(b);
+		state.up = false;
+		await b.load();
+		state.up = true;
+		await b.save(withHoldings(1));
+		const first = b.flush();
+		await b.save(withHoldings(2));
+		await Promise.all([first, b.flush()]);
+		expect(reloads).toEqual([]);
+		expect(state.puts.at(-1)?.holdings[0].amount).toBe(2);
+	});
+
 	it('an unreadable account stays blocked and says so', async () => {
 		const statuses: string[] = [];
 		const fetchFn = (async () => new Response('{"error":"x"}', { status: 409 })) as unknown as typeof fetch;
 		const b = make(fetchFn, statuses, []);
-		await b.load();
+		await shown(b);
 		await b.save(withHoldings(1));
 		expect(statuses).toEqual(['error:unreadable', 'error:unreadable']);
 	});

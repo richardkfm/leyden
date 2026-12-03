@@ -13,6 +13,8 @@ export interface Loaded {
 	unreadable: boolean;
 	/** Nothing could be read just now (e.g. offline): keep showing what is on screen. */
 	keep?: boolean;
+	/** Called when the page shows this result; a backend records the version it was read at only then. */
+	commit?: () => void;
 }
 
 export interface PortfolioBackend {
@@ -123,6 +125,7 @@ export function createPortfolioStore(backend: PortfolioBackend = localBackend())
 		const at = edits;
 		const r = await read();
 		if (edits !== at || r.keep) return;
+		r.commit?.();
 		portfolio = r.portfolio ?? emptyPortfolio();
 		notice = message ?? noticeFor(r) ?? (keepNotice ? notice : null);
 	}
