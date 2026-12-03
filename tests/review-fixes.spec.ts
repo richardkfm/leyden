@@ -317,6 +317,17 @@ test('the globe does not move when the company chips change', async ({ page }) =
 	expect(Math.abs((await top()) - before)).toBeLessThan(1);
 });
 
+test('an empty portfolio shows a short empty state, not rows of zeros', async ({ page }) => {
+	await page.goto('/portfolio');
+	await expect(page.getByTestId('targetmix-empty')).toBeVisible();
+	await expect(page.getByTestId('targetmix')).not.toContainText('pts under');
+	await expect(page.getByTestId('regions')).toHaveCount(0);
+	await expect(page.getByTestId('regions-empty')).toBeVisible();
+	await page.getByRole('button', { name: 'Load demo portfolio' }).click();
+	await expect(page.getByTestId('targetmix-empty')).toHaveCount(0);
+	await expect(page.getByTestId('regions')).toBeVisible();
+});
+
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');

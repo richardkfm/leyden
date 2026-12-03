@@ -157,14 +157,18 @@
 
 		<div class="cols rule lower">
 			<div class="col c4">
-				<TargetMixPanel rows={mixRows} {sum} currency={p.currency} onstep={(a: Area, d) => store.update((x) => ({ ...x, targets: stepTarget(x.targets, a, d) }))} />
+				<TargetMixPanel rows={mixRows} {sum} currency={p.currency} empty={lt.transition === 0} onstep={(a: Area, d) => store.update((x) => ({ ...x, targets: stepTarget(x.targets, a, d) }))} />
 			</div>
 			<div class="col c5">
 				<h2 class="serif">Where your money builds</h2>
 				<p class="meta">
 					Look-through by the countries each company and fund is active in<sup><a href="#pf-src-{ref(data.sources.companies?.id)}">{ref(data.sources.companies?.id)}</a></sup>.
 				</p>
-				<RegionBars regions={lt.regions} />
+				{#if lt.transition > 0}
+					<RegionBars regions={lt.regions} />
+				{:else}
+					<p class="meta" data-testid="regions-empty">Shows once you hold listed companies or funds.</p>
+				{/if}
 				<p class="meta hair note">
 					Amounts are converted to dollars with ECB reference rates<sup><a href="#pf-src-{ref(data.sources.fx?.id)}">{ref(data.sources.fx?.id)}</a></sup>
 					for the stake calculation.
