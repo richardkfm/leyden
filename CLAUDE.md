@@ -6,8 +6,15 @@ from its 2030 goal (11.2 TW), and which listed companies and funds do the
 building. Users can enter a portfolio and see their "look-through watts": their
 stake in the clean capacity those companies build.
 
-Status: planning. No application code yet. Items marked **(open)** await the
-owner's decision; do not settle them yourself.
+Status: Phases 1–4 built and reviewed (reports in `docs/reviews/`), awaiting the
+owner's OK. Items marked **(open)** await the owner's decision; do not settle
+them yourself:
+- **(open)** Look-through counts a maker's yearly shipments as capacity built,
+  which double-counts with owners and favours makers in the ranking.
+- **(open)** Broad ETFs (MSCI World, All-World) and UCITS clean-energy ETFs are
+  not looked through: no free, sourced holdings files found yet.
+- **(open)** `sources.csv` links IRENA's general publications page; the specific
+  2030 tripling report URL is unconfirmed.
 
 ## Hard constraints
 
@@ -122,7 +129,7 @@ Rules that hold the design together:
 - **Projection labels** (internal keys quick / long / steady): "Analyst target
   ≥15% above price" = mean 12-month analyst target at least 15% above the price;
   otherwise "2030 projection ≥60%" = projected gain to 2030 of 60% or more;
-  otherwise "Neither". Phones may use "Target +15%", "2030 +60%", "Neither".
+  otherwise "Neither". Phones may use "Target ≥15%", "2030 ≥60%", "Neither".
   Neutral wording and colours, so no label reads as a buy signal. Labels describe
   projections, not advice, say so, and are defined next to their first use.
 - **Target mix:** five areas (solar, wind, batteries and storage, grid, builders
