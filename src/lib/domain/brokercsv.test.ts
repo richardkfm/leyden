@@ -224,6 +224,23 @@ describe('currencies and statements', () => {
 		expect(r.holdings).toEqual([{ ticker: 'NEE', amount: 1000 }]);
 		expect(importSummary(r, '€1')).toContain('1 row in GBP, which has no exchange rate here');
 	});
+	it('takes the currency a value header names over a currency column', () => {
+		const r = parseBrokerCsv('Symbol,Currency,Quantity,Market Value (EUR)\nNEE,USD,10,1847.00\n', companies, { currency: 'EUR', perEur });
+		expect(r.holdings).toEqual([{ ticker: 'NEE', amount: 1847 }]);
+		const d = parseBrokerCsv('Produkt;Wert in EUR\nVestas;1000,00\n', companies, { currency: 'USD', perEur });
+		expect(d.holdings).toEqual([{ ticker: 'VWS', amount: 1250 }]);
+	});
+	it('counts an Interactive Brokers position once when lot detail is on, and skips cash', () => {
+		const csv = [
+			'Statement,Header,Field Name,Field Value',
+			'Open Positions,Header,DataDiscriminator,Asset Category,Currency,Symbol,Quantity,Value',
+			'Open Positions,Data,Summary,Stocks,USD,NEE,20,1450',
+			'Open Positions,Data,Lot,Stocks,USD,NEE,12,870',
+			'Open Positions,Data,Lot,Stocks,USD,NEE,8,580',
+			'Open Positions,Data,Summary,Forex,EUR,EUR,500,500'
+		].join('\n');
+		expect(parseBrokerCsv(csv, companies, { currency: 'USD', perEur }).holdings).toEqual([{ ticker: 'NEE', amount: 1450 }]);
+	});
 	it('reads only the open positions of an Interactive Brokers activity statement', () => {
 		const csv = [
 			'Statement,Header,Field Name,Field Value',

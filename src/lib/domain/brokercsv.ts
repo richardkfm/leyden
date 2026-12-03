@@ -225,7 +225,14 @@ function ibkrOpenPositions(rows: string[][]): string[][] | null {
 	if (!rows.some((r) => r[1] === 'Header' && r[0] === 'Statement')) return null;
 	const header = rows.find((r) => r[0] === 'Open Positions' && r[1] === 'Header');
 	if (!header) return [];
-	return [header.slice(2), ...rows.filter((r) => r[0] === 'Open Positions' && r[1] === 'Data').map((r) => r.slice(2))];
+	const cols = header.slice(2);
+	// With lot detail on, each position has a Summary row plus Lot rows for the same shares: keep the summary.
+	const kind = cols.indexOf('DataDiscriminator'), category = cols.indexOf('Asset Category');
+	const data = rows
+		.filter((r) => r[0] === 'Open Positions' && r[1] === 'Data')
+		.map((r) => r.slice(2))
+		.filter((r) => (kind < 0 || r[kind] === 'Summary') && (category < 0 || r[category] !== 'Forex'));
+	return [cols, ...data];
 }
 
 export function parseBrokerCsv<T extends Named>(text: string, companies: T[], opts?: ImportOptions): BrokerImport {
@@ -244,6 +251,7 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[], op
 	const num = (c: string) => parseAmount(c, style);
 
 	let keyCols: number[] | null = null, amountCol: number | null = null, currencyCol = -1;
+	let headerCurrency: string | null = null;
 	if (rows.length && rows[0].every((c) => num(c) === null)) {
 		const header = rows.shift()!;
 		currencyCol = header.findIndex((h) => CURRENCY_HEADER.test(h));
@@ -254,7 +262,11 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[], op
 			// Among equally good headers the last wins, as brokers tend to put the total value last.
 			if (rank !== null && rank <= bestRank) [best, bestRank] = [i, rank];
 		});
-		if (keys.length && best >= 0) [keyCols, amountCol] = [keys, best];
+		if (keys.length && best >= 0) {
+			[keyCols, amountCol] = [keys, best];
+			// "Market Value (EUR)", "Wert in EUR": the header settles the currency, whatever a currency column says.
+			headerCurrency = cellCurrency(header[best].replace(/^[^(]*?\b(value|wert|valeur|waarde|valor)\b/i, ''));
+		}
 	}
 
 	const res: BrokerImport = {
@@ -284,7 +296,7 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[], op
 			continue;
 		}
 		// A currency named in its own column or in the amount cell: convert it, or leave the row out without a rate.
-		const ccy = (currencyCol >= 0 && /^[a-z]{3}$/i.test(r[currencyCol] ?? '') ? r[currencyCol].toUpperCase() : null) ?? cellCurrency(amountCell);
+		const ccy = headerCurrency ?? (currencyCol >= 0 && /^[a-z]{3}$/i.test(r[currencyCol] ?? '') ? r[currencyCol].toUpperCase() : null) ?? cellCurrency(amountCell);
 		if (opts && ccy && ccy !== opts.currency) {
 			const from = opts.perEur[ccy], to = opts.perEur[opts.currency];
 			if (!from || !to) {
