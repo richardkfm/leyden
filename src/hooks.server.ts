@@ -1,9 +1,10 @@
 import { building } from '$app/env';
-import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
+import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
 import { sessionUser } from '#lib/server/auth/index.ts';
 import { clearSessionCookie } from '#lib/server/auth/cookie.ts';
 import { SESSION_COOKIE } from '#lib/server/auth/token.ts';
 import { accountsEnabled, ensureMigrated } from '#lib/server/db/index.ts';
+import { logError, logRequestError } from '#lib/server/errorlog.ts';
 
 export const init: ServerInit = async () => {
 	if (building || !accountsEnabled) return;
@@ -11,7 +12,7 @@ export const init: ServerInit = async () => {
 		await ensureMigrated();
 	} catch (e) {
 		// Not fatal: the rest of the site works, and the next request that needs the database retries.
-		console.error('[db] migrations could not be applied yet:', e instanceof Error ? e.message : e);
+		logError('[db] migrations could not be applied yet', e);
 	}
 };
 
@@ -23,8 +24,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 			event.locals.user = await sessionUser(secret);
 			if (!event.locals.user) clearSessionCookie(event.cookies);
 		} catch (e) {
-			console.error('[auth] session lookup failed:', e instanceof Error ? e.message : e);
+			logError('[auth] session lookup failed', e);
 		}
 	}
 	return resolve(event);
+};
+
+// Replaces SvelteKit's default, which logs the full error: database errors carry their parameters.
+export const handleError: HandleServerError = ({ kind, error, event }) => {
+	if (kind === 'unknown') logRequestError(error, event.route.id);
 };

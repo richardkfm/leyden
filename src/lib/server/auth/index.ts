@@ -2,6 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { and, eq, gt, isNull, lt } from 'drizzle-orm';
 import { randomHandle } from '#lib/handle.ts';
+import { logError } from '#lib/server/errorlog.ts';
 import { db, isUniqueViolation } from '#lib/server/db/index.ts';
 import { loginTokens, sessions, users } from '#lib/server/db/schema.ts';
 import { sendLoginLink } from './mail.ts';
@@ -51,8 +52,7 @@ export async function requestLogin(input: unknown, ip: string, origin: string): 
 	try {
 		await sendLoginLink(email, link.href);
 	} catch (e) {
-		// No address or link in the log.
-		console.error('[auth] sending a sign-in email failed:', e instanceof Error ? e.message : e);
+		logError('[auth] sending a sign-in email failed', e);
 	}
 	return 'sent';
 }
