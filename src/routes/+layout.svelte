@@ -32,7 +32,7 @@
 	<header>
 		<div class="strip">
 			<span class="date">{data.today}</span>
-			<span><span class="wide">Open data. </span>Informational only<span class="wide">, not investment advice</span></span>
+			<span><span class="wide">Open data.&nbsp;</span>Informational only<span class="wide">, not investment advice</span></span>
 			{#if data.user}
 				<form class="acct" method="post" action={resolve('/auth/signout')}>
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
