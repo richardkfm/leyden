@@ -55,7 +55,8 @@ docs/prototype/           design prototype (reference only)
 scripts/fetch-data        refreshes data/*.csv from the free sources
 src/
   lib/domain/             pure TypeScript, no I/O, runs on server and client
-    scenario.ts           growth path, year the target is reached
+    scenario.ts           growth path, required rate, verdict, year the target is reached
+    companies.ts          upside to analyst target, price change, consensus label, country filter
     lookthrough.ts        stake -> watts built, pipeline, storage; fund look-through
     horizon.ts            quick winner / long play / steady labels
     targetmix.ts          current mix against target mix
@@ -66,8 +67,13 @@ src/
     market/               MarketDataProvider interface, mock provider
     db/                   Drizzle schema and queries (Phase 4)
     auth/                 magic link, sessions (Phase 4)
+  lib/chart.ts            scales, ticks and SVG paths for the hand-written charts
+  lib/format.ts           prices, percentages, dates
   lib/components/         Globe, charts, SourceNote, Disclaimer, MockBadge
   routes/                 pages and endpoints
+    /                     hero globe (?country=ISO numeric selects a country), #pace, #mix, #sources
+    /companies            scatter and watchlist, ?country= filter
+    /companies/[ticker]   price chart, analyst figures or fund look-through, plan, countries; 404 if unknown
 tests/                    Playwright specs
 compose.yaml  Dockerfile
 ```
@@ -185,6 +191,7 @@ Work one phase at a time. Stop at the end of each phase for the owner's OK.
 - `npm run lint`: ESLint and svelte-check (fails on warnings).
 - `npm test`: Vitest unit tests (`src/**/*.test.ts`).
 - `npx playwright test`: end-to-end tests in `tests/`, desktop and phone (Pixel 7).
+  Set `PW_PORT` to run the test server on a port other than 4173.
   Uses the preinstalled browser; `@playwright/test` is pinned to match it.
 - `npm run fetch-data`: refreshes `data/*.csv` from IRENA and Ember. Review the diff before committing.
 - `docker compose up`: builds and serves the app on port 3000 (`PORT` to change).
