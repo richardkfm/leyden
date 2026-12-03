@@ -160,9 +160,18 @@
 	{#if addMsg}<p class="meta warn" id="add-msg" role="alert" data-testid="add-msg">{addMsg}</p>{/if}
 
 	<div class="import">
-		<label>
-			Import a broker CSV (ticker or name, amount in {unitWord}). Replaces the list above.
-			<input type="file" accept=".csv,.txt,text/csv,text/plain,text/tab-separated-values" onchange={pick} />
+		<p class="import-help" id="import-help">Import a broker CSV (ticker or name, amount in {unitWord}). Replaces the list above.</p>
+		<!-- The native input is hidden but still focusable; the label is the visible 44px button. -->
+		<label class="btn file">
+			Choose a CSV file
+			<input
+				type="file"
+				class="visually-hidden"
+				aria-label="Import a broker CSV file"
+				aria-describedby="import-help"
+				accept=".csv,.txt,text/csv,text/plain,text/tab-separated-values"
+				onchange={pick}
+			/>
 		</label>
 		<p class="meta" role="status" data-testid="import-msg">{importMsg}</p>
 	</div>
@@ -307,11 +316,36 @@
 	.import {
 		padding-top: 12px;
 	}
-	input[type='file'] {
-		border: 0;
-		padding: 8px 0;
-		background: transparent;
+	.import-help {
+		font-size: 12px;
+		font-weight: 600;
+		padding-bottom: 6px;
+	}
+	.btn.file {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 0 14px;
+		background: #fff;
+		color: var(--ink);
 		font-size: 13px;
+		font-weight: 600;
+	}
+	/* Undo the field styles above, which outrank .visually-hidden. */
+	.btn.file {
+		position: relative;
+	}
+	.btn.file input {
+		width: 1px;
+		min-height: 0;
+		height: 1px;
+		padding: 0;
+		border: 0;
+		margin: 0;
+	}
+	.btn.file:focus-within {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 	@media (max-width: 640px) {
 		/* 16px stops phones from zooming into a focused field. */

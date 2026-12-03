@@ -328,6 +328,15 @@ test('an empty portfolio shows a short empty state, not rows of zeros', async ({
 	await expect(page.getByTestId('regions')).toBeVisible();
 });
 
+test('the file import is a 44px button and stays keyboard reachable', async ({ page }) => {
+	await page.goto('/portfolio');
+	const button = page.locator('label.file');
+	await expect(button).toHaveText(/Choose a CSV file/);
+	expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+	await page.getByLabel('Import a broker CSV file').focus();
+	await expect(page.getByLabel('Import a broker CSV file')).toBeFocused();
+});
+
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');
