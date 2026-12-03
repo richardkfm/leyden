@@ -286,6 +286,16 @@ test('the companies scatter stays in view beside the watchlist on desktop', asyn
 	expect(box.y).toBeLessThan(900);
 });
 
+test('scatter links have 24px tap areas and tab from left to right', async ({ page }) => {
+	await page.goto('/companies');
+	const hits = await page.getByTestId('scatter').locator('a circle.hit').evaluateAll((els) =>
+		els.map((e) => ({ cx: Number(e.getAttribute('cx')), r: Number(e.getAttribute('r')), w: e.getBoundingClientRect().width }))
+	);
+	expect(hits.length).toBeGreaterThan(5);
+	for (const h of hits) expect(h.w).toBeGreaterThanOrEqual(23.5);
+	expect(hits.map((h) => h.cx)).toEqual([...hits.map((h) => h.cx)].sort((a, b) => a - b));
+});
+
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');
