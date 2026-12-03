@@ -185,7 +185,8 @@
 	.head {
 		display: flex;
 		justify-content: space-between;
-		align-items: center;
+		/* Kicker at the top, level with the kickers of the neighbouring columns, not centred on the 44px toggle. */
+		align-items: flex-start;
 		gap: 8px;
 		padding-bottom: 6px;
 	}

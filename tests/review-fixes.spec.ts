@@ -337,6 +337,15 @@ test('the file import is a 44px button and stays keyboard reachable', async ({ p
 	await expect(page.getByLabel('Import a broker CSV file')).toBeFocused();
 });
 
+test('the three portfolio column headings line up on desktop', async ({ page, isMobile }) => {
+	test.skip(isMobile, 'columns stack on phones');
+	await page.goto('/portfolio');
+	const tops = await Promise.all(
+		['Your look-through share', 'Holdings', 'Quick winners and long plays'].map(async (t) => (await page.getByText(t, { exact: true }).boundingBox())!.y)
+	);
+	expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2);
+});
+
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');
