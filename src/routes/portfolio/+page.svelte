@@ -21,6 +21,7 @@
 	const store = createPortfolioStore();
 	onMount(() => {
 		store.load();
+		return () => store.destroy();
 	});
 
 	const p = $derived(store.portfolio);
@@ -122,6 +123,7 @@
 	<noscript><p class="meta">The portfolio runs in your browser and needs JavaScript.</p></noscript>
 
 	{#if store.ready}
+		{#if store.notice}<p class="meta warn" role="alert" data-testid="store-notice">{store.notice}</p>{/if}
 		<div class="cols">
 			<div class="col c1">
 				<LookThroughPanel {lt} currency={p.currency} {benchmark} />

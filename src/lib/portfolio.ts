@@ -16,30 +16,66 @@ export function emptyPortfolio(): Portfolio {
 	return { currency: 'EUR', holdings: [], targets: { ...DEFAULT_TARGETS } };
 }
 
+function parseHolding(h: unknown): Holding | null {
+	if (!h || typeof h !== 'object') return null;
+	const { ticker, amount, label } = h as Record<string, unknown>;
+	if (typeof ticker !== 'string' || !/^[A-Z0-9.]{1,12}$/.test(ticker)) return null;
+	if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0 || amount > MAX_AMOUNT) return null;
+	if (label !== undefined && (typeof label !== 'string' || label.length > 60)) return null;
+	return label === undefined ? { ticker, amount } : { ticker, amount, label };
+}
+
+const isTarget = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 100;
+const parseCurrency = (v: unknown): Currency | null => (v === 'USD' ? 'USD' : v === 'EUR' ? 'EUR' : null);
+
 /** Parses untrusted input (localStorage, a request body) into a valid Portfolio, or returns null. */
 export function parsePortfolio(input: unknown): Portfolio | null {
 	if (!input || typeof input !== 'object') return null;
 	const o = input as Record<string, unknown>;
-	const currency = o.currency === 'USD' ? 'USD' : o.currency === 'EUR' ? 'EUR' : null;
+	const currency = parseCurrency(o.currency);
 	if (!currency || !Array.isArray(o.holdings) || o.holdings.length > MAX_HOLDINGS) return null;
 	const holdings: Holding[] = [];
 	for (const h of o.holdings) {
-		if (!h || typeof h !== 'object') return null;
-		const { ticker, amount, label } = h as Record<string, unknown>;
-		if (typeof ticker !== 'string' || !/^[A-Z0-9.]{1,12}$/.test(ticker)) return null;
-		if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0 || amount > MAX_AMOUNT) return null;
-		if (label !== undefined && (typeof label !== 'string' || label.length > 60)) return null;
-		holdings.push(label === undefined ? { ticker, amount } : { ticker, amount, label });
+		const ok = parseHolding(h);
+		if (!ok) return null;
+		holdings.push(ok);
 	}
 	const t = (o.targets ?? {}) as Record<string, unknown>;
 	const targets = { ...DEFAULT_TARGETS };
 	for (const a of AREAS) {
 		const v = t[a];
 		if (v === undefined) continue;
-		if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 100) return null;
+		if (!isTarget(v)) return null;
 		targets[a] = v;
 	}
 	return { currency, holdings, targets };
 }
 
+export interface Salvaged {
+	portfolio: Portfolio;
+	/** Holdings that could not be read and were left out. */
+	dropped: number;
+}
+
+/**
+ * Lenient reading of a portfolio this browser stored earlier: keeps every valid holding and drops only the bad ones,
+ * so one damaged field does not cost the whole portfolio. Returns null when nothing can be read.
+ * Server input goes through the strict parsePortfolio instead.
+ */
+export function salvagePortfolio(input: unknown): Salvaged | null {
+	if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+	const o = input as Record<string, unknown>;
+	const currency = parseCurrency(o.currency);
+	const list = Array.isArray(o.holdings) ? o.holdings : [];
+	// Without a known currency the amounts cannot be trusted, so they count as unreadable.
+	if (!currency) return list.length ? { portfolio: emptyPortfolio(), dropped: list.length } : null;
+	const holdings = list.flatMap((h) => parseHolding(h) ?? []).slice(0, MAX_HOLDINGS);
+	const t = o.targets && typeof o.targets === 'object' ? (o.targets as Record<string, unknown>) : {};
+	const targets = { ...DEFAULT_TARGETS };
+	for (const a of AREAS) if (isTarget(t[a])) targets[a] = t[a];
+	return { portfolio: { currency, holdings, targets }, dropped: list.length - holdings.length };
+}
+
 export const STORAGE_KEY = 'leyden-portfolio';
+/** Where unreadable stored data is kept before it is overwritten. */
+export const BACKUP_KEY = 'leyden-portfolio-backup';
