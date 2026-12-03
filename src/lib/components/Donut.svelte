@@ -16,7 +16,10 @@
 	}
 	let { slices, totalLabel, totalText, title }: Props = $props();
 
-	let active: number | null = $state(null);
+	// Hover and focus preview a slice; a click pins it. Kept apart so a click is not undone by the focus that came with it.
+	let peek: number | null = $state(null);
+	let pinned: number | null = $state(null);
+	const active = $derived(peek ?? pinned);
 	const total = $derived(slices.reduce((s, d) => s + d.value, 0));
 	const share = (v: number) => Math.round((v / total) * 100) + '%';
 	const segs = $derived.by(() => {
@@ -30,9 +33,9 @@
 	const summary = $derived(title + ': ' + slices.map((d) => `${d.label} ${d.text} (${share(d.value)})`).join(', ') + '.');
 </script>
 
-<svg viewBox="0 0 240 240" role="img" aria-label={summary} onpointerleave={() => (active = null)} data-testid="donut">
+<svg viewBox="0 0 240 240" role="img" aria-label={summary} onpointerleave={() => (peek = null)} data-testid="donut">
 	{#each slices as d, i (d.label)}
-		<path d={segs[i]} fill={d.color} opacity={active === null || active === i ? 1 : 0.3} stroke="#FBFAF7" stroke-width="2" onpointerenter={() => (active = i)} role="presentation" />
+		<path d={segs[i]} fill={d.color} opacity={active === null || active === i ? 1 : 0.3} stroke="#FBFAF7" stroke-width="2" onpointerenter={() => (peek = i)} role="presentation" />
 	{/each}
 	<text x="120" y="112" class="lab" text-anchor="middle">{active === null ? totalLabel : `${slices[active].label} · ${share(slices[active].value)}`}</text>
 	<text x="120" y="140" class="val serif" text-anchor="middle">{active === null ? totalText : slices[active].text}</text>
@@ -42,12 +45,15 @@
 		<li>
 			<button
 				type="button"
-				aria-pressed={active === i}
-				onclick={() => (active = active === i ? null : i)}
-				onfocus={() => (active = i)}
-				onblur={() => (active = null)}
-				onpointerenter={() => (active = i)}
-				onpointerleave={() => (active = null)}
+				aria-pressed={pinned === i}
+				onclick={() => {
+					pinned = pinned === i ? null : i;
+					peek = null;
+				}}
+				onfocus={() => (peek = i)}
+				onblur={() => (peek = null)}
+				onpointerenter={() => (peek = i)}
+				onpointerleave={() => (peek = null)}
 			>
 				<i style:background={d.color}></i>{d.label} <strong>{d.text}</strong>
 			</button>

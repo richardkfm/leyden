@@ -134,6 +134,21 @@ test.describe('broker CSV import', () => {
 	});
 });
 
+test('a click on a donut legend entry selects it until clicked again', async ({ page }) => {
+	await page.goto('/#mix');
+	const mix = page.getByTestId('chart-mix');
+	const wind = mix.getByRole('button', { name: /^Wind/ });
+	await wind.click();
+	await expect(wind).toHaveAttribute('aria-pressed', 'true');
+	await page.mouse.move(0, 0);
+	await page.getByRole('heading', { name: /What was built/ }).click();
+	await expect(mix.getByTestId('donut')).toContainText('Wind ·');
+	await wind.click();
+	await expect(wind).toHaveAttribute('aria-pressed', 'false');
+	await page.mouse.move(0, 0);
+	await expect(mix.getByTestId('donut')).toContainText('Total');
+});
+
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');
