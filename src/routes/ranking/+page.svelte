@@ -56,7 +56,7 @@
 						? `, tied with ${st.tiedWith} ${st.tiedWith === 1 ? 'other' : 'others'}`
 						: ''}{st.betterThanPct ? `, higher than ${st.betterThanPct}% of the other public portfolios` : ''}.
 				{:else if data.viewer.isPublic}
-					You are public but not ranked yet: <a href={resolve('/account')}>save a portfolio to your account</a>.
+					You are public but not ranked yet: your account has no readable saved portfolio. <a href={resolve('/account')}>Account</a>
 				{:else}
 					Your portfolio is private, so you are not in the ranking. <a href={resolve('/account')}>Change visibility</a>
 				{/if}
@@ -70,8 +70,12 @@
 
 		{#if data.count === 0}
 			<p class="lede" data-testid="ranking-empty">
-				No public portfolios yet. Make yours public on your <a href={resolve('/account')}>account page</a> to start the
-				ranking.
+				{#if data.viewer?.isPublic}
+					No public portfolios with a saved portfolio yet.
+				{:else}
+					No public portfolios yet. Make yours public on your <a href={resolve('/account')}>account page</a> to start the
+					ranking.
+				{/if}
 			</p>
 		{:else}
 			<figure class="hist">
