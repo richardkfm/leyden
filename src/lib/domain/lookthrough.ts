@@ -37,8 +37,8 @@ export function convert(amount: number, from: string, to: string, perEur: Record
 }
 
 /**
- * Quick winner: mean 12-month analyst target at least 15% above the price.
- * Long play: projected gain to 2030 of 60% or more. Otherwise steady.
+ * quick ("Analyst target ≥15% above price"): mean 12-month analyst target at least 15% above the price.
+ * long ("2030 projection ≥60%"): otherwise, a projected gain to 2030 of 60% or more. Otherwise steady ("Neither").
  * These describe projections, which are often wrong; they are not advice.
  */
 export function horizon(s: CompanySnapshot): Horizon {

@@ -7,7 +7,7 @@
 	import SourceNote from '#lib/components/SourceNote.svelte';
 	import Sparkline from '#lib/components/Sparkline.svelte';
 	import { C, GROUP_COLORS } from '#lib/components/palette.ts';
-	import { GROUP_LABELS, HORIZON_LABELS, upsidePct, yearChangePct } from '#lib/domain/companies.ts';
+	import { GROUP_LABELS, HORIZON_DEFINITION, HORIZON_LABELS, HORIZON_SHORT, upsidePct, yearChangePct } from '#lib/domain/companies.ts';
 	import { horizon } from '#lib/domain/lookthrough.ts';
 	import { money, signedPct } from '#lib/format.ts';
 
@@ -22,7 +22,6 @@
 	);
 	const groups = $derived([...new Set(data.companies.filter((c) => c.group !== 'fund').map((c) => c.group))]);
 	const countryName = $derived(data.countries.find((c) => c.iso === data.country)?.name);
-	const HORIZON_COLORS = { quick: C.quick, long: C.navy, steady: C.muted };
 	const companySource = $derived([...new Set(data.companies.map((c) => c.sourceId))]);
 </script>
 
@@ -85,6 +84,7 @@
 
 			<div class="watch">
 				<p class="kicker">Watchlist</p>
+				<p class="meta small" data-testid="horizon-definition">{HORIZON_DEFINITION}</p>
 				<ul data-testid="watchlist">
 					{#each data.companies as c (c.ticker)}
 						{@const s = data.snapshots[c.ticker]}
@@ -96,7 +96,7 @@
 									<span class="serif">{c.name}</span>
 									<span class="meta small">{c.ticker} · {GROUP_LABELS[c.group]}</span>
 									<!-- The separator sits inside the badge, so the label never wraps on its own or breaks in two. -->
-									<span class="badge" data-testid="horizon-badge"><span class="meta small">· </span><span style:color={HORIZON_COLORS[hz]}>{HORIZON_LABELS[hz]}</span></span>
+									<span class="badge" data-testid="horizon-badge"><span class="meta small">· </span><span class="label-long">{HORIZON_LABELS[hz]}</span><span class="label-short">{HORIZON_SHORT[hz]}</span></span>
 								</span>
 								<Sparkline values={data.sparks[c.ticker]} color={ch >= 0 ? C.up : C.down} />
 								<span class="px">
@@ -107,7 +107,7 @@
 						</li>
 					{/each}
 				</ul>
-				<SourceNote sources={data.sources} ids={companySource} market={data.marketInfo} lead="Line: last 12 months. Change: one year. Badges describe analyst and 2030 projections, not advice." />
+				<SourceNote sources={data.sources} ids={companySource} market={data.marketInfo} lead="Line: last 12 months. Change: one year. Labels describe analyst and 2030 projections, not advice." />
 			</div>
 		</div>
 

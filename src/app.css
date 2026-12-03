@@ -105,6 +105,21 @@ a:hover {
 	--focus: var(--accent);
 }
 
+/* Long and short forms of a label: the short one on phones. */
+.label-short {
+	display: none;
+}
+
+@media (max-width: 480px) {
+	.label-long {
+		display: none;
+	}
+
+	.label-short {
+		display: inline;
+	}
+}
+
 .visually-hidden {
 	position: absolute;
 	width: 1px;

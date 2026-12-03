@@ -2,6 +2,8 @@
 	export interface HoldingRow {
 		name: string;
 		badge: string;
+		/** The badge on phones. */
+		badgeShort: string;
 		badgeCol: string;
 		share: string;
 		amount: number;
@@ -11,6 +13,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { parseMoneyInput } from '#lib/domain/brokercsv.ts';
+	import { HORIZON_DEFINITION } from '#lib/domain/companies.ts';
 	import { amountText, checkAmount, type AmountCheck } from '#lib/domain/holdings.ts';
 	import { OTHER, type Currency } from '#lib/domain/lookthrough.ts';
 	import { formatMoney } from '#lib/domain/units.ts';
@@ -111,7 +114,7 @@
 				<li class="row">
 					<span class="who">
 						<span class="serif name">{h.name}</span>
-						<span class="badge" style:color={h.badgeCol}>{h.badge}</span><span class="meta small">{h.share ? ` · ${h.share}` : ''}</span>
+						<span class="badge" style:color={h.badgeCol}><span class="label-long">{h.badge}</span><span class="label-short">{h.badgeShort}</span></span><span class="meta small">{h.share ? ` · ${h.share}` : ''}</span>
 					</span>
 					<input
 						type="text"
@@ -130,6 +133,7 @@
 				</li>
 			{/each}
 		</ul>
+		<p class="meta small notes" data-testid="horizon-definition">{HORIZON_DEFINITION}</p>
 	{/if}
 
 	<div class="add rule" role="group" aria-label="Add a holding">
@@ -250,6 +254,9 @@
 		font-size: 11px;
 		font-weight: 700;
 		letter-spacing: 0.04em;
+	}
+	.notes {
+		padding: 8px 0 4px;
 	}
 	.small {
 		font-size: 12px;

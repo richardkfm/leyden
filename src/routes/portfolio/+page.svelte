@@ -11,6 +11,7 @@
 	import { addHolding, convertHoldings, removeHolding, setAmount } from '#lib/domain/holdings.ts';
 	import { horizon, lookThrough, perPersonW, type Area, type Currency, type Horizon } from '#lib/domain/lookthrough.ts';
 	import { compareMix, stepTarget, targetSum } from '#lib/domain/targetmix.ts';
+	import { HORIZON_LABELS, HORIZON_SHORT } from '#lib/domain/companies.ts';
 	import { formatMoney, formatShare } from '#lib/domain/units.ts';
 	import { MAX_AMOUNT } from '#lib/portfolio.ts';
 	import { own } from '#lib/own.ts';
@@ -81,19 +82,21 @@
 			: null
 	);
 
-	const BADGES: Record<Horizon | 'other', [string, string]> = {
-		quick: ['Quick winner', '#9A5B00'],
-		long: ['Long play', '#12324F'],
-		steady: ['Steady', '#5A5A5A'],
-		other: ['Not transition', '#6B6B6B']
+	// Neutral text colours: the labels describe projections and must not read as signals.
+	const BADGES: Record<Horizon | 'other', [string, string, string]> = {
+		quick: [HORIZON_LABELS.quick, HORIZON_SHORT.quick, '#12324F'],
+		long: [HORIZON_LABELS.long, HORIZON_SHORT.long, '#12324F'],
+		steady: [HORIZON_LABELS.steady, HORIZON_SHORT.steady, '#5A5A5A'],
+		other: ['Not transition', 'Not transition', '#5A5A5A']
 	};
 	const rows: HoldingRow[] = $derived(
 		p.holdings.map((h) => {
 			const c = own(byTicker, h.ticker), s = own(data.snapshots, h.ticker);
-			const [badge, badgeCol] = BADGES[c && s ? horizon(s) : 'other'];
+			const [badge, badgeShort, badgeCol] = BADGES[c && s ? horizon(s) : 'other'];
 			return {
 				name: c ? c.name : h.label || 'Other holding',
 				badge,
+				badgeShort,
 				badgeCol,
 				share: lt.total ? formatShare(h.amount / lt.total) + ' of portfolio' : '',
 				amount: h.amount

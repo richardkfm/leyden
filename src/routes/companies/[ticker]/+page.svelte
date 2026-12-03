@@ -7,7 +7,7 @@
 	import PriceChart from '#lib/components/PriceChart.svelte';
 	import SourceNote from '#lib/components/SourceNote.svelte';
 	import { C, GROUP_COLORS } from '#lib/components/palette.ts';
-	import { GROUP_LABELS, HORIZON_LABELS, lastDays, RANGES, type RangeKey } from '#lib/domain/companies.ts';
+	import { GROUP_LABELS, HORIZON_DEFINITION, HORIZON_LABELS, lastDays, RANGES, type RangeKey } from '#lib/domain/companies.ts';
 	import { AREAS, horizon, REGIONS } from '#lib/domain/lookthrough.ts';
 	import { num } from '#lib/format.ts';
 	import type { RegionKey } from '#lib/market.ts';
@@ -68,12 +68,9 @@
 						{#if s.pipelineGw}<div><dt>Pipeline or backlog</dt><dd>{num(s.pipelineGw, 1)} GW</dd></div>{/if}
 						{#if s.storageGwhPerYear}<div><dt>Storage a year</dt><dd>{num(s.storageGwhPerYear, 1)} GWh</dd></div>{/if}
 					{/if}
-					<div><dt>Horizon</dt><dd>{HORIZON_LABELS[hz]}</dd></div>
+					<div><dt>Projection label</dt><dd>{HORIZON_LABELS[hz]}</dd></div>
 				</dl>
-				<p class="meta">
-					Horizon labels describe projections, not advice: quick winner means the mean 12-month analyst target is at least 15%
-					above the price; long play means a projected gain to 2030 of 60% or more; otherwise steady.
-				</p>
+				<p class="meta" data-testid="horizon-definition">{HORIZON_DEFINITION}</p>
 			</div>
 
 			<aside class="side">
