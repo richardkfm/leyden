@@ -16,7 +16,8 @@
     "lint": "eslint . && npm run check",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "fetch-data": "NODE_USE_ENV_PROXY=1 node --no-warnings scripts/fetch-data.ts"
+    "fetch-data": "NODE_USE_ENV_PROXY=1 node --no-warnings scripts/fetch-data.ts",
+    "seed:dev": "node --no-warnings scripts/seed-dev.ts"
   },
   "dependencies": {
     "@fontsource/libre-franklin": "^5.3.0",
