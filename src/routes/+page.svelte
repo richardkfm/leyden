@@ -98,7 +98,7 @@
 			<p class="serif lede">
 				Spin the globe to see where demand is rising, what is built and what was added last year. Select a country for details.
 			</p>
-			<div class="lenses" role="group" aria-label="Map layer">
+			<div class="lenses js-only" role="group" aria-label="Map layer">
 				{#each LENSES as l (l.key)}
 					<button class="btn" class:on={l.key === lensKey} aria-pressed={l.key === lensKey} onclick={() => (lensKey = l.key)}>{l.label}</button>
 				{/each}
@@ -116,14 +116,15 @@
 			<div class="rule panel">
 				<div class="panel-head">
 					<h2 class="serif" data-testid="selected-name">{country?.name ?? 'No data'}</h2>
-					<label class="meta pick">
-						<span class="visually-hidden">Choose a country</span>
-						<select value={selected} aria-label="Choose a country" onchange={(e) => choose(e.currentTarget.value)}>
+					<!-- A plain GET form, so the country list also works without JavaScript. -->
+					<form method="get" class="pick" data-sveltekit-keepfocus data-sveltekit-noscroll>
+						<select name="country" value={selected} aria-label="Choose a country" onchange={(e) => choose(e.currentTarget.value)}>
 							{#each options as c (c.isoNum)}
 								<option value={c.isoNum}>{c.name}</option>
 							{/each}
 						</select>
-					</label>
+						<noscript><button class="btn" type="submit">Show</button></noscript>
+					</form>
 				</div>
 				{#each rows as r (r.label)}
 					<div class="row">
@@ -145,9 +146,12 @@
 		</div>
 
 		<div class="visual">
+			<noscript>
+				<p class="no-js">The globe, its map layers and the growth slider need JavaScript. The country figures, the charts with their tables and all sources below work without it.</p>
+			</noscript>
 			<Globe {fillFor} {describe} {nameFor} {selected} onselect={choose} />
 			<p class="meta note" data-testid="layer-source">
-				Drag to turn. Map: Natural Earth [{srcNum('natural-earth')}].
+				<span class="js-only">Drag to turn.</span> Map: Natural Earth [{srcNum('natural-earth')}].
 				{#if layerSources.length}
 					Layer data: {#each layerSources as s, i (s.id)}{i ? ', ' : ''}<a href="#src-{s.n}">{s.publisher} [{s.n}]</a>{/each}
 				{:else}
@@ -297,6 +301,14 @@
 		align-items: baseline;
 		gap: 12px;
 		flex-wrap: wrap;
+	}
+	.pick {
+		display: flex;
+		gap: 6px;
+	}
+	#map .no-js {
+		color: var(--night-muted);
+		padding-bottom: 12px;
 	}
 	.panel-head h2 {
 		font-size: 28px;

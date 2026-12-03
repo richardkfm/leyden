@@ -191,7 +191,7 @@
 	}
 </script>
 
-<div class="globe">
+<div class="globe js-only">
 	<p class="visually-hidden">Rotating globe coloured by the selected map layer. Drag to turn and select a country, or use the country list.</p>
 	<canvas
 		bind:this={canvas}

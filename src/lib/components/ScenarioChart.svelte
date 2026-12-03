@@ -69,7 +69,7 @@
 	);
 </script>
 
-<p class="readout" aria-live="polite" data-testid="scenario-readout"><strong>{readout}</strong></p>
+<p class="readout js-only" aria-live="polite" data-testid="scenario-readout"><strong>{readout}</strong></p>
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a focusable group the keyboard can explore, with a live readout above) -->
 <div
 	class="frame"

@@ -187,12 +187,11 @@ test.describe('globe motion', () => {
 test.describe('without JavaScript', () => {
 	test.use({ javaScriptEnabled: false });
 
-	test('server-rendered page has the headline, layers, panel and sources', async ({ page }) => {
+	test('server-rendered page has the headline, Built legend, panel and sources', async ({ page }) => {
 		await page.goto('/');
 		await expect(page.getByRole('heading', { level: 1 })).toContainText(/built \d\.\d\d terawatts/);
-		const group = page.getByRole('group', { name: 'Map layer' });
-		await expect(group.getByRole('button')).toHaveCount(6);
-		await expect(group.getByRole('button', { name: 'Built' })).toHaveAttribute('aria-pressed', 'true');
+		// The layer buttons need JavaScript, so they are hidden; the Built legend is shown.
+		await expect(page.getByRole('group', { name: 'Map layer' })).toBeHidden();
 		await expect(page.getByTestId('legend').locator('.ends span')).toHaveText([/GW$/, /GW$/]);
 		await expect(page.getByTestId('selected-name')).toHaveText('China');
 		await expect(page.getByLabel('Choose a country')).toHaveValue('156');

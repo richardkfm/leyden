@@ -20,7 +20,9 @@
 	let { data } = $props();
 
 	const store = createPortfolioStore();
+	let mounted = $state(false);
 	onMount(() => {
+		mounted = true;
 		store.load();
 		return () => store.destroy();
 	});
@@ -124,7 +126,7 @@
 	</section>
 	<Disclaimer />
 
-	<noscript><p class="meta">The portfolio runs in your browser and needs JavaScript.</p></noscript>
+	<noscript><p class="no-js">The portfolio runs in your browser and needs JavaScript. The sources below work without it.</p></noscript>
 
 	{#if store.ready}
 		{#if store.notice}<p class="meta warn" role="alert" data-testid="store-notice">{store.notice}</p>{/if}
@@ -172,7 +174,8 @@
 			</div>
 		</div>
 	{:else}
-		<p class="meta loading">Loading your portfolio from this browser…</p>
+		<!-- Only once the page runs: without JavaScript the noscript note above says why nothing loads. -->
+		{#if mounted}<p class="meta loading">Loading your portfolio from this browser…</p>{/if}
 	{/if}
 
 	<section class="hair sources" aria-labelledby="pf-sources">

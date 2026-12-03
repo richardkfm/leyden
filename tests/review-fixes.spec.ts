@@ -168,6 +168,47 @@ test('a lower-case ticker redirects permanently to the canonical one', async ({ 
 	expect((await request.get('/companies/nope', { maxRedirects: 0 })).status()).toBe(404);
 });
 
+test.describe('without JavaScript', () => {
+	test.use({ javaScriptEnabled: false });
+
+	test('the home page hides dead controls and the country list still works', async ({ page }) => {
+		await page.goto('/');
+		await expect(page.getByRole('group', { name: 'Map layer' })).toBeHidden();
+		await expect(page.locator('#map canvas')).toBeHidden();
+		await expect(page.locator('#rate')).toBeHidden();
+		// getByText skips <noscript>, so the notes are found by class.
+		await expect(page.locator('.no-js')).toContainText('The globe, its map layers and the growth slider need JavaScript.');
+		await expect(page.locator('.no-js')).toBeVisible();
+		await page.getByLabel('Choose a country').selectOption({ label: 'Germany' });
+		await page.getByRole('button', { name: 'Show' }).click();
+		await expect(page.getByTestId('selected-name')).toHaveText('Germany');
+		await expect(page.locator('#sources li').first()).toBeVisible();
+	});
+
+	test('the portfolio does not claim to be loading', async ({ page }) => {
+		await page.goto('/portfolio');
+		await expect(page.locator('.no-js')).toContainText('needs JavaScript');
+		await expect(page.locator('.no-js')).toBeVisible();
+		await expect(page.getByText('Loading your portfolio')).toHaveCount(0);
+	});
+
+	test('company range buttons are hidden and the chart still shows', async ({ page }) => {
+		await page.goto('/companies/VWS');
+		await expect(page.getByRole('group', { name: 'Price range' })).toBeHidden();
+		await expect(page.getByTestId('price-chart')).toBeVisible();
+		await expect(page.locator('.no-js')).toContainText('Showing one year.');
+		await expect(page.locator('.no-js')).toBeVisible();
+	});
+});
+
+test('with JavaScript the controls are there and no-JS notes are not', async ({ page }) => {
+	await page.goto('/');
+	await expect(page.getByRole('group', { name: 'Map layer' })).toBeVisible();
+	await expect(page.locator('#map canvas')).toBeVisible();
+	await expect(page.locator('.no-js')).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Show', exact: true })).toHaveCount(0);
+});
+
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');
