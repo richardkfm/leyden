@@ -7,8 +7,8 @@ services:
       # Public address of the site; sign-in links in emails point here. Required in production.
       ORIGIN: "${ORIGIN:-http://localhost:3000}"
       DATABASE_URL: "postgres://leyden:${POSTGRES_PASSWORD:-leyden}@db:5432/leyden"
-      # Your SMTP server. With COMPOSE_PROFILES=mail it defaults to the bundled Mailpit.
-      SMTP_URL: "${SMTP_URL:-${COMPOSE_PROFILES:+smtp://mailpit:1025}}"
+      # Your SMTP server. For local sign-in without one, add compose.mail.yaml (Mailpit).
+      SMTP_URL: "${SMTP_URL:-}"
       MAIL_FROM: "${MAIL_FROM:-Leyden <no-reply@localhost>}"
     depends_on:
       db:
@@ -29,15 +29,6 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-    restart: unless-stopped
-
-  # Local mail catcher: `COMPOSE_PROFILES=mail docker compose up`, then read sign-in
-  # emails at http://localhost:8025.
-  mailpit:
-    image: axllent/mailpit:latest
-    profiles: [mail]
-    ports:
-      - "${MAILPIT_PORT:-8025}:8025"
     restart: unless-stopped
 
 volumes:

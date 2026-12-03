@@ -7,8 +7,8 @@ Informational only: no investment advice.
 ## Run it
 
 ```sh
-docker compose up                          # http://localhost:3000, with Postgres
-COMPOSE_PROFILES=mail docker compose up    # also Mailpit at http://localhost:8025, to sign in locally
+docker compose up                                        # http://localhost:3000, with Postgres
+docker compose -f compose.yaml -f compose.mail.yaml up   # also Mailpit at http://localhost:8025, to sign in locally
 ```
 
 Accounts are optional and private by default: sign in with an email link, save

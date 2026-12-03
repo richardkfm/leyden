@@ -41,7 +41,7 @@ owner's decision; do not settle them yourself.
   Franklin) are self-hosted; the app makes no third-party requests at runtime.
 - **Auth (Phase 4):** email magic link written in-house (hashed single-use
   token, 15-minute expiry, HttpOnly session cookie), mail via any SMTP server
-  (`nodemailer`); Mailpit in the dev compose profile.
+  (`nodemailer`); Mailpit via the `compose.mail.yaml` override for local use.
 - **Tests:** Vitest (unit), Playwright (end-to-end, desktop and phone viewport).
 
 ## Architecture
@@ -239,8 +239,9 @@ on "not production"; `npm start` and the Docker image set `NODE_ENV=production`.
 - `npm run fetch-data`: refreshes `data/*.csv` from IRENA and Ember. Review the diff before committing.
 - `docker compose up`: builds and serves the app on port 3000 (`PORT` to change)
   with Postgres (named volume `pgdata`). No mail server: to sign in locally run
-  `COMPOSE_PROFILES=mail docker compose up` and open the email in Mailpit at
-  http://localhost:8025, or set `SMTP_URL`. Outside localhost set `ORIGIN`.
+  `docker compose -f compose.yaml -f compose.mail.yaml up` and open the email in
+  Mailpit at http://localhost:8025 (bound to 127.0.0.1; `MAILPIT_PORT` to
+  change), or set `SMTP_URL`. Outside localhost set `ORIGIN`.
 
 SvelteKit 3 notes: config lives in `vite.config.ts` (no `svelte.config.js`);
 `$lib` is gone, import with `#lib/...` and the file extension (`#lib/data.ts`).
