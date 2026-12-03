@@ -4,7 +4,7 @@ import { buildDataset } from './data.ts';
 import { parseCsv, toCsv } from './domain/csv.ts';
 
 const read = (f: string) => readFileSync(new URL(`../../data/${f}`, import.meta.url), 'utf8');
-const files = { sources: read('sources.csv'), countries: read('countries.csv'), world: read('world.csv') };
+const files = { sources: read('sources.csv'), countries: read('countries.csv'), world: read('world.csv'), fx: read('fx.csv'), companies: read('companies.csv') };
 
 describe('csv', () => {
 	it('round-trips quoted fields', () => {
@@ -88,7 +88,7 @@ describe('buildDataset: more malformed input', () => {
 	it('rejects a world file missing the target or with an unknown source', () => {
 		const head = 'metric,year,value,unit,source_id\n';
 		expect(() => buildDataset({ ...files, world: head + 'built,2025,5,TW,irena-stat-2026\n' })).toThrow(/missing target/);
-		expect(() => buildDataset({ ...files, world: files.world + 'extra,2025,1,TW,nope\n' })).toThrow(/unknown source_id/);
+		expect(() => buildDataset({ ...files, world: files.world + 'mix_extra,2025,1,GW,nope\n' })).toThrow(/unknown source_id/);
 	});
 
 	it('rejects a duplicate world metric', () => {
@@ -96,7 +96,7 @@ describe('buildDataset: more malformed input', () => {
 	});
 
 	it('numbers sources in file order', () => {
-		expect(buildDataset(files).sources.map((s) => s.n)).toEqual([1, 2, 3, 4]);
+		expect(buildDataset(files).sources.map((s) => s.n)).toEqual(buildDataset(files).sources.map((_, i) => i + 1));
 	});
 
 	it('keeps partial country data partial', () => {
@@ -116,5 +116,26 @@ describe('committed data units match the layer units', () => {
 	it('world figures are in TW', () => {
 		expect(ds.world.built.unit).toBe('TW');
 		expect(ds.world.target.unit).toBe('TW');
+	});
+});
+
+describe('world series, fx and companies', () => {
+	const ds = buildDataset(files);
+	it('has a capacity history ending at the built figure', () => {
+		expect(ds.history.length).toBeGreaterThanOrEqual(10);
+		expect(ds.history.at(-1)!.value).toBe(ds.world.built.value);
+	});
+	it('regional additions add up to the world total', () => {
+		const parts = ['china', 'eu', 'usa', 'india', 'rest'].reduce((s, k) => s + ds.world['added_' + k].value, 0);
+		expect(parts).toBeCloseTo(ds.world.added_world.value, 0);
+	});
+	it('has euro and dollar rates and a rate for every company currency', () => {
+		expect(ds.fx.perEur.EUR).toBe(1);
+		for (const c of ds.companies) expect(ds.fx.perEur[c.currency]).toBeGreaterThan(0);
+	});
+	it('rejects unknown world metrics and companies in unknown groups', () => {
+		expect(() => buildDataset({ ...files, world: files.world + 'mood,2025,1,TW,irena-stat-2026\n' })).toThrow(/unknown metric/);
+		const bad = files.companies.replace(',own,', ',oil,');
+		expect(() => buildDataset({ ...files, companies: bad })).toThrow(/unknown group/);
 	});
 });

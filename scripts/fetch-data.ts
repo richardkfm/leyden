@@ -59,7 +59,11 @@ async function main() {
 	// Ember: demand growth, and preferred country names
 	const ember = parseCsvObjects(await (await fetch(EMBER_CSV)).text());
 	const demand = new Map<string, Record<number, number>>();
+	const eu = new Set<string>();
+	const emberWorld: Record<string, string>[] = [];
 	for (const r of ember) {
+		if (r['Area'] === 'World' && r['Year'] === String(YEAR)) emberWorld.push(r);
+		if (r['EU member'] === 'True' && r['ISO 3 code']) eu.add(r['ISO 3 code']);
 		if (r['Area type'] !== 'Country or economy' || !r['ISO 3 code']) continue;
 		names.set(r['ISO 3 code'], r['Area']);
 		if (r['Electricity source'] !== 'Demand') continue;
@@ -103,22 +107,56 @@ async function main() {
 		toCsv(['iso3', 'iso_num', 'name', 'metric', 'year', 'value', 'unit', 'source_id'], rows)
 	);
 
-	// IRENA: world total
+	// IRENA: world capacity by technology, 2015 to YEAR
+	const TECH: Record<string, string> = { 'Total Renewable': 'total', 'Solar energy': 'solar', 'Wind energy': 'wind', 'Renewable hydropower': 'hydro' };
 	const world = await px('Region_ELECSTAT_2026_H2_PX.px', {
 		Region: (t) => t === 'World',
 		...capacityFilter,
-		Year: (t) => t === String(YEAR)
+		Technology: (t) => t in TECH,
+		Year: (t) => Number(t) >= 2015 && Number(t) <= YEAR
 	});
-	if (world.length !== 1) throw new Error('IRENA world total: expected one row');
+	const W = (tech: string, y: number) => world.find((r) => TECH[r.labels.Technology] === tech && Number(r.labels.Year) === y)?.value;
+	const wTotal = W('total', YEAR), wPrev = W('total', YEAR - 1);
+	if (wTotal === undefined || wPrev === undefined) throw new Error('IRENA world total missing');
+	const wrows: (string | number)[][] = [
+		['built', YEAR, round(wTotal / 1e6, 3), 'TW', 'irena-stat-2026'],
+		['target', 2030, 11.2, 'TW', 'irena-cop31-2026']
+	];
+	for (let y = 2015; y <= YEAR; y++) wrows.push(['capacity', y, round(W('total', y)! / 1e6, 3), 'TW', 'irena-stat-2026']);
+	let named = 0;
+	for (const t of ['solar', 'wind', 'hydro']) {
+		const v = W(t, YEAR)!;
+		named += v;
+		wrows.push(['mix_' + t, YEAR, round(v / 1000, 1), 'GW', 'irena-stat-2026']);
+	}
+	wrows.push(['mix_other', YEAR, round((wTotal - named) / 1000, 1), 'GW', 'irena-stat-2026']);
+
+	// Who added the capacity: China, EU, United States, India, rest of world (IRENA)
+	const addedOf = (iso3: string) => {
+		const e = byIso.get(iso3);
+		return e && e.y[YEAR] !== undefined && e.y[YEAR - 1] !== undefined ? e.y[YEAR] - e.y[YEAR - 1] : 0;
+	};
+	const worldAdded = wTotal - wPrev;
+	const euAdded = [...eu].reduce((s, iso) => s + addedOf(iso), 0);
+	const parts: [string, number][] = [['added_china', addedOf('CHN')], ['added_eu', euAdded], ['added_usa', addedOf('USA')], ['added_india', addedOf('IND')]];
+	for (const [m, v] of parts) wrows.push([m, YEAR, round(v / 1000, 1), 'GW', 'irena-stat-2026']);
+	wrows.push(['added_rest', YEAR, round((worldAdded - parts.reduce((s, p) => s + p[1], 0)) / 1000, 1), 'GW', 'irena-stat-2026']);
+	wrows.push(['added_world', YEAR, round(worldAdded / 1000, 1), 'GW', 'irena-stat-2026']);
+
+	// Ember: the race between new demand and new clean generation
+	const ew = (src: string) => emberWorld.find((r) => r['Electricity source'] === src);
+	for (const [m, src] of [['demand_growth', 'Demand'], ['clean_growth', 'Clean'], ['wind_solar_growth', 'Wind and solar']] as const) {
+		const r = ew(src);
+		if (!r) throw new Error('Ember world ' + src + ' missing');
+		wrows.push([m, YEAR, round(Number(r['Generation YoY change (TWh)']), 1), 'TWh', 'ember-yearly-2026']);
+	}
+	writeFileSync('data/world.csv', toCsv(['metric', 'year', 'value', 'unit', 'source_id'], wrows));
+
+	// ECB reference rates via Frankfurter
+	const fx = (await (await fetch('https://api.frankfurter.dev/v1/latest?base=EUR&symbols=USD,DKK,CNY,HKD,INR,KRW')).json()) as { date: string; rates: Record<string, number> };
 	writeFileSync(
-		'data/world.csv',
-		toCsv(
-			['metric', 'year', 'value', 'unit', 'source_id'],
-			[
-				['built', YEAR, round(world[0].value / 1e6, 3), 'TW', 'irena-stat-2026'],
-				['target', 2030, 11.2, 'TW', 'irena-cop31-2026']
-			]
-		)
+		'data/fx.csv',
+		toCsv(['currency', 'per_eur', 'date', 'source_id'], [['EUR', 1, fx.date, 'ecb-fx'], ...Object.entries(fx.rates).map(([c, v]) => [c, v, fx.date, 'ecb-fx'])])
 	);
 	console.log(`countries.csv: ${rows.length} rows. No ISO numeric code, skipped: ${[...new Set(skipped)].join(' ') || 'none'}`);
 }
