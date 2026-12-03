@@ -63,3 +63,58 @@ describe('buildDataset rejects unsourced or malformed rows', () => {
 		expect(buildDataset({ ...files, countries: row({}) }).countries['276'].values.built?.value).toBe(1);
 	});
 });
+
+describe('buildDataset: more malformed input', () => {
+	const header = 'iso3,iso_num,name,metric,year,value,unit,source_id\n';
+	const row = (over: Partial<Record<string, string>>) => {
+		const r = { iso3: 'DEU', iso_num: '276', name: 'Germany', metric: 'built', year: '2025', value: '1', unit: 'GW', source_id: 'irena-stat-2026', ...over };
+		return header + Object.values(r).join(',') + '\n';
+	};
+	it.each([
+		['bad iso3', { iso3: 'De' }],
+		['fractional year', { year: '2025.5' }],
+		['empty year', { year: '' }],
+		['blank value', { value: ' ' }]
+	])('rejects %s', (_name, over) => {
+		expect(() => buildDataset({ ...files, countries: row(over) })).toThrow();
+	});
+
+	it('rejects sources without required fields or with duplicate ids', () => {
+		const head = 'id,publisher,title,year,licence,url,used_for\n';
+		expect(() => buildDataset({ ...files, sources: head + 'x,,T,2026,,,\n' })).toThrow(/required/);
+		expect(() => buildDataset({ ...files, sources: files.sources + files.sources.split('\n')[1] + '\n' })).toThrow(/duplicate/);
+	});
+
+	it('rejects a world file missing the target or with an unknown source', () => {
+		const head = 'metric,year,value,unit,source_id\n';
+		expect(() => buildDataset({ ...files, world: head + 'built,2025,5,TW,irena-stat-2026\n' })).toThrow(/missing target/);
+		expect(() => buildDataset({ ...files, world: files.world + 'extra,2025,1,TW,nope\n' })).toThrow(/unknown source_id/);
+	});
+
+	it('rejects a duplicate world metric', () => {
+		expect(() => buildDataset({ ...files, world: files.world + 'target,2030,99,TW,irena-cop31-2026\n' })).toThrow(/duplicate/);
+	});
+
+	it('numbers sources in file order', () => {
+		expect(buildDataset(files).sources.map((s) => s.n)).toEqual([1, 2, 3, 4]);
+	});
+
+	it('keeps partial country data partial', () => {
+		const c = buildDataset({ ...files, countries: row({}) }).countries['276'];
+		expect(Object.keys(c.values)).toEqual(['built']);
+		expect(c.values.demand).toBeUndefined();
+	});
+});
+
+describe('committed data units match the layer units', () => {
+	const ds = buildDataset(files);
+	const units: Record<string, string> = { built: 'GW', added: 'GW', planned: 'GW', batteries: 'GW', demand: '% a year', gap: '%' };
+	it('every country value uses its layer unit', () => {
+		for (const c of Object.values(ds.countries))
+			for (const [k, d] of Object.entries(c.values)) expect(d!.unit, `${c.iso3} ${k}`).toBe(units[k]);
+	});
+	it('world figures are in TW', () => {
+		expect(ds.world.built.unit).toBe('TW');
+		expect(ds.world.target.unit).toBe('TW');
+	});
+});
