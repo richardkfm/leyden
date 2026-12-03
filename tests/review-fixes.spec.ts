@@ -361,6 +361,18 @@ test('portfolio footnote links have a 24px tap area', async ({ page }) => {
 	expect(ok.every(Boolean)).toBe(true);
 });
 
+test('section rules follow the home page: none under the navigation, 3px between sections', async ({ page }) => {
+	const top = (sel: string) => page.locator(sel).first().evaluate((el) => getComputedStyle(el).borderTopWidth);
+	await page.goto('/');
+	expect(await top('#pace')).toBe('3px');
+	await page.goto('/portfolio');
+	expect(await top('section.intro')).toBe('0px');
+	await expect(page.locator('.cols.lower')).toBeVisible();
+	expect(await top('.cols.lower')).toBe('3px');
+	await page.goto('/companies');
+	expect(await top('main section, .page > section')).toBe('0px');
+});
+
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');

@@ -113,7 +113,7 @@
 </svelte:head>
 
 <div class="page">
-	<section class="intro rule" aria-labelledby="pf-title">
+	<section class="intro" aria-labelledby="pf-title">
 		<div class="lede">
 			<p class="kicker">Your portfolio</p>
 			<h1 id="pf-title" class="serif">How much of the power shift do you own?</h1>
@@ -205,8 +205,8 @@
 		flex-direction: column;
 		gap: 24px;
 	}
+	/* As on the home page: no rule under the navigation, a 3px rule above each later section. */
 	.intro {
-		border-top-width: 3px;
 		padding-top: 20px;
 		display: flex;
 		flex-wrap: wrap;
@@ -254,7 +254,8 @@
 		flex: 1 1 280px;
 	}
 	.lower {
-		padding-top: 16px;
+		border-top-width: 3px;
+		padding-top: 20px;
 	}
 	h2.serif {
 		font-size: 24px;
