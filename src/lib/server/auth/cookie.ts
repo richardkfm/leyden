@@ -1,5 +1,5 @@
 import type { Cookies } from '@sveltejs/kit';
-import { nodeEnv } from './mail.ts';
+import { isDevOrTest } from './mode.ts';
 import { SESSION_COOKIE, SESSION_TTL_MS } from './token.ts';
 
 function options() {
@@ -7,8 +7,8 @@ function options() {
 		path: '/',
 		httpOnly: true,
 		sameSite: 'lax' as const,
-		// Secure in production. Browsers accept Secure cookies on http://localhost too.
-		secure: nodeEnv() === 'production'
+		// Secure unless dev or test. Browsers accept Secure cookies on http://localhost too.
+		secure: !isDevOrTest()
 	};
 }
 

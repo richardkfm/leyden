@@ -209,13 +209,15 @@ Environment (declared in `src/env.ts`, read from `$app/env/private`):
 | Variable | Needed for |
 | --- | --- |
 | `DATABASE_URL` | accounts, saved portfolios, ranking. Unset: those features are off |
-| `ORIGIN` | public URL, e.g. `https://leyden.example.org`. Required in production: sign-in links are built from it (adapter-node also uses it for CSRF checks) |
-| `SMTP_URL` | sending sign-in emails, e.g. `smtps://user:pass@host:465`. Unset and `NODE_ENV` not `production`: the link is printed to the server log instead. Unset in production: no email is sent and an error is logged |
+| `ORIGIN` | public URL, e.g. `https://leyden.example.org`. Sign-in links are always built from it (adapter-node also uses it for CSRF checks). Only the Vite dev server and `NODE_ENV=test` fall back to the request's own origin; any other server without `ORIGIN` refuses to send links |
+| `SMTP_URL` | sending sign-in emails, e.g. `smtps://user:pass@host:465`. Unset in dev (`npm run dev`) or with `NODE_ENV=test`: the link is printed to the server log instead. Unset anywhere else: no email is sent and an error is logged |
 | `MAIL_FROM` | sender address |
 | `POSTGRES_PASSWORD` | compose only; defaults to `leyden`. Set it (e.g. in `.env`, URL-safe characters) before the first start on a real server |
 
-The session cookie is `Secure` when `NODE_ENV=production` (the Docker image),
-so serve production over HTTPS; browsers accept it on `http://localhost` too.
+The session cookie is `Secure` except in dev or with `NODE_ENV=test`, so serve
+production over HTTPS; browsers accept it on `http://localhost` too. These
+relaxations hinge on dev/test explicitly (`src/lib/server/auth/mode.ts`), never
+on "not production"; `npm start` and the Docker image set `NODE_ENV=production`.
 
 ## Commands
 

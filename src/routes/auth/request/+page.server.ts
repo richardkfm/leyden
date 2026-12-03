@@ -11,7 +11,7 @@ export const actions = {
 		if (!accountsEnabled) return fail(503, { error: 'Accounts are not set up on this server.' });
 		const origin = linkOrigin(url);
 		if (!origin) {
-			console.error('[auth] set ORIGIN (e.g. https://leyden.example.org) to send sign-in links in production.');
+			console.error('[auth] set ORIGIN (e.g. https://leyden.example.org) to send sign-in links.');
 			return fail(503, { error: 'Sign-in is not configured on this server yet.' });
 		}
 		const form = await request.formData();

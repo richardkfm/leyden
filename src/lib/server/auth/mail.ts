@@ -1,7 +1,8 @@
-// Sends sign-in links over SMTP. Without SMTP_URL, outside production, the link goes to the server
+// Sends sign-in links over SMTP. Without SMTP_URL, in dev or test only, the link goes to the server
 // log so a developer can sign in locally.
 import { MAIL_FROM, SMTP_URL } from '$app/env/private';
 import nodemailer, { type Transporter } from 'nodemailer';
+import { isDevOrTest } from './mode.ts';
 
 /** Read at runtime on purpose, so a build does not freeze it. */
 export function nodeEnv(): string {
@@ -16,10 +17,10 @@ export const testLinks = new Map<string, string>();
 export async function sendLoginLink(email: string, link: string): Promise<void> {
 	if (nodeEnv() === 'test') testLinks.set(email, link);
 	if (!SMTP_URL) {
-		if (nodeEnv() === 'production') {
-			console.error('[auth] SMTP_URL is not set: sign-in emails cannot be sent.');
-		} else {
+		if (isDevOrTest()) {
 			console.log(`[auth] SMTP_URL not set. Sign-in link (dev only): ${link}`);
+		} else {
+			console.error('[auth] SMTP_URL is not set: sign-in emails cannot be sent.');
 		}
 		return;
 	}
