@@ -32,6 +32,10 @@
 			<div class="track" role="img" aria-label="{formatShare(share)} of the per-person share of the {benchmark.targetYear} target">
 				<div class="fill" style:width="{Math.min(100, share * 100)}%"></div>
 			</div>
+			<p class="meta" data-testid="benchmark-framing">
+				Your look-through share of built capacity, compared with an equal share of the {benchmark.targetYear} target per person.
+				Most of the world's capacity is not owned through listed shares.
+			</p>
 			<p class="meta" data-testid="benchmark-note">
 				{benchmark.targetTw} TW<sup><a href="#pf-src-{benchmark.targetRef}" aria-label="Source {benchmark.targetRef}">{benchmark.targetRef}</a></sup>
 				shared by {(benchmark.population / 1e9).toFixed(1)} billion people<sup><a href="#pf-src-{benchmark.populationRef}" aria-label="Source {benchmark.populationRef}">{benchmark.populationRef}</a></sup>
