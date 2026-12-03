@@ -103,6 +103,25 @@ describe('createPortfolioStore', () => {
 		await settle();
 		expect(saves).toEqual([{ ...emptyPortfolio(), currency: 'USD', holdings: [{ ticker: 'VWS', amount: 5 }] }]);
 	});
+	it('a reload that finishes after an edit does not put back the copy without it', async () => {
+		let onChange = () => {};
+		let release: (v: ReturnType<typeof loaded>) => void = () => {};
+		let calls = 0;
+		const backend: PortfolioBackend = {
+			load: () => (calls++ === 0 ? Promise.resolve(loaded(emptyPortfolio())) : new Promise((r) => (release = r))),
+			save: async () => {},
+			watch: (f) => ((onChange = f), () => {})
+		};
+		const store = createPortfolioStore(backend);
+		await store.load();
+		onChange();
+		await settle();
+		store.update((p) => ({ ...p, holdings: [{ ticker: 'VWS', amount: 5000 }] }));
+		release(loaded(emptyPortfolio()));
+		await settle();
+		await settle();
+		expect(store.portfolio.holdings).toEqual([{ ticker: 'VWS', amount: 5000 }]);
+	});
 	it('refuses updates the portfolio format rejects', async () => {
 		const store = createPortfolioStore({ load: async () => loaded(null), save: async () => {} });
 		await store.load();

@@ -115,8 +115,12 @@ export function createPortfolioStore(backend: PortfolioBackend = localBackend())
 		if (r.dropped) return `${plural(r.dropped, 'holding', 'holdings')} could not be read and ${r.dropped === 1 ? 'was' : 'were'} left out.`;
 		return null;
 	}
+	// Counts update() calls, so a reload that finishes after an edit does not put back the copy without it.
+	let edits = 0;
 	async function reload(message: string | null, keepNotice = false) {
+		const at = edits;
 		const r = await read();
+		if (edits !== at) return;
 		portfolio = r.portfolio ?? emptyPortfolio();
 		notice = message ?? noticeFor(r) ?? (keepNotice ? notice : null);
 	}
@@ -147,6 +151,7 @@ export function createPortfolioStore(backend: PortfolioBackend = localBackend())
 			const next = parsePortfolio(fn($state.snapshot(portfolio)));
 			if (!next) return;
 			portfolio = next;
+			edits++;
 			notice = null;
 			queue = queue.then(() => backend.save(next)).then(
 				() => void (saved = true),
