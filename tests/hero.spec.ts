@@ -94,8 +94,9 @@ test('no horizontal scrolling and touch-sized buttons', async ({ page }) => {
 
 test('page makes no third-party requests', async ({ page, baseURL }) => {
 	const external: string[] = [];
+	const own = new URL(baseURL!).origin;
 	page.on('request', (r) => {
-		if (!r.url().startsWith(baseURL!)) external.push(r.url());
+		if (new URL(r.url()).origin !== own) external.push(r.url());
 	});
 	await page.reload();
 	await page.waitForLoadState('networkidle');

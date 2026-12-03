@@ -10,6 +10,8 @@ WORKDIR /app
 ENV NODE_ENV=production PORT=3000
 COPY --from=build /app/build ./build
 COPY --from=build /app/node_modules ./node_modules
+# SQL migrations, applied by the server at start.
+COPY --from=build /app/drizzle ./drizzle
 COPY package.json ./
 USER node
 EXPOSE 3000

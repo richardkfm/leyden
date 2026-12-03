@@ -1,0 +1,304 @@
+import { randomBytes } from 'node:crypto';
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
+import postgres from 'postgres';
+
+const DB = process.env.TEST_DATABASE_URL;
+const PORT = Number(process.env.PW_PORT ?? 4173);
+const BASE = `http://localhost:${PORT}`;
+const NO_DB = `http://localhost:${PORT + 1}`;
+
+const uid = () => randomBytes(5).toString('hex');
+const randomIp = () => `10.${[1, 2, 3].map(() => Math.floor(Math.random() * 250) + 1).join('.')}`;
+
+/** Asks for a sign-in link through the form, as a user would. */
+async function requestLink(page: Page, email: string) {
+	await page.goto('/account');
+	await page.getByLabel('Email').fill(email);
+	await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+	await expect(page.getByTestId('check-inbox')).toContainText('Check your inbox');
+}
+
+/** Reads the link the server would have emailed, from the NODE_ENV=test hook. */
+async function linkFor(request: APIRequestContext, email: string): Promise<string> {
+	const res = await request.get(`/auth/test-link?email=${encodeURIComponent(email)}`);
+	expect(res.status()).toBe(200);
+	return ((await res.json()) as { link: string }).link;
+}
+
+/** The account page has hydrated, so inputs filled now are not reset. */
+async function accountReady(page: Page) {
+	await expect(page.getByRole('button', { name: 'Save my portfolio to my account' })).toBeEnabled();
+}
+
+async function signIn(page: Page, email = `ana.${uid()}@example.org`) {
+	await requestLink(page, email);
+	await page.goto(await linkFor(page.request, email));
+	await page.getByRole('button', { name: 'Sign in to Leyden' }).click();
+	await expect(page).toHaveURL(/\/account$/);
+	await accountReady(page);
+	const handle = (await page.getByTestId('account-handle').textContent())!.trim();
+	return { email, handle };
+}
+
+async function rename(page: Page, handle: string) {
+	await accountReady(page);
+	await page.getByLabel('Name', { exact: true }).fill(handle);
+	await page.getByRole('button', { name: 'Change name' }).click();
+	await expect(page.getByTestId('account-handle')).toHaveText(handle);
+}
+
+const PORTFOLIO = {
+	currency: 'EUR',
+	holdings: [
+		{ ticker: 'NEE', amount: 73_219.37 },
+		{ ticker: 'FSLR', amount: 41_337.91 },
+		{ ticker: 'OTHER', amount: 9_871.13, label: 'Savings account' }
+	],
+	targets: { sol: 30, win: 20, sto: 20, grid: 10, own: 20 }
+};
+
+async function putPortfolio(page: Page, body: unknown = PORTFOLIO) {
+	return page.request.put('/api/portfolio', { data: body, headers: { origin: BASE } });
+}
+
+test.describe('without a database', () => {
+	test.use({ baseURL: NO_DB });
+
+	test('accounts and ranking say they are not set up, nothing crashes', async ({ page }) => {
+		await page.goto('/account');
+		await expect(page.getByTestId('accounts-off')).toHaveText('Accounts are not set up on this server.');
+		await page.goto('/ranking');
+		await expect(page.getByTestId('accounts-off')).toHaveText('Accounts are not set up on this server.');
+		await expect(page.getByTestId('disclaimer')).toBeVisible();
+		await page.goto('/auth/request');
+		await expect(page.getByTestId('accounts-off')).toBeVisible();
+		await page.goto('/');
+		await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
+		expect((await page.request.get('/api/portfolio')).status()).toBe(503);
+	});
+});
+
+test.describe('accounts', () => {
+	test.skip(!DB, 'Set TEST_DATABASE_URL to a Postgres database to run the account specs.');
+
+	test.beforeEach(async ({ page }) => {
+		await page.setExtraHTTPHeaders({ 'x-forwarded-for': randomIp() });
+	});
+
+	test('sign in with the emailed link, then sign out', async ({ page }) => {
+		await page.goto('/');
+		await page.getByRole('link', { name: 'Sign in' }).click();
+		const { handle } = await signIn(page);
+		expect(handle).toMatch(/^member_[a-z0-9]{6}$/);
+		await expect(page.getByTestId('header-handle')).toHaveText(handle);
+
+		const cookie = (await page.context().cookies()).find((c) => c.name === 'leyden_session')!;
+		expect(cookie.httpOnly).toBe(true);
+		expect(cookie.sameSite).toBe('Lax');
+
+		await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click();
+		await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
+		expect((await page.context().cookies()).find((c) => c.name === 'leyden_session')).toBeUndefined();
+	});
+
+	test('the reply does not reveal whether an account exists', async ({ page, browser }) => {
+		const { email } = await signIn(page);
+		const other = await browser.newPage({ extraHTTPHeaders: { 'x-forwarded-for': randomIp() } });
+		await requestLink(other, email);
+		const known = await other.getByTestId('check-inbox').textContent();
+		await requestLink(other, `nobody.${uid()}@example.org`);
+		expect(await other.getByTestId('check-inbox').textContent()).toBe(known);
+		await other.close();
+	});
+
+	test('opening the link (GET) does not sign in', async ({ page }) => {
+		const email = `scan.${uid()}@example.org`;
+		await requestLink(page, email);
+		const link = await linkFor(page.request, email);
+		// A mail scanner fetches the link without pressing the button.
+		const res = await page.request.get(link);
+		expect(res.status()).toBe(200);
+		expect(res.headers()['set-cookie'] ?? '').not.toContain('leyden_session');
+		await page.goto(link);
+		expect((await page.context().cookies()).find((c) => c.name === 'leyden_session')).toBeUndefined();
+		await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
+		// The token survived both GETs.
+		await page.getByRole('button', { name: 'Sign in to Leyden' }).click();
+		await expect(page).toHaveURL(/\/account$/);
+	});
+
+	test('a link works only once', async ({ page, browser }) => {
+		const email = `once.${uid()}@example.org`;
+		await requestLink(page, email);
+		const link = await linkFor(page.request, email);
+		await page.goto(link);
+		await page.getByRole('button', { name: 'Sign in to Leyden' }).click();
+		await expect(page).toHaveURL(/\/account$/);
+
+		const other = await browser.newPage();
+		await other.goto(link);
+		await other.getByRole('button', { name: 'Sign in to Leyden' }).click();
+		await expect(other.getByRole('alert')).toContainText('invalid, already used or expired');
+		expect((await other.context().cookies()).find((c) => c.name === 'leyden_session')).toBeUndefined();
+		await other.close();
+	});
+
+	test('an expired link is refused', async ({ page }) => {
+		const email = `late.${uid()}@example.org`;
+		await requestLink(page, email);
+		const link = await linkFor(page.request, email);
+		const sql = postgres(DB!, { max: 1 });
+		await sql`update login_tokens set expires_at = now() - interval '1 second' where email = ${email}`;
+		await sql.end();
+		await page.goto(link);
+		await page.getByRole('button', { name: 'Sign in to Leyden' }).click();
+		await expect(page.getByRole('alert')).toContainText('expired');
+	});
+
+	test('only hashes are stored', async ({ page }) => {
+		const email = `hash.${uid()}@example.org`;
+		await requestLink(page, email);
+		const token = new URL(await linkFor(page.request, email)).searchParams.get('token')!;
+		const sql = postgres(DB!, { max: 1 });
+		const rows = await sql`select token_hash from login_tokens where email = ${email}`;
+		await sql.end();
+		expect(rows).toHaveLength(1);
+		expect(rows[0].token_hash).toMatch(/^[0-9a-f]{64}$/);
+		expect(rows[0].token_hash).not.toBe(token);
+	});
+
+	test('too many requests for one address are limited', async ({ page }) => {
+		const email = `flood.${uid()}@example.org`;
+		for (let i = 0; i < 5; i++) await requestLink(page, email);
+		await page.goto('/account');
+		await page.getByLabel('Email').fill(email);
+		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+		await expect(page.getByRole('alert')).toContainText('Too many sign-in requests');
+	});
+
+	test('visibility switch, ranking shows a public user without amounts and hides a private one', async ({ page, browser }) => {
+		// A public user with a saved portfolio and the mix shown.
+		await signIn(page);
+		const pub = `pub_${uid()}`;
+		await rename(page, pub);
+		await expect(page.getByRole('button', { name: 'Private' })).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.getByTestId('visibility-note')).toContainText('You are not in the ranking');
+		expect((await putPortfolio(page)).status()).toBe(200);
+		await page.getByRole('button', { name: 'Public' }).click();
+		await expect(page.getByRole('button', { name: 'Public' })).toHaveAttribute('aria-pressed', 'true');
+		await accountReady(page);
+		await page.getByLabel('Show my mix by area').check();
+		await page.getByRole('button', { name: 'Save', exact: true }).click();
+		await expect(page.getByTestId('visibility-note')).toContainText(`You appear in the ranking as ${pub}, with your mix by area.`);
+
+		// A private user with a saved portfolio.
+		const other = await browser.newPage({ extraHTTPHeaders: { 'x-forwarded-for': randomIp() } });
+		const { email: privEmail } = await signIn(other);
+		const priv = `priv_${uid()}`;
+		await rename(other, priv);
+		expect((await putPortfolio(other)).status()).toBe(200);
+
+		await page.goto('/ranking');
+		await expect(page.getByTestId('ranking-table')).toContainText(pub);
+		await expect(page.getByTestId('you')).toContainText('Your value:');
+		await expect(page.getByTestId('mock-badge')).toBeVisible();
+		await expect(page.getByTestId('disclaimer')).toBeVisible();
+		const row = page.getByTestId('ranking-row').filter({ hasText: pub });
+		await expect(row.getByRole('img')).toHaveAttribute('aria-label', /^Mix: Solar \d+%, Wind \d+%/);
+
+		const html = await (await page.request.get('/ranking')).text();
+		const api = await (await page.request.get('/api/ranking')).text();
+		for (const body of [html, api]) {
+			expect(body).toContain(pub);
+			expect(body).not.toContain(priv);
+			expect(body).not.toContain(privEmail);
+			for (const leak of ['73219.37', '73,219', '41337.91', '41,337', '9871.13', '9,871', '124428', '124,428', 'Savings account', '"holdings"', '"amount"', '"total"', '"email"', '"currency"']) {
+				expect(body).not.toContain(leak);
+			}
+		}
+		const entry = (JSON.parse(api) as { entries: Record<string, unknown>[] }).entries.find((e) => e.handle === pub)!;
+		expect(Object.keys(entry).sort()).toEqual(['handle', 'mix', 'wattsPer1000Eur']);
+		expect(Number.isInteger(entry.wattsPer1000Eur)).toBe(true);
+
+		// Going private again removes the user from the ranking.
+		await page.goto('/account');
+		await page.getByRole('button', { name: 'Private' }).click();
+		await expect(page.getByRole('button', { name: 'Private' })).toHaveAttribute('aria-pressed', 'true');
+		expect(await (await page.request.get('/api/ranking')).text()).not.toContain(pub);
+		await page.goto('/ranking');
+		await expect(page.getByTestId('you')).toContainText('Your portfolio is private');
+		await other.close();
+	});
+
+	test('/api/portfolio is owner only and same origin only', async ({ page, browser }) => {
+		await signIn(page);
+		expect((await putPortfolio(page)).status()).toBe(200);
+		const mine = await page.request.get('/api/portfolio');
+		expect(((await mine.json()) as { portfolio: unknown }).portfolio).toEqual(PORTFOLIO);
+
+		// Another user sees only their own (empty) portfolio.
+		const other = await browser.newPage({ extraHTTPHeaders: { 'x-forwarded-for': randomIp() } });
+		await signIn(other);
+		const theirs = await other.request.get('/api/portfolio');
+		expect(await theirs.json()).toEqual({ portfolio: null, updatedAt: null });
+		await other.close();
+
+		// Signed out.
+		const anon = await browser.newPage();
+		expect((await anon.request.get('/api/portfolio')).status()).toBe(401);
+		expect((await anon.request.put('/api/portfolio', { data: PORTFOLIO, headers: { origin: BASE } })).status()).toBe(401);
+		await anon.close();
+
+		// Cross-origin, even with the owner's cookie.
+		expect((await page.request.put('/api/portfolio', { data: PORTFOLIO, headers: { origin: 'https://evil.example' } })).status()).toBe(403);
+		expect((await page.request.put('/api/portfolio', { data: PORTFOLIO })).status()).toBe(403);
+		expect((await page.request.get('/api/portfolio', { headers: { origin: 'https://evil.example' } })).status()).toBe(403);
+		expect((await page.request.get('/api/portfolio', { headers: { 'sec-fetch-site': 'cross-site' } })).status()).toBe(403);
+
+		// Validation and size.
+		expect((await putPortfolio(page, { currency: 'EUR', holdings: [{ ticker: 'NEE', amount: -5 }] })).status()).toBe(400);
+		const huge = { ...PORTFOLIO, pad: 'x'.repeat(70 * 1024) };
+		expect((await putPortfolio(page, huge)).status()).toBe(413);
+		expect(((await (await page.request.get('/api/portfolio')).json()) as { portfolio: unknown }).portfolio).toEqual(PORTFOLIO);
+	});
+
+	test('saving the browser portfolio from the account page', async ({ page }) => {
+		await signIn(page);
+		await page.evaluate((p) => localStorage.setItem('leyden-portfolio', JSON.stringify(p)), PORTFOLIO);
+		await page.getByRole('button', { name: 'Save my portfolio to my account' }).click();
+		await expect(page.getByTestId('sync-note')).toHaveText('Saved to your account.');
+		await expect(page.getByTestId('saved-status')).toContainText('3 holdings');
+	});
+
+	test('delete account removes the user and all data', async ({ page }) => {
+		const { email } = await signIn(page);
+		const name = `gone_${uid()}`;
+		await rename(page, name);
+		expect((await putPortfolio(page)).status()).toBe(200);
+		await page.getByRole('button', { name: 'Public' }).click();
+		await expect(page.getByRole('button', { name: 'Public' })).toHaveAttribute('aria-pressed', 'true');
+		expect(await (await page.request.get('/api/ranking')).text()).toContain(name);
+
+		await page.getByLabel('I understand this cannot be undone').check();
+		await page.getByRole('button', { name: 'Delete my account and all data' }).click();
+		await expect(page.getByTestId('deleted')).toBeVisible();
+		await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
+		expect(await (await page.request.get('/api/ranking')).text()).not.toContain(name);
+
+		const sql = postgres(DB!, { max: 1 });
+		const [{ n }] = await sql`
+			select (select count(*) from users where email = ${email})
+			     + (select count(*) from login_tokens where email = ${email})
+			     + (select count(*) from users u join portfolios p on p.user_id = u.id where u.handle = ${name}) as n`;
+		await sql.end();
+		expect(Number(n)).toBe(0);
+	});
+
+	test('handle validation', async ({ page }) => {
+		await signIn(page);
+		await page.getByLabel('Name', { exact: true }).evaluate((el) => el.removeAttribute('pattern'));
+		await page.getByLabel('Name', { exact: true }).fill('No Spaces!');
+		await page.getByRole('button', { name: 'Change name' }).click();
+		await expect(page.getByRole('alert')).toContainText('3 to 24 lower-case letters');
+	});
+});

@@ -33,6 +33,15 @@
 		<div class="strip">
 			<span>{data.today}</span>
 			<span>Open data. Informational only, not investment advice</span>
+			{#if data.user}
+				<form class="acct" method="post" action={resolve('/auth/signout')}>
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
+					<a href={resolve('/account')} data-testid="header-handle">{data.user.handle}</a> · <button type="submit">Sign out</button>
+				</form>
+			{:else}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
+				<a class="acct" href={resolve('/account')}>Sign in</a>
+			{/if}
 		</div>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
 		<a class="serif title" href={resolve('/')}>Leyden</a>
@@ -69,9 +78,33 @@
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: space-between;
+		align-items: center;
 		gap: 4px 16px;
 		font-size: 12px;
 		color: var(--muted);
+	}
+	.acct {
+		font-weight: 600;
+		color: var(--ink);
+		display: inline-flex;
+		align-items: center;
+		gap: 0.3em;
+		min-height: 44px;
+	}
+	.acct a {
+		color: var(--ink);
+		text-decoration: none;
+	}
+	.acct button {
+		all: unset;
+		cursor: pointer;
+		text-decoration: underline;
+		min-height: 44px;
+		display: inline-flex;
+		align-items: center;
+	}
+	.acct button:focus-visible {
+		outline: 2px solid var(--accent);
 	}
 	.title {
 		display: block;

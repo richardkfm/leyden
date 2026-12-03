@@ -3,4 +3,42 @@ services:
     build: .
     ports:
       - "${PORT:-3000}:3000"
+    environment:
+      # Public address of the site; sign-in links in emails point here. Required in production.
+      ORIGIN: "${ORIGIN:-http://localhost:3000}"
+      DATABASE_URL: "postgres://leyden:${POSTGRES_PASSWORD:-leyden}@db:5432/leyden"
+      # Your SMTP server. With COMPOSE_PROFILES=mail it defaults to the bundled Mailpit.
+      SMTP_URL: "${SMTP_URL:-${COMPOSE_PROFILES:+smtp://mailpit:1025}}"
+      MAIL_FROM: "${MAIL_FROM:-Leyden <no-reply@localhost>}"
+    depends_on:
+      db:
+        condition: service_healthy
     restart: unless-stopped
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: leyden
+      POSTGRES_DB: leyden
+      # Dev default. Set POSTGRES_PASSWORD (e.g. in .env) before the first start on a real server.
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-leyden}"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U leyden -d leyden"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # Local mail catcher: `COMPOSE_PROFILES=mail docker compose up`, then read sign-in
+  # emails at http://localhost:8025.
+  mailpit:
+    image: axllent/mailpit:latest
+    profiles: [mail]
+    ports:
+      - "${MAILPIT_PORT:-8025}:8025"
+    restart: unless-stopped
+
+volumes:
+  pgdata:

@@ -7,8 +7,15 @@ Informational only: no investment advice.
 ## Run it
 
 ```sh
-docker compose up        # http://localhost:3000
+docker compose up                          # http://localhost:3000, with Postgres
+COMPOSE_PROFILES=mail docker compose up    # also Mailpit at http://localhost:8025, to sign in locally
 ```
+
+Accounts are optional and private by default: sign in with an email link, save
+your portfolio, and choose whether you appear in the ranking (handle and watts
+per EUR 1,000 only; amounts, holdings and email are never shown). For a real
+server set `ORIGIN` (your public URL), `SMTP_URL`, `MAIL_FROM` and
+`POSTGRES_PASSWORD` in `.env`; see [CLAUDE.md](CLAUDE.md#accounts-phase-4).
 
 Development: `npm install`, then `npm run dev`. See [CLAUDE.md](CLAUDE.md) for
 architecture, commands and the roadmap.
