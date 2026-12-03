@@ -102,11 +102,12 @@ test('broker CSV import: a good file', async ({ page }) => {
 test('broker CSV import: unknown names become holdings outside the transition', async ({ page }) => {
 	await importInput(page).setInputFiles(csv('broker.csv', 'Name,Value\n"Apple Inc","$1,000.00"\nVestas Wind Systems,"1,000.00"\nTotal,"2,000.00"\n'));
 	await expect(page.getByTestId('import-msg')).toHaveText(
-		'Imported 2 holdings: 1 recognised, 1 not recognised and counted as not transition. Left out: 1 total line.'
+		'Imported 2 holdings: 1 recognised, 1 not recognised and counted as not transition. Converted at ECB reference rates: 1 row from USD. Left out: 1 total line.'
 	);
 	await expect(rows(page).first()).toContainText('Apple Inc (not recognised)');
 	await expect(rows(page).first()).toContainText('Not transition');
-	await expect(page.getByTestId('transition-share')).toHaveText('50%');
+	// $1,000 at 1.0827 USD per euro is €923.62, so Vestas' €1,000 is 52% of the whole.
+	await expect(page.getByTestId('transition-share')).toHaveText('52%');
 });
 
 test('broker CSV import: a garbage file changes nothing', async ({ page }) => {

@@ -31,11 +31,12 @@ describe('parseAmount', () => {
 		['1,234', 'us', 1234],
 		['1,234', 'eu', 1.234],
 		['1.234', 'eu', 1234],
-		['1.234', 'us', 1.234]
+		['1.234', 'us', 1.234],
+		['.5', 'us', 0.5]
 	] as const)('%s (%s) is %d', (raw, style, n) => {
 		expect(parseAmount(raw, style)).toBeCloseTo(n, 6);
 	});
-	it.each(['', 'abc', 'Vestas', '1,2,3', '03.12.2026', '2026-12-03', '1.2.3,4', '.5', 'EUR'])('rejects %j', (raw) => {
+	it.each(['', 'abc', 'Vestas', '1,2,3', '03.12.2026', '2026-12-03', '1.2.3,4', ',5', 'EUR'])('rejects %j', (raw) => {
 		expect(parseAmount(raw, 'us')).toBeNull();
 	});
 });
@@ -210,8 +211,35 @@ describe('decodeFile', () => {
 	});
 });
 
+describe('currencies and statements', () => {
+	const perEur = { EUR: 1, USD: 1.25, DKK: 7.5 };
+	it('converts a currency column into the portfolio currency', () => {
+		const r = parseBrokerCsv('Symbol,CurrencyPrimary,PositionValue\nVWS,DKK,12000\nNEE,USD,1250\n', companies, { currency: 'EUR', perEur });
+		expect(r.holdings).toEqual([{ ticker: 'VWS', amount: 1600 }, { ticker: 'NEE', amount: 1000 }]);
+		expect(r.converted).toEqual({ DKK: 1, USD: 1 });
+		expect(importSummary(r, '€1')).toContain('Converted at ECB reference rates: 1 row from DKK, 1 row from USD.');
+	});
+	it('converts a currency symbol in the amount cell, and leaves out a currency without a rate', () => {
+		const r = parseBrokerCsv('Name,Current Value\n"NextEra Energy","$1,250.00"\n"Vestas","£100"\n', companies, { currency: 'EUR', perEur });
+		expect(r.holdings).toEqual([{ ticker: 'NEE', amount: 1000 }]);
+		expect(importSummary(r, '€1')).toContain('1 row in GBP, which has no exchange rate here');
+	});
+	it('reads only the open positions of an Interactive Brokers activity statement', () => {
+		const csv = [
+			'Statement,Header,Field Name,Field Value',
+			'Statement,Data,Period,"January 1, 2026 - December 1, 2026"',
+			'Open Positions,Header,DataDiscriminator,Asset Category,Currency,Symbol,Quantity,Mult,Cost Price,Cost Basis,Close Price,Value,Unrealized P/L',
+			'Open Positions,Data,Summary,Stocks,USD,NEE,20,1,60,1200,72.5,1450,250',
+			'Open Positions,Data,Summary,Stocks,USD,VWS,10,1,160,1600,180,1800,200',
+			'Open Positions,Total,,Stocks,USD,,,,,2800,,3250,450'
+		].join('\n');
+		const r = parseBrokerCsv(csv, companies, { currency: 'USD', perEur });
+		expect(r.holdings).toEqual([{ ticker: 'NEE', amount: 1450 }, { ticker: 'VWS', amount: 1800 }]);
+	});
+});
+
 describe('importSummary', () => {
-	const base: BrokerImport = { holdings: [], recognised: 0, notRecognised: 0, merged: 0, capped: 0, notPositive: 0, overCap: 0, overLimit: 0, totals: 0, skipped: 0 };
+	const base: BrokerImport = { holdings: [], recognised: 0, notRecognised: 0, merged: 0, capped: 0, notPositive: 0, overCap: 0, overLimit: 0, totals: 0, skipped: 0, converted: {}, noRate: {} };
 	const h = { ticker: 'VWS', amount: 1 };
 	it('uses the singular for one holding and adds up', () => {
 		expect(importSummary({ ...base, holdings: [h], recognised: 1 }, '€1,000,000,000')).toBe('Imported 1 holding: 1 recognised.');

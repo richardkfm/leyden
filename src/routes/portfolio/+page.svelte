@@ -113,7 +113,7 @@
 			return;
 		}
 		// Read and parsed here in the browser; the file is never uploaded.
-		const r = parseBrokerCsv(decodeFile(new Uint8Array(await file.arrayBuffer())), data.companies);
+		const r = parseBrokerCsv(decodeFile(new Uint8Array(await file.arrayBuffer())), data.companies, { currency: p.currency, perEur });
 		if (r.holdings.length) store.update((x) => ({ ...x, holdings: r.holdings }));
 		importMsg = importSummary(r, formatMoney(MAX_AMOUNT, p.currency));
 	}

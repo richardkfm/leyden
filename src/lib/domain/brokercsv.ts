@@ -3,7 +3,7 @@
 // header row, quoted fields, European ("1.234,56") or US ("1,234.56") numbers and currency symbols.
 import { MAX_AMOUNT, MAX_HOLDINGS } from '../portfolio.ts';
 import { parseCsv } from './csv.ts';
-import { OTHER, type Holding } from './lookthrough.ts';
+import { OTHER, type Currency, type Holding } from './lookthrough.ts';
 
 export type DecimalStyle = 'eu' | 'us';
 
@@ -27,11 +27,29 @@ export interface BrokerImport {
 	totals: number;
 	/** Rows without a usable name and amount (header and blank lines not counted). */
 	skipped: number;
+	/** Currencies converted into the portfolio currency, with the number of rows each. */
+	converted: Record<string, number>;
+	/** Rows in a currency there is no exchange rate for, left out. */
+	noRate: Record<string, number>;
+}
+
+export interface ImportOptions {
+	/** The portfolio currency; amounts in another currency are converted into it. */
+	currency: Currency;
+	/** ECB reference rates, units per euro. */
+	perEur: Record<string, number>;
 }
 
 export const NOT_RECOGNISED = ' (not recognised)';
 
-const CURRENCY = /€|\$|£|¥|₹|\b(?:eur|usd|gbp|chf|dkk|sek|nok|jpy|cny|hkd|inr|krw)\b/gi;
+const CURRENCY = /€|\$|£|¥|₹|₩|\b(?:eur|usd|gbp|chf|dkk|sek|nok|jpy|cny|hkd|inr|krw)\b/gi;
+const SYMBOLS: Record<string, string> = { '€': 'EUR', $: 'USD', '£': 'GBP', '₹': 'INR', '₩': 'KRW' };
+
+/** The currency an amount cell names, if it names one ("$1,800.00", "1.500 DKK"). ¥ is left out: yen or yuan. */
+export function cellCurrency(raw: string): string | null {
+	const m = raw.match(/€|\$|£|₹|₩|\b(?:eur|usd|gbp|chf|dkk|sek|nok|jpy|cny|hkd|inr|krw)\b/i);
+	return m ? (SYMBOLS[m[0]] ?? m[0].toUpperCase()) : null;
+}
 
 /** Parses one amount cell, or returns null. `style` settles "1,234" and "1.234", which read differently in Europe and the US. */
 export function parseAmount(raw: string, style: DecimalStyle): number | null {
@@ -40,7 +58,7 @@ export function parseAmount(raw: string, style: DecimalStyle): number | null {
 	if (/^\(.*\)$/.test(s)) [neg, s] = [true, s.slice(1, -1)];
 	if (s.startsWith('-')) [neg, s] = [true, s.slice(1)];
 	else if (s.startsWith('+')) s = s.slice(1);
-	if (!/^[\d.,]+$/.test(s) || !/^\d/.test(s)) return null;
+	if (!/^[\d.,]+$/.test(s) || !/\d/.test(s) || /^,/.test(s)) return null;
 
 	const dots = s.split('.').length - 1, commas = s.split(',').length - 1;
 	let dec: '.' | ',' | null;
@@ -157,6 +175,7 @@ function matchRow<T extends Named>(keys: string[], companies: T[]): T | null {
 	return hits.some((h) => h !== byTicker && isNameCell(h.k)) ? null : byTicker.m!.c;
 }
 
+const CURRENCY_HEADER = /^(currency|currencyprimary|ccy|w(ä|ae)hrung|devise|valuta|moneda)$/i;
 const KEY_HEADER = /^(ticker|symbol|name|instrument|security|product|description|holding|isin|wertpapier|bezeichnung|titel|produkt)/i;
 const TOTAL_ROW = /^(total|sum|summe|gesamt|totaal|totale)\b/i;
 const NOT_AMOUNT_HEADER = /(date|datum|currency|ccy|price|kurs|quantity|qty|shares|units|anzahl|stuck|stück)/i;
@@ -188,11 +207,23 @@ export function decodeFile(bytes: Uint8Array): string {
 	}
 }
 
-export function parseBrokerCsv<T extends Named>(text: string, companies: T[]): BrokerImport {
+/**
+ * Interactive Brokers activity statements hold many sections, each row starting with the section name and
+ * "Header", "Data", "SubTotal" or "Total". Only the open positions are holdings.
+ */
+function ibkrOpenPositions(rows: string[][]): string[][] | null {
+	if (!rows.some((r) => r[1] === 'Header' && r[0] === 'Statement')) return null;
+	const header = rows.find((r) => r[0] === 'Open Positions' && r[1] === 'Header');
+	if (!header) return [];
+	return [header.slice(2), ...rows.filter((r) => r[0] === 'Open Positions' && r[1] === 'Data').map((r) => r.slice(2))];
+}
+
+export function parseBrokerCsv<T extends Named>(text: string, companies: T[], opts?: ImportOptions): BrokerImport {
 	const sep = detectSeparator(text);
-	const rows = parseCsv(text, sep)
+	const parsed = parseCsv(text, sep)
 		.map((r) => r.map((c) => c.trim()))
 		.filter((r) => r.some(Boolean));
+	const rows = ibkrOpenPositions(parsed) ?? parsed;
 
 	const votes = { eu: 0, us: 0 };
 	for (const r of rows) for (const c of r) {
@@ -202,9 +233,10 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[]): B
 	const style: DecimalStyle = votes.eu === votes.us ? (sep === ';' ? 'eu' : 'us') : votes.eu > votes.us ? 'eu' : 'us';
 	const num = (c: string) => parseAmount(c, style);
 
-	let keyCols: number[] | null = null, amountCol: number | null = null;
+	let keyCols: number[] | null = null, amountCol: number | null = null, currencyCol = -1;
 	if (rows.length && rows[0].every((c) => num(c) === null)) {
 		const header = rows.shift()!;
+		currencyCol = header.findIndex((h) => CURRENCY_HEADER.test(h));
 		const keys = header.flatMap((h, i) => (KEY_HEADER.test(h) ? [i] : []));
 		let best = -1, bestRank = Infinity;
 		header.forEach((h, i) => {
@@ -215,17 +247,21 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[]): B
 		if (keys.length && best >= 0) [keyCols, amountCol] = [keys, best];
 	}
 
-	const res: BrokerImport = { holdings: [], recognised: 0, notRecognised: 0, merged: 0, capped: 0, notPositive: 0, overCap: 0, overLimit: 0, totals: 0, skipped: 0 };
+	const res: BrokerImport = {
+		holdings: [], recognised: 0, notRecognised: 0, merged: 0, capped: 0, notPositive: 0, overCap: 0, overLimit: 0, totals: 0, skipped: 0,
+		converted: {}, noRate: {}
+	};
 	const byTicker = new Map<string, Holding>();
 	for (const r of rows) {
-		let amount: number | null = null, keys: string[];
+		let amount: number | null = null, keys: string[], amountCell = '';
 		if (keyCols && amountCol !== null) {
-			amount = num(r[amountCol] ?? '');
+			amountCell = r[amountCol] ?? '';
+			amount = num(amountCell);
 			keys = keyCols.map((i) => r[i] ?? '').filter(Boolean);
 		} else {
 			let at = -1;
 			for (let i = r.length - 1; i > 0 && at < 0; i--) if (num(r[i]) !== null) at = i;
-			if (at > 0) amount = num(r[at]);
+			if (at > 0) [amountCell, amount] = [r[at], num(r[at])];
 			// Without a header only text can name a holding; numbers before the amount are quantities or prices.
 			keys = r.slice(0, Math.max(at, 0)).filter((c) => c && num(c) === null);
 		}
@@ -236,6 +272,17 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[]): B
 		if (amount === null || !keys.length) {
 			res.skipped++;
 			continue;
+		}
+		// A currency named in its own column or in the amount cell: convert it, or leave the row out without a rate.
+		const ccy = (currencyCol >= 0 && /^[a-z]{3}$/i.test(r[currencyCol] ?? '') ? r[currencyCol].toUpperCase() : null) ?? cellCurrency(amountCell);
+		if (opts && ccy && ccy !== opts.currency) {
+			const from = opts.perEur[ccy], to = opts.perEur[opts.currency];
+			if (!from || !to) {
+				res.noRate[ccy] = (res.noRate[ccy] ?? 0) + 1;
+				continue;
+			}
+			amount = (amount / from) * to;
+			res.converted[ccy] = (res.converted[ccy] ?? 0) + 1;
 		}
 		amount = Math.round(amount * 100) / 100;
 		if (!(amount > 0)) {
@@ -282,6 +329,8 @@ export function importSummary(r: BrokerImport, cap: string): string {
 		if (r.notRecognised) parts.push(`${r.notRecognised} not recognised and counted as not transition`);
 		out.push(`Imported ${count(r.holdings.length, 'holding', 'holdings')}: ${parts.join(', ')}.`);
 	} else out.push('No rows with a name and an amount above zero were found. Nothing was changed.');
+	const conv = Object.entries(r.converted ?? {});
+	if (conv.length) out.push(`Converted at ECB reference rates: ${conv.map(([c, n]) => `${count(n, 'row', 'rows')} from ${c}`).join(', ')}.`);
 	if (r.merged) out.push(`${count(r.merged, 'row was', 'rows were')} added to a holding of the same company listed earlier.`);
 	if (r.capped) out.push(`${count(r.capped, 'holding was', 'holdings were')} capped at ${cap}.`);
 	const left: string[] = [];
@@ -290,6 +339,7 @@ export function importSummary(r: BrokerImport, cap: string): string {
 	if (r.overLimit) left.push(`${count(r.overLimit, 'row', 'rows')} beyond the limit of ${MAX_HOLDINGS} holdings`);
 	if (r.totals) left.push(count(r.totals, 'total line', 'total lines'));
 	if (r.skipped) left.push(`${count(r.skipped, 'line', 'lines')} without a name and an amount`);
+	for (const [ccy, n] of Object.entries(r.noRate ?? {})) left.push(`${count(n, 'row', 'rows')} in ${ccy}, which has no exchange rate here`);
 	if (left.length) out.push(`Left out: ${left.join(', ')}.`);
 	return out.join(' ');
 }

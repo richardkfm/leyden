@@ -160,7 +160,7 @@
 	{#if addMsg}<p class="meta warn" id="add-msg" role="alert" data-testid="add-msg">{addMsg}</p>{/if}
 
 	<div class="import">
-		<p class="import-help" id="import-help">Import a broker CSV (ticker or name, amount in {unitWord}). Replaces the list above.</p>
+		<p class="import-help" id="import-help">Import a broker CSV (ticker or name, amount in {unitWord}; amounts marked in another currency are converted). Replaces the list above.</p>
 		<!-- The native input is hidden but still focusable; the label is the visible 44px button. -->
 		<label class="btn file">
 			Choose a CSV file
