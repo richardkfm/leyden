@@ -1,0 +1,39 @@
+// Database connection. Optional: without DATABASE_URL the app runs without accounts or ranking.
+import { resolve } from 'node:path';
+import { DATABASE_URL } from '$app/env/private';
+import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import { migrate } from 'drizzle-orm/postgres-js/migrator';
+import postgres from 'postgres';
+import * as schema from './schema.ts';
+
+export type Db = PostgresJsDatabase<typeof schema>;
+
+let client: Db | null = null;
+let migrated: Promise<void> | null = null;
+
+/** True when this server has a database, so accounts and the ranking exist. */
+export const accountsEnabled = Boolean(DATABASE_URL);
+
+function connect(): Db {
+	if (!DATABASE_URL) throw new Error('DATABASE_URL is not set');
+	client ??= drizzle(postgres(DATABASE_URL, { max: 10, onnotice: () => {} }), { schema });
+	return client;
+}
+
+/**
+ * Applies the migrations in drizzle/ once per process. A failure (database not up yet) is not
+ * cached, so the next request tries again.
+ */
+export function ensureMigrated(): Promise<void> {
+	migrated ??= migrate(connect(), { migrationsFolder: resolve(process.cwd(), 'drizzle') }).catch((e: unknown) => {
+		migrated = null;
+		throw e;
+	});
+	return migrated;
+}
+
+/** The migrated database. Throws when accounts are not enabled; check accountsEnabled first. */
+export async function db(): Promise<Db> {
+	await ensureMigrated();
+	return connect();
+}
