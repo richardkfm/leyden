@@ -184,11 +184,12 @@
 		margin-top: 8px;
 		font-size: 13px;
 	}
+	/* list-item keeps the disclosure triangle; padding gives the 44px touch height. */
 	summary {
 		cursor: pointer;
-		min-height: 44px;
-		display: flex;
-		align-items: center;
+		display: list-item;
+		padding: 12px 0;
+		line-height: 20px;
 	}
 	table {
 		border-collapse: collapse;
