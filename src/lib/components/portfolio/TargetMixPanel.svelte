@@ -32,7 +32,7 @@
 
 <div class="panel" data-testid="targetmix">
 	<div class="head">
-		<h2 class="serif">Even out: your mix against your target</h2>
+		<h2 class="serif">Your mix against your own target</h2>
 		<span class="sum" class:ok={sum === 100} data-testid="target-sum" role="status">
 			{sum === 100 ? 'Targets add up to 100%' : `Targets add up to ${sum}%. Adjust to 100%`}
 		</span>
