@@ -37,7 +37,16 @@ export const handle: Handle = async ({ event, resolve }) => {
 			logError('[auth] session lookup failed', e);
 		}
 	}
-	return resolve(event);
+	const response = await resolve(event);
+	// Pages for a signed-in user carry their handle: keep shared caches from storing them.
+	if (event.locals.user && !response.headers.has('cache-control')) {
+		try {
+			response.headers.set('cache-control', 'private, no-store');
+		} catch {
+			// Immutable headers (a proxied response): leave them.
+		}
+	}
+	return response;
 };
 
 // Replaces SvelteKit's default, which logs the full error: database errors carry their parameters.

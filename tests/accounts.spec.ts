@@ -304,6 +304,7 @@ test.describe('accounts', () => {
 		await expect(page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem')).toHaveCount(3);
 		await expect(page.getByText('Signed in, your portfolio is saved to your account')).toBeVisible();
 		await expect(page.getByText('nothing you enter is sent')).toHaveCount(0);
+		for (const path of ['/', '/portfolio']) expect((await page.request.get(path)).headers()['cache-control']).toBe('private, no-store');
 
 		await page.getByLabel('Add a stock or fund').selectOption('FLNC');
 		await page.getByLabel(/^Amount,/).fill('500');
