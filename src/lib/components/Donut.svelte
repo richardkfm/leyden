@@ -101,7 +101,7 @@
 		gap: 4px;
 	}
 	.legend button:focus-visible {
-		outline: 2px solid var(--accent);
+		outline: 2px solid var(--focus);
 	}
 	.legend i {
 		display: inline-block;

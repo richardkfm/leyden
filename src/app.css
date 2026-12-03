@@ -12,6 +12,8 @@
 	--night-hair: #2a3b4d;
 	--night-bar: #22344a;
 	--accent: #f59b5b;
+	/* Focus ring: navy on paper (12:1); the dark hero switches it to the accent. */
+	--focus: var(--navy);
 	--serif: 'Newsreader', Georgia, serif;
 	--sans: 'Libre Franklin', system-ui, sans-serif;
 }
@@ -88,8 +90,12 @@ a:hover {
 }
 
 :focus-visible {
-	outline: 2px solid var(--accent);
+	outline: 2px solid var(--focus);
 	outline-offset: 2px;
+}
+
+#map {
+	--focus: var(--accent);
 }
 
 .visually-hidden {
