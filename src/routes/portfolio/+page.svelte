@@ -1,17 +1,17 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
 	import Disclaimer from '#lib/components/Disclaimer.svelte';
-	import MockBadge from '#lib/components/MockBadge.svelte';
 	import HoldingsEditor, { type HoldingRow } from '#lib/components/portfolio/HoldingsEditor.svelte';
 	import HorizonSplit from '#lib/components/portfolio/HorizonSplit.svelte';
 	import LookThroughPanel from '#lib/components/portfolio/LookThroughPanel.svelte';
 	import RegionBars from '#lib/components/portfolio/RegionBars.svelte';
 	import TargetMixPanel from '#lib/components/portfolio/TargetMixPanel.svelte';
 	import { DEMO_CURRENCY, DEMO_HOLDINGS } from '#lib/demo.ts';
-	import { decodeFile, importSummary, parseBrokerCsv } from '#lib/domain/brokercsv.ts';
+	import { decodeFile, importSummary, NOT_IN_LIST, otherLabel, parseBrokerCsv } from '#lib/domain/brokercsv.ts';
 	import { addHolding, convertHoldings, removeHolding, setAmount } from '#lib/domain/holdings.ts';
 	import { horizon, lookThrough, perPersonW, type Area, type Currency, type Horizon } from '#lib/domain/lookthrough.ts';
 	import { compareMix, stepTarget, targetSum } from '#lib/domain/targetmix.ts';
+	import { HORIZON_LABELS, HORIZON_SHORT } from '#lib/domain/companies.ts';
 	import { formatMoney, formatShare } from '#lib/domain/units.ts';
 	import { MAX_AMOUNT } from '#lib/portfolio.ts';
 	import { own } from '#lib/own.ts';
@@ -82,19 +82,21 @@
 			: null
 	);
 
-	const BADGES: Record<Horizon | 'other', [string, string]> = {
-		quick: ['Quick winner', '#9A5B00'],
-		long: ['Long play', '#12324F'],
-		steady: ['Steady', '#5A5A5A'],
-		other: ['Not transition', '#6B6B6B']
+	// Neutral text colours: the labels describe projections and must not read as signals.
+	const BADGES: Record<Horizon | 'other', [string, string, string]> = {
+		quick: [HORIZON_LABELS.quick, HORIZON_SHORT.quick, '#12324F'],
+		long: [HORIZON_LABELS.long, HORIZON_SHORT.long, '#12324F'],
+		steady: [HORIZON_LABELS.steady, HORIZON_SHORT.steady, '#5A5A5A'],
+		other: [...NOT_IN_LIST, '#5A5A5A']
 	};
 	const rows: HoldingRow[] = $derived(
 		p.holdings.map((h) => {
 			const c = own(byTicker, h.ticker), s = own(data.snapshots, h.ticker);
-			const [badge, badgeCol] = BADGES[c && s ? horizon(s) : 'other'];
+			const [badge, badgeShort, badgeCol] = BADGES[c && s ? horizon(s) : 'other'];
 			return {
-				name: c ? c.name : h.label || 'Other holding',
+				name: c ? c.name : otherLabel(h.label),
 				badge,
+				badgeShort,
 				badgeCol,
 				share: lt.total ? formatShare(h.amount / lt.total) + ' of portfolio' : '',
 				amount: h.amount
@@ -147,14 +149,13 @@
 	<section class="intro" aria-labelledby="pf-title">
 		<div class="lede">
 			<p class="kicker">Your portfolio</p>
-			<h1 id="pf-title" class="serif">How much of the power shift do you own?</h1>
+			<h1 id="pf-title" class="serif page-title">How much of the power shift do you own?</h1>
 			<p class="serif sub">
 				Enter your holdings or import a broker file.
 				{#if data.user}Signed in, your portfolio is saved to your account, readable only by you.{:else}Everything stays in this
 					browser: nothing you enter is sent to Leyden's server.{/if}
 			</p>
 		</div>
-		<MockBadge show={data.market.mock} />
 	</section>
 	<Disclaimer />
 
@@ -164,7 +165,7 @@
 		{#if store.notice}<p class="meta warn" role="alert" data-testid="store-notice">{store.notice}</p>{/if}
 		<div class="cols">
 			<div class="col c1">
-				<LookThroughPanel {lt} currency={p.currency} {benchmark} />
+				<LookThroughPanel {lt} currency={p.currency} {benchmark} mock={data.market.mock} />
 			</div>
 			<div class="col c2">
 				<HoldingsEditor
@@ -254,11 +255,6 @@
 	.lede {
 		flex: 999 1 420px;
 		min-width: 0;
-	}
-	h1 {
-		font-size: clamp(28px, 3.4vw, 40px);
-		font-weight: 600;
-		line-height: 1.1;
 	}
 	.sub {
 		font-size: 17px;

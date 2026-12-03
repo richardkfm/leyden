@@ -21,6 +21,5 @@ export const C = {
 	track: '#ECE9E2',
 	up: '#1C6B3C',
 	down: '#B3261E',
-	quick: '#9A5B00',
 	muted: '#5A5A5A'
 };

@@ -58,7 +58,7 @@ src/
     scenario.ts           growth path, required rate, verdict, year the target is reached
     companies.ts          upside to analyst target, price change, consensus label, country filter
     lookthrough.ts        stake -> watts built, pipeline, storage; fund look-through
-    horizon.ts            quick winner / long play / steady labels
+    horizon.ts            projection labels (keys quick / long / steady)
     targetmix.ts          current mix against target mix
     ranking.ts            watts per EUR 1,000
     brokercsv.ts          broker CSV parsing
@@ -71,7 +71,7 @@ src/
     ranking.ts            public ranking from public accounts' saved portfolios
   lib/chart.ts            scales, ticks and SVG paths for the hand-written charts
   lib/format.ts           prices, percentages, dates
-  lib/components/         Globe, charts, SourceNote, Disclaimer, MockBadge
+  lib/components/         Globe, charts, SourceNote, Disclaimer, MockBanner
   routes/                 pages and endpoints
     /                     hero globe (?country=ISO numeric selects a country), #pace, #mix, #sources
     /companies            scatter and watchlist, ?country= filter
@@ -119,9 +119,12 @@ Rules that hold the design together:
   stake x attributable capacity; likewise for project pipeline and battery
   storage. Funds are looked through to their holdings by weight. Benchmark:
   11.2 TW / 8.2 billion people, about 1.4 kW each.
-- **Horizon labels:** quick winner = mean 12-month analyst target at least 15%
-  above the price; long play = projected gain to 2030 of 60% or more; otherwise
-  steady. Labels describe projections, not advice, and say so.
+- **Projection labels** (internal keys quick / long / steady): "Analyst target
+  ≥15% above price" = mean 12-month analyst target at least 15% above the price;
+  otherwise "2030 projection ≥60%" = projected gain to 2030 of 60% or more;
+  otherwise "Neither". Phones may use "Target +15%", "2030 +60%", "Neither".
+  Neutral wording and colours, so no label reads as a buy signal. Labels describe
+  projections, not advice, say so, and are defined next to their first use.
 - **Target mix:** five areas (solar, wind, batteries and storage, grid, builders
   and owners). Shows current share against target and the euro amount by area
   (never by stock) needed to match.
@@ -163,8 +166,8 @@ headlines, Libre Franklin for text.
   selected-country panel. Country data from a CSV in `/data` with a source
   column.
 - **Phase 2:** scenario chart, supply/demand charts, company pages.
-- **Phase 3:** portfolio (manual entry and broker CSV import, target mix, quick
-  winners vs. long plays, look-through watts).
+- **Phase 3:** portfolio (manual entry and broker CSV import, target mix, projection
+  labels, look-through watts).
 - **Phase 4:** accounts with email magic link, public/private switch, ranking by
   watts per EUR 1,000.
 

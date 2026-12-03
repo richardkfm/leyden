@@ -54,7 +54,7 @@
 		<!-- Drawn largest first, so small circles stay visible on top. -->
 		<g aria-hidden="true" class="dots">
 			{#each bySize as d (d.key)}
-				<circle cx={x(d.x)} cy={y(d.y)} r={radius(d)} fill={d.color} fill-opacity={hover?.key === d.key ? 0.95 : 0.6} stroke={hover?.key === d.key ? (focused === d.key ? 'var(--accent)' : '#121212') : '#FBFAF7'} stroke-width={focused === d.key ? 3 : 2} />
+				<circle cx={x(d.x)} cy={y(d.y)} r={radius(d)} fill={d.color} fill-opacity={hover?.key === d.key ? 0.95 : 0.6} stroke={hover?.key === d.key ? (focused === d.key ? 'var(--focus)' : '#121212') : '#FBFAF7'} stroke-width={focused === d.key ? 3 : 2} />
 			{/each}
 		</g>
 		<!-- Links in order of position, so Tab moves left to right; each has a tap area of at least 24px. -->

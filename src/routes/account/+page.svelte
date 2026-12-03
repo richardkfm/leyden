@@ -50,17 +50,17 @@
 <div class="page" data-hydrated={hydrated}>
 	<p class="kicker">Account</p>
 	{#if !data.enabled}
-		<h1 class="serif">Accounts</h1>
+		<h1 class="serif page-title">Accounts</h1>
 		<p class="lede" data-testid="accounts-off">Accounts are not set up on this server.</p>
 		<p class="meta">Your portfolio still works: it stays in this browser.</p>
 	{:else if !data.account}
-		<h1 class="serif">Sign in or create an account</h1>
+		<h1 class="serif page-title">Sign in or create an account</h1>
 		{#if data.deleted}<p role="status" data-testid="deleted">Your account and all its data have been deleted.</p>{/if}
 		<p class="lede">Sign in to save your portfolio across devices and to join the ranking.</p>
 		<SignInForm />
 	{:else}
 		{@const a = data.account}
-		<h1 class="serif">Signed in as <span data-testid="account-handle">{a.handle}</span></h1>
+		<h1 class="serif page-title">Signed in as <span data-testid="account-handle">{a.handle}</span></h1>
 		<div class="row">
 			<form method="post" action={resolve('/auth/signout')}>
 				<button class="btn light" type="submit">Sign out</button>
@@ -77,10 +77,15 @@
 				<button class="btn" class:dark={!a.isPublic} class:light={a.isPublic} name="public" value="0" aria-pressed={!a.isPublic}>Private</button>
 				<button class="btn" class:dark={a.isPublic} class:light={!a.isPublic} name="public" value="1" aria-pressed={a.isPublic}>Public</button>
 			</form>
-			<form method="post" action="?/mix" class="row">
-				<label class="check"><input type="checkbox" name="show_mix" checked={a.showMix} />Show my mix by area</label>
-				<button class="btn light" type="submit">Save</button>
-			</form>
+			{#if a.isPublic}
+				<!-- Saves on change, like the Private/Public buttons; without JavaScript the button below does it. -->
+				<form method="post" action="?/mix" class="row">
+					<label class="check">
+						<input type="checkbox" name="show_mix" checked={a.showMix} onchange={(e) => e.currentTarget.form?.requestSubmit()} />Show my mix by area
+					</label>
+					<noscript><button class="btn light" type="submit">Save mix setting</button></noscript>
+				</form>
+			{/if}
 			{#if form?.visibilityError}<p class="error" role="alert">{form.visibilityError}</p>{/if}
 			<p class="meta" data-testid="visibility-note">
 				{#if a.isPublic}
@@ -94,6 +99,7 @@
 		</section>
 
 		<section class="rule" aria-labelledby="name-h">
+			<p class="kicker">Your name</p>
 			<h2 id="name-h" class="serif">Public name</h2>
 			<form method="post" action="?/handle" class="row">
 				<label>
@@ -108,6 +114,7 @@
 		</section>
 
 		<section class="rule" aria-labelledby="saved-h">
+			<p class="kicker">Your portfolio</p>
 			<h2 id="saved-h" class="serif">Saved portfolio</h2>
 			<p data-testid="saved-status">
 				{#if a.unreadable}
@@ -132,6 +139,7 @@
 		</section>
 
 		<section class="rule" aria-labelledby="del-h">
+			<p class="kicker">Your data</p>
 			<h2 id="del-h" class="serif">Delete account</h2>
 			<p>Deletes your account, saved portfolio and sessions for good. The copy in this browser stays.</p>
 			<form method="post" action="?/delete" class="row">
@@ -147,16 +155,11 @@
 	.page {
 		max-width: 1200px;
 		margin: 0 auto;
-		padding: 28px 24px 0;
+		padding: 20px 24px 0;
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
 		align-items: flex-start;
-	}
-	h1 {
-		font-size: clamp(28px, 3.4vw, 38px);
-		font-weight: 600;
-		line-height: 1.1;
 	}
 	h2 {
 		font-size: clamp(22px, 2.6vw, 28px);
@@ -170,6 +173,9 @@
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
+	}
+	/* The rule spans the page as elsewhere; only the content keeps a reading measure. */
+	section > * {
 		max-width: 640px;
 	}
 	.lede {
@@ -190,7 +196,7 @@
 		display: block;
 		margin-top: 4px;
 		min-height: 44px;
-		font: 14px var(--sans);
+		font: 16px var(--sans);
 		border: 1px solid var(--ink);
 		border-radius: 3px;
 		padding: 0 10px;

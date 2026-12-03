@@ -34,6 +34,10 @@
 	const marketN = $derived(marketSourceNumber(data.sources));
 
 	const valuesFor = (key: LensKey) => all.flatMap((c) => (c.values[key] ? [c.values[key].value] : []));
+	// Layers with sourced data first; the ones without stay, muted and marked, after them.
+	const lensButtons = $derived(
+		LENSES.map((l) => ({ ...l, empty: valuesFor(l.key).length === 0 })).sort((a, b) => Number(a.empty) - Number(b.empty))
+	);
 	const lensValues = $derived(valuesFor(lensKey));
 	const hasData = $derived(lensValues.length > 0);
 	const dom = $derived(domain(lensValues, lens.log));
@@ -101,8 +105,17 @@
 				Spin the globe to see where demand is rising, what is built and what was added last year. Select a country for details.
 			</p>
 			<div class="lenses js-only" role="group" aria-label="Map layer">
-				{#each LENSES as l (l.key)}
-					<button class="btn" class:on={l.key === lensKey} aria-pressed={l.key === lensKey} onclick={() => (lensKey = l.key)}>{l.label}</button>
+				{#each lensButtons as l (l.key)}
+					<button
+						class="btn"
+						class:on={l.key === lensKey}
+						class:empty={l.empty}
+						aria-pressed={l.key === lensKey}
+						onclick={() => (lensKey = l.key)}
+					>
+						{l.label}
+						{#if l.empty}<span class="nd">No data yet</span>{/if}
+					</button>
 				{/each}
 			</div>
 			<div class="legend" data-testid="legend">
@@ -167,9 +180,14 @@
 
 	<PaceSection history={data.history} target={data.world.target} sources={data.sources} />
 
+	<p class="serif bridge" data-testid="portfolio-bridge">
+		How much of this do you own? <a href={resolve('/portfolio')}>Enter a portfolio</a>.
+		{data.user ? 'Signed in, it is saved to your account, readable only by you.' : 'Signed out, nothing leaves your browser.'}
+	</p>
+
 	<MixSection world={data.world} sources={data.sources} />
 
-	<section id="sources" aria-labelledby="sources-title">
+	<section id="sources" class="rule" aria-labelledby="sources-title">
 		<p class="kicker">Sources and methods</p>
 		<h2 id="sources-title" class="serif">Where the numbers come from</h2>
 		<p class="meta">
@@ -295,6 +313,18 @@
 		color: var(--night);
 		border-color: var(--night-ink);
 	}
+	.lenses .btn.empty {
+		color: var(--night-muted);
+		border-style: dashed;
+		border-color: var(--night-rule);
+		font-weight: 400;
+	}
+	.lenses .btn.empty.on {
+		color: var(--night);
+	}
+	.nd {
+		font-size: 11px;
+	}
 	.ramp {
 		height: 10px;
 		margin: 6px 0 4px;
@@ -392,11 +422,22 @@
 		text-decoration: none;
 	}
 
+	.bridge {
+		font-size: 19px;
+		padding: 0 0 32px;
+	}
+	.bridge a {
+		font-weight: 600;
+	}
+	/* The 3px rule spans the page, as on #pace and #mix; the text keeps a 760px measure. */
 	#sources {
-		padding: 48px 0 24px;
+		border-top-width: 3px;
+		padding: 20px 0 24px;
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
+	}
+	#sources > * {
 		max-width: 760px;
 	}
 	#sources h2 {

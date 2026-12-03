@@ -10,5 +10,5 @@ export const DEMO_HOLDINGS: readonly Holding[] = [
 	{ ticker: 'ORSTED', amount: 1200 },
 	{ ticker: '601012', amount: 800 },
 	{ ticker: '300750', amount: 800 },
-	{ ticker: OTHER, amount: 6000, label: 'World equity ETF (not transition)' }
+	{ ticker: OTHER, amount: 6000, label: 'World equity ETF' }
 ];

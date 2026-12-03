@@ -112,6 +112,15 @@ test.describe('accounts', () => {
 		const { handle } = await signIn(page);
 		expect(handle).toMatch(/^member_[a-z0-9]{6}$/);
 		await expect(page.getByTestId('header-handle')).toHaveText(handle);
+		// The handle is a 44px target and marks /account as the current page.
+		expect((await page.getByTestId('header-handle').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+		await expect(page.getByTestId('header-handle')).toHaveAttribute('aria-current', 'page');
+		// Section rules span the page, as the nav rule does; only the content keeps a measure.
+		const navW = (await page.getByRole('navigation', { name: 'Sections' }).boundingBox())!.width;
+		for (const s of await page.locator('main section').all()) expect((await s.boundingBox())!.width).toBeGreaterThan(navW - 2);
+		// Each section has a kicker above its heading.
+		await expect(page.locator('main section > .kicker')).toHaveCount(4);
+		await expect(page.getByLabel('Name', { exact: true })).toHaveCSS('font-size', '16px');
 
 		const cookie = (await page.context().cookies()).find((c) => c.name === 'leyden_session')!;
 		expect(cookie.httpOnly).toBe(true);
@@ -208,12 +217,14 @@ test.describe('accounts', () => {
 		await rename(page, pub);
 		await expect(page.getByRole('button', { name: 'Private' })).toHaveAttribute('aria-pressed', 'true');
 		await expect(page.getByTestId('visibility-note')).toContainText('You are not in the ranking');
+		await expect(page.getByLabel('Show my mix by area')).toHaveCount(0);
 		expect((await putPortfolio(page)).status()).toBe(200);
 		await page.getByRole('button', { name: 'Public' }).click();
 		await expect(page.getByRole('button', { name: 'Public' })).toHaveAttribute('aria-pressed', 'true');
 		await accountReady(page);
-		await page.getByLabel('Show my mix by area').check();
-		await page.getByRole('button', { name: 'Save', exact: true }).click();
+		// Saves on change, like the visibility buttons: there is no separate Save button.
+		await expect(page.getByRole('button', { name: 'Save', exact: true })).toHaveCount(0);
+		await page.getByLabel('Show my mix by area').click();
 		await expect(page.getByTestId('visibility-note')).toContainText(`You appear in the ranking as ${pub}, with your mix by area.`);
 
 		// A private user with a saved portfolio.
@@ -226,7 +237,7 @@ test.describe('accounts', () => {
 		await page.goto('/ranking');
 		await expect(page.getByTestId('ranking-table')).toContainText(pub);
 		await expect(page.getByTestId('you')).toContainText('Your value:');
-		await expect(page.getByTestId('mock-badge')).toBeVisible();
+		await expect(page.getByTestId('mock-banner')).toBeVisible();
 		await expect(page.getByTestId('disclaimer')).toBeVisible();
 		await expect(page.getByTestId('source-note')).toContainText('Built watts per €1,000');
 		const row = page.getByTestId('ranking-row').filter({ hasText: pub });

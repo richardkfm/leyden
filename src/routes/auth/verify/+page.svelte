@@ -11,7 +11,7 @@
 
 <div class="page">
 	<p class="kicker">Account</p>
-	<h1 class="serif">Confirm sign-in</h1>
+	<h1 class="serif page-title">Confirm sign-in</h1>
 	{#if !data.accountsEnabled}
 		<p data-testid="accounts-off">Accounts are not set up on this server.</p>
 	{:else if form?.error || !data.token}
@@ -31,16 +31,11 @@
 	.page {
 		max-width: 1200px;
 		margin: 0 auto;
-		padding: 28px 24px 0;
+		padding: 20px 24px 0;
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
 		align-items: flex-start;
-	}
-	h1 {
-		font-size: clamp(28px, 3.4vw, 38px);
-		font-weight: 600;
-		line-height: 1.1;
 	}
 	.lede {
 		font-family: var(--serif);

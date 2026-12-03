@@ -17,4 +17,5 @@ export const AREA_COLOUR: Record<Area, string> = {
 	own: '#12324F'
 };
 
-export const PRIVATE_MIX_COLOUR = '#DAD6CC';
+// A neutral mid grey, about 2:1 on paper, so the bar stays visible and reads as grey.
+export const PRIVATE_MIX_COLOUR = '#ABABAB';

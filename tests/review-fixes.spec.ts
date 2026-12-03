@@ -341,7 +341,7 @@ test('the three portfolio column headings line up on desktop', async ({ page, is
 	test.skip(isMobile, 'columns stack on phones');
 	await page.goto('/portfolio');
 	const tops = await Promise.all(
-		['Your look-through share', 'Holdings', 'Quick winners and long plays'].map(async (t) => (await page.getByText(t, { exact: true }).boundingBox())!.y)
+		['Your look-through share', 'Holdings', 'Analyst and 2030 projections'].map(async (t) => (await page.getByText(t, { exact: true }).boundingBox())!.y)
 	);
 	expect(Math.max(...tops) - Math.min(...tops)).toBeLessThan(2);
 });

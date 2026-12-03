@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Disclaimer from '#lib/components/Disclaimer.svelte';
-	import MockBadge from '#lib/components/MockBadge.svelte';
+	import MockBanner from '#lib/components/MockBanner.svelte';
 	import SourceNote from '#lib/components/SourceNote.svelte';
 	import { AREA_COLOUR, AREA_LABEL, PRIVATE_MIX_COLOUR } from '#lib/area-style.ts';
 	import { AREAS } from '#lib/domain/lookthrough.ts';
@@ -33,10 +33,10 @@
 	<div class="head">
 		<div>
 			<p class="kicker">Ranking</p>
-			<h1 class="serif">Most clean watts per €1,000 invested</h1>
+			<h1 class="serif page-title">Most clean watts per €1,000 invested</h1>
 		</div>
-		<MockBadge show={data.mock} />
 	</div>
+	<MockBanner show={data.mock} />
 	<p class="meta">
 		Ranks how much built clean capacity each euro owns, so no one's wealth is visible. Only public accounts with a saved
 		portfolio appear. Values use the market data shown on company pages{data.mock ? ', which is mock data for now' : ''}.
@@ -57,6 +57,11 @@
 					Your portfolio is private, so you are not in the ranking. <a href={resolve('/account')}>Change visibility</a>
 				{/if}
 			</p>
+		{:else}
+			<div class="join" data-testid="ranking-join">
+				<p>Sign in to join the ranking.</p>
+				<a class="btn dark" href={resolve('/account')}>Sign in</a>
+			</div>
 		{/if}
 
 		{#if data.count === 0}
@@ -104,7 +109,7 @@
 			</div>
 			<div class="legend">
 				{#each AREAS as a (a)}<span><i style:background={AREA_COLOUR[a]}></i>{AREA_LABEL[a]}</span>{/each}
-				<span>Gray bar: mix kept private</span>
+				<span><i style:background={PRIVATE_MIX_COLOUR}></i>Mix kept private</span>
 			</div>
 		{/if}
 	{/if}
@@ -116,7 +121,7 @@
 	.page {
 		max-width: 1200px;
 		margin: 0 auto;
-		padding: 28px 24px 0;
+		padding: 20px 24px 0;
 		display: flex;
 		flex-direction: column;
 		gap: 14px;
@@ -128,17 +133,24 @@
 		align-items: flex-end;
 		gap: 8px;
 	}
-	h1 {
-		font-size: clamp(26px, 3.2vw, 36px);
-		font-weight: 600;
-		line-height: 1.1;
-	}
 	.lede {
 		font-family: var(--serif);
 		font-size: 19px;
 	}
 	.you {
 		font-size: 14px;
+	}
+	.join {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 16px;
+		font-size: 14px;
+	}
+	.join .btn {
+		display: inline-flex;
+		align-items: center;
+		text-decoration: none;
 	}
 	.hist {
 		position: relative;

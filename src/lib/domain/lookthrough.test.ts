@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Company } from '../data.ts';
 import type { CompanySnapshot } from '../market.ts';
-import { convert, horizon, lookThrough, perPersonW, regionOf } from './lookthrough.ts';
+import { convert, fundCoverage, horizon, lookThrough, perPersonW, regionOf } from './lookthrough.ts';
 
 const perEur = { EUR: 1, USD: 1.25 };
 const co = (ticker: string, group: Company['group'], countries: string[]): Company => ({ ticker, name: ticker, exchange: 'X', currency: 'USD', group, role: '', countries, sourceId: 's' });
@@ -54,6 +54,23 @@ describe('lookThrough', () => {
 		const r = lookThrough([{ ticker: 'A', amount: -5 }, { ticker: 'A', amount: NaN }], 'EUR', companies, snaps, perEur);
 		expect(r.total).toBe(0);
 		expect(r.wattsPer1000Eur).toBe(0);
+	});
+});
+
+describe('fundCoverage', () => {
+	const fund = (holdings: { ticker: string; weight: number }[]) => ({ holdings, mix: {}, regions: {} });
+	it('sums the weights of holdings with market data', () => {
+		expect(fundCoverage(fund([{ ticker: 'A', weight: 0.2 }, { ticker: 'B', weight: 0.16 }, { ticker: 'Z', weight: 0.3 }]), { A: 1, B: 1 })).toBeCloseTo(0.36);
+	});
+	it('is 0 without known holdings and never above 1', () => {
+		expect(fundCoverage(fund([]), snaps)).toBe(0);
+		expect(fundCoverage(fund([{ ticker: 'constructor', weight: 0.5 }]), snaps)).toBe(0);
+		expect(fundCoverage(fund([{ ticker: 'A', weight: 0.7 }, { ticker: 'A', weight: 0.7 }]), snaps)).toBe(1);
+		expect(fundCoverage(fund([{ ticker: 'A', weight: -0.2 }, { ticker: 'A', weight: NaN }]), snaps)).toBe(0);
+	});
+	it('is reported once per fund held in the look-through', () => {
+		const r = lookThrough([{ ticker: 'F', amount: 500 }, { ticker: 'A', amount: 100 }, { ticker: 'F', amount: 500 }], 'EUR', companies, snaps, perEur);
+		expect(r.funds).toEqual([{ ticker: 'F', coverage: 0.5 }]);
 	});
 });
 

@@ -2,6 +2,8 @@
 	export interface HoldingRow {
 		name: string;
 		badge: string;
+		/** The badge on phones. */
+		badgeShort: string;
 		badgeCol: string;
 		share: string;
 		amount: number;
@@ -11,6 +13,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { parseMoneyInput } from '#lib/domain/brokercsv.ts';
+	import { HORIZON_DEFINITION } from '#lib/domain/companies.ts';
 	import { amountText, checkAmount, type AmountCheck } from '#lib/domain/holdings.ts';
 	import { OTHER, type Currency } from '#lib/domain/lookthrough.ts';
 	import { formatMoney } from '#lib/domain/units.ts';
@@ -111,7 +114,7 @@
 				<li class="row">
 					<span class="who">
 						<span class="serif name">{h.name}</span>
-						<span class="badge" style:color={h.badgeCol}>{h.badge}</span><span class="meta small">{h.share ? ` · ${h.share}` : ''}</span>
+						<span class="badge" style:color={h.badgeCol}><span class="label-long">{h.badge}</span><span class="label-short">{h.badgeShort}</span></span><span class="meta small">{h.share ? ` · ${h.share}` : ''}</span>
 					</span>
 					<input
 						type="text"
@@ -130,6 +133,10 @@
 				</li>
 			{/each}
 		</ul>
+		<p class="meta small notes" data-testid="not-in-list-note">
+			Only the companies and funds in Leyden's list are looked through. Anything else counts toward your total but adds 0 W.
+		</p>
+		<p class="meta small notes" data-testid="horizon-definition">{HORIZON_DEFINITION}</p>
 	{/if}
 
 	<div class="add rule" role="group" aria-label="Add a holding">
@@ -142,7 +149,7 @@
 				<optgroup label="Funds">
 					{#each funds as c (c.ticker)}<option value={c.ticker}>{c.name} ({c.ticker})</option>{/each}
 				</optgroup>
-				<option value={OTHER}>Other holding, not transition</option>
+				<option value={OTHER}>Other holding, counted as 0 W</option>
 			</select>
 		</label>
 		{#if addTicker === OTHER}
@@ -251,6 +258,9 @@
 		font-weight: 700;
 		letter-spacing: 0.04em;
 	}
+	.notes {
+		padding: 8px 0 4px;
+	}
 	.small {
 		font-size: 12px;
 	}
@@ -345,7 +355,7 @@
 		margin: 0;
 	}
 	.btn.file:focus-within {
-		outline: 2px solid var(--accent);
+		outline: 2px solid var(--focus);
 		outline-offset: 2px;
 	}
 	@media (max-width: 640px) {

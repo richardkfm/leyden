@@ -31,16 +31,16 @@
 <div class="shell">
 	<header>
 		<div class="strip">
-			<span>{data.today}</span>
-			<span>Open data. Informational only, not investment advice</span>
+			<span class="date">{data.today}</span>
+			<span><span class="wide">Open data.&nbsp;</span>Informational only<span class="wide">, not investment advice</span></span>
 			{#if data.user}
 				<form class="acct" method="post" action={resolve('/auth/signout')}>
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
-					<a href={resolve('/account')} data-testid="header-handle">{data.user.handle}</a> · <button type="submit">Sign out</button>
+					<a href={resolve('/account')} data-testid="header-handle" aria-current={current(resolve('/account'))}>{data.user.handle}</a> · <button type="submit">Sign out</button>
 				</form>
 			{:else}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
-				<a class="acct" href={resolve('/account')}>Sign in</a>
+				<a class="acct" href={resolve('/account')} aria-current={current(resolve('/account'))}>Sign in</a>
 			{/if}
 		</div>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
@@ -94,6 +94,17 @@
 	.acct a {
 		color: var(--ink);
 		text-decoration: none;
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+	}
+	a.acct {
+		text-decoration: none;
+	}
+	a.acct[aria-current='page'],
+	.acct a[aria-current='page'] {
+		text-decoration: underline;
+		text-underline-offset: 6px;
 	}
 	.acct button {
 		all: unset;
@@ -104,7 +115,7 @@
 		align-items: center;
 	}
 	.acct button:focus-visible {
-		outline: 2px solid var(--accent);
+		outline: 2px solid var(--focus);
 	}
 	.title {
 		display: block;
@@ -135,6 +146,19 @@
 	nav a[aria-current='page'] {
 		text-decoration: underline;
 		text-underline-offset: 6px;
+	}
+	/* Phones: the strip fits on one line, so the header leaves room for content. */
+	@media (max-width: 480px) {
+		header {
+			padding-top: 4px;
+		}
+		.date,
+		.wide {
+			display: none;
+		}
+		.title {
+			padding: 2px 0 8px;
+		}
 	}
 	footer {
 		margin-top: 56px;

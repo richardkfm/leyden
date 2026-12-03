@@ -20,7 +20,9 @@ test.beforeEach(async ({ page }) => {
 
 test('first visit starts empty with mock label, disclaimer and a demo button', async ({ page }) => {
 	await expect(page.getByRole('heading', { level: 1 })).toHaveText('How much of the power shift do you own?');
-	await expect(page.getByTestId('mock-badge')).toBeVisible();
+	await expect(page.getByTestId('lookthrough').getByTestId('mock-banner')).toContainText(
+		'Demo market data: prices, analyst targets and company capacity are generated, not real. Look-through results are illustrative until a real data provider is configured.'
+	);
 	await expect(page.getByTestId('disclaimer')).toBeVisible();
 	await expect(page.getByTestId('empty')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Load demo portfolio' })).toBeVisible();
@@ -37,10 +39,10 @@ test('demo portfolio fills the look-through panels', async ({ page }) => {
 	await expect(page.getByTestId('pipeline-w')).toHaveText(/^\d[\d.]* (W|kW|MW)$/);
 	await expect(page.getByTestId('storage-wh')).toHaveText(/^\d[\d.]* (Wh|kWh|MWh)$/);
 	await expect(page.getByTestId('benchmark-pct')).toHaveText(/^\d+% of 1\.\d\d kW$/);
-	await expect(page.getByTestId('horizon').getByRole('img')).toHaveAttribute('aria-label', /Not transition 39%/);
+	await expect(page.getByTestId('horizon').getByRole('img')).toHaveAttribute('aria-label', /Not in Leyden’s list 39%/);
 	await expect(page.getByTestId('regions').getByRole('listitem')).toHaveCount(5);
-	await expect(rows(page).last()).toContainText('World equity ETF (not transition)');
-	await expect(rows(page).last()).toContainText('Not transition');
+	await expect(rows(page).last()).toContainText('World equity ETF');
+	await expect(rows(page).last()).toContainText(/Not in Leyden's list: counted as 0 W|Not in list: 0 W/);
 });
 
 test('add, edit and remove holdings', async ({ page }) => {
@@ -102,10 +104,12 @@ test('broker CSV import: a good file', async ({ page }) => {
 test('broker CSV import: unknown names become holdings outside the transition', async ({ page }) => {
 	await importInput(page).setInputFiles(csv('broker.csv', 'Name,Value\n"Apple Inc","$1,000.00"\nVestas Wind Systems,"1,000.00"\nTotal,"2,000.00"\n'));
 	await expect(page.getByTestId('import-msg')).toHaveText(
-		'Imported 2 holdings: 1 recognised, 1 not recognised and counted as not transition. Converted at ECB reference rates: 1 row from USD. Left out: 1 total line.'
+		"Imported 2 holdings: 1 recognised, 1 not in Leyden's list and counted as 0 W. Converted at ECB reference rates: 1 row from USD. Left out: 1 total line."
 	);
-	await expect(rows(page).first()).toContainText('Apple Inc (not recognised)');
-	await expect(rows(page).first()).toContainText('Not transition');
+	await expect(rows(page).first()).toContainText('Apple Inc');
+	await expect(rows(page).first()).not.toContainText('not recognised');
+	await expect(rows(page).first()).toContainText(/Not in Leyden's list: counted as 0 W|Not in list: 0 W/);
+	await expect(page.getByTestId('not-in-list-note')).toContainText("Only the companies and funds in Leyden's list are looked through.");
 	// $1,000 at 1.0827 USD per euro is €923.62, so Vestas' €1,000 is 52% of the whole.
 	await expect(page.getByTestId('transition-share')).toHaveText('52%');
 });
@@ -129,7 +133,9 @@ test('target steppers move in steps of 5 and check the sum', async ({ page }) =>
 
 	await loadDemo(page);
 	// Amounts are by area, never by stock.
-	await expect(page.getByTestId('target-grid')).toContainText(/pts under, €[\d,]+ short/);
+	await expect(page.getByTestId('target-grid')).toContainText(/pts under, €[\d,]+ below your own target/);
+	await expect(page.getByTestId('targetmix')).not.toContainText(/ short|more than target/);
+	await expect(page.getByTestId('by-area')).toBeVisible();
 });
 
 test('portfolio and targets survive a reload', async ({ page }) => {

@@ -3,7 +3,15 @@ import type { Company, Group } from '../data.ts';
 import type { Consensus, CompanySnapshot, PricePoint } from '../market.ts';
 import type { Horizon } from './lookthrough.ts';
 
-export const HORIZON_LABELS: Record<Horizon, string> = { quick: 'Quick winner', long: 'Long play', steady: 'Steady' };
+// Neutral descriptions of what each projection label means, so none reads like a buy signal.
+export const HORIZON_LABELS: Record<Horizon, string> = { quick: 'Analyst target ≥15% above price', long: '2030 projection ≥60%', steady: 'Neither' };
+/** Short forms for narrow screens. */
+export const HORIZON_SHORT: Record<Horizon, string> = { quick: 'Target +15%', long: '2030 +60%', steady: 'Neither' };
+/** What the labels mean, shown next to their first use on each page. */
+export const HORIZON_DEFINITION =
+	'Analyst target ≥15% above price: the mean 12-month analyst target is at least 15% above today’s price. ' +
+	'2030 projection ≥60%: otherwise, a projected gain of 60% or more by 2030. Neither: the rest. ' +
+	'These describe projections, which are often wrong; they are not advice.';
 
 export const GROUP_LABELS: Record<Group, string> = {
 	own: 'Builders and owners',

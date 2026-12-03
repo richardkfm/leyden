@@ -3,12 +3,12 @@
 	import AnalystPanel from '#lib/components/AnalystPanel.svelte';
 	import BarList from '#lib/components/BarList.svelte';
 	import Disclaimer from '#lib/components/Disclaimer.svelte';
-	import MockBadge from '#lib/components/MockBadge.svelte';
+	import MockBanner from '#lib/components/MockBanner.svelte';
 	import PriceChart from '#lib/components/PriceChart.svelte';
 	import SourceNote from '#lib/components/SourceNote.svelte';
 	import { C, GROUP_COLORS } from '#lib/components/palette.ts';
-	import { GROUP_LABELS, HORIZON_LABELS, lastDays, RANGES, type RangeKey } from '#lib/domain/companies.ts';
-	import { AREAS, horizon, REGIONS } from '#lib/domain/lookthrough.ts';
+	import { GROUP_LABELS, HORIZON_DEFINITION, HORIZON_LABELS, lastDays, RANGES, type RangeKey } from '#lib/domain/companies.ts';
+	import { AREAS, fundCoverage, horizon, REGIONS } from '#lib/domain/lookthrough.ts';
 	import { num } from '#lib/format.ts';
 	import type { RegionKey } from '#lib/market.ts';
 
@@ -20,6 +20,8 @@
 	const series = $derived(lastDays(data.history, RANGES.find((r) => r.key === range)!.days));
 	const hz = $derived(horizon(s));
 	const pct = (v: number) => Math.round(v * 100) + '%';
+	// Look-through counts only the holdings among the companies Leyden lists.
+	const coverage = $derived(s.fund ? fundCoverage(s.fund, Object.fromEntries(data.holdings.filter((h) => h.listed).map((h) => [h.ticker, true]))) : 0);
 	const REGION_LABELS: Record<RegionKey, string> = { '156': 'China', '840': 'United States', EU: 'European Union', '356': 'India', R: 'Rest of world' };
 	const plan = $derived(
 		s.plan && {
@@ -46,8 +48,8 @@
 				<h1 id="co-title" class="serif">{co.name}</h1>
 				<p class="meta">{co.role}</p>
 			</div>
-			<MockBadge show={data.marketInfo.mock} />
 		</div>
+		<MockBanner show={data.marketInfo.mock} />
 
 		<div class="cols">
 			<div class="main">
@@ -68,12 +70,9 @@
 						{#if s.pipelineGw}<div><dt>Pipeline or backlog</dt><dd>{num(s.pipelineGw, 1)} GW</dd></div>{/if}
 						{#if s.storageGwhPerYear}<div><dt>Storage a year</dt><dd>{num(s.storageGwhPerYear, 1)} GWh</dd></div>{/if}
 					{/if}
-					<div><dt>Horizon</dt><dd>{HORIZON_LABELS[hz]}</dd></div>
+					<div><dt>Projection label</dt><dd>{HORIZON_LABELS[hz]}</dd></div>
 				</dl>
-				<p class="meta">
-					Horizon labels describe projections, not advice: quick winner means the mean 12-month analyst target is at least 15%
-					above the price; long play means a projected gain to 2030 of 60% or more; otherwise steady.
-				</p>
+				<p class="meta" data-testid="horizon-definition">{HORIZON_DEFINITION}</p>
 			</div>
 
 			<aside class="side">
@@ -89,6 +88,7 @@
 								</li>
 							{/each}
 						</ul>
+						<p class="meta" data-testid="fund-coverage">Looked through: {pct(coverage)} of {co.ticker}'s weight; the rest is not counted.</p>
 					</div>
 					<div>
 						<p class="kicker">By area</p>

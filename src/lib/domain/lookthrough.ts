@@ -1,7 +1,7 @@
 // Look-through watts: a holder's share of the clean capacity the companies they own build.
 // Pure functions, used in the browser (signed-out portfolios) and on the server (ranking).
 import type { Company, Group } from '../data.ts';
-import type { CompanySnapshot, RegionKey } from '../market.ts';
+import type { CompanySnapshot, FundLookThrough, RegionKey } from '../market.ts';
 import { own } from '../own.ts';
 
 export type Currency = 'EUR' | 'USD';
@@ -37,8 +37,8 @@ export function convert(amount: number, from: string, to: string, perEur: Record
 }
 
 /**
- * Quick winner: mean 12-month analyst target at least 15% above the price.
- * Long play: projected gain to 2030 of 60% or more. Otherwise steady.
+ * quick ("Analyst target ≥15% above price"): mean 12-month analyst target at least 15% above the price.
+ * long ("2030 projection ≥60%"): otherwise, a projected gain to 2030 of 60% or more. Otherwise steady ("Neither").
  * These describe projections, which are often wrong; they are not advice.
  */
 export function horizon(s: CompanySnapshot): Horizon {
@@ -64,6 +64,18 @@ export interface LookThrough {
 	byHorizon: Record<Horizon | 'other', number>;
 	/** Built watts per 1,000 euros of the whole portfolio. The ranking measure. */
 	wattsPer1000Eur: number;
+	/** Each fund held, once, with the share of its weight that is looked through (0..1). */
+	funds: { ticker: string; coverage: number }[];
+}
+
+/**
+ * Share of a fund's weight that look-through counts: the weights of its holdings that have
+ * market data (`known`), 0..1. The rest of the fund adds no watts.
+ */
+export function fundCoverage(fund: FundLookThrough, known: Record<string, unknown>): number {
+	let w = 0;
+	for (const { ticker, weight } of fund.holdings) if (own(known, ticker) && Number.isFinite(weight) && weight > 0) w += weight;
+	return Math.min(1, w);
 }
 
 export function lookThrough(
@@ -78,7 +90,8 @@ export function lookThrough(
 		byArea: { sol: 0, win: 0, sto: 0, grid: 0, own: 0 },
 		regions: { '156': 0, '840': 0, EU: 0, '356': 0, R: 0 },
 		byHorizon: { quick: 0, long: 0, steady: 0, other: 0 },
-		wattsPer1000Eur: 0
+		wattsPer1000Eur: 0,
+		funds: []
 	};
 	const regionAmt: Record<RegionKey, number> = { '156': 0, '840': 0, EU: 0, '356': 0, R: 0 };
 
@@ -107,6 +120,7 @@ export function lookThrough(
 			}
 			for (const a of AREAS) res.byArea[a] += amount * (s.fund.mix[a] ?? 0);
 			for (const r of REGIONS) regionAmt[r] += amount * (s.fund.regions[r] ?? 0);
+			if (!res.funds.some((f) => f.ticker === h.ticker)) res.funds.push({ ticker: h.ticker, coverage: fundCoverage(s.fund, snaps) });
 		} else {
 			stake(s, usd);
 			if (c.group !== 'fund') res.byArea[c.group] += amount;

@@ -105,7 +105,7 @@ test.describe('companies list', () => {
 		await page.goto('/companies');
 		await expect(page.getByTestId('scatter')).toBeVisible();
 		await expect(page.getByTestId('watchlist').getByRole('link')).toHaveCount(COMPANIES.length);
-		await expect(page.getByTestId('mock-badge')).toBeVisible();
+		await expect(page.getByTestId('mock-banner')).toBeVisible();
 		await expect(page.getByTestId('disclaimer')).toBeVisible();
 		await expect(page.getByTestId('source-note').first()).toContainText('mock market data');
 		await expect(page.getByTestId('source-note').first().locator('a').first()).toHaveAttribute('href', /\/#src-\d+$/);
@@ -135,7 +135,7 @@ test.describe('company pages', () => {
 			expect(res?.status()).toBe(200);
 			await expect(page.getByRole('heading', { level: 1 })).toHaveText(c.name);
 			await expect(page.getByTestId('price-chart')).toBeVisible();
-			await expect(page.getByTestId('mock-badge')).toBeVisible();
+			await expect(page.getByTestId('mock-banner')).toBeVisible();
 			await expect(page.getByTestId('disclaimer')).toBeVisible();
 			await expect(page.getByTestId(c.group === 'fund' ? 'fund-holdings' : 'ratings')).toBeVisible();
 			if (c.group === 'fund') await expect(page.getByTestId('ratings')).toHaveCount(0);
