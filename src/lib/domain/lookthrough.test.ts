@@ -16,6 +16,11 @@ const snaps = {
 };
 
 describe('lookThrough', () => {
+	it('treats tickers that are Object.prototype keys as holdings outside the transition', () => {
+		const r = lookThrough([{ ticker: 'constructor', amount: 100 }, { ticker: 'toString', amount: 50 }], 'EUR', companies, snaps, perEur);
+		expect(r.byHorizon.other).toBe(150);
+		expect(r.transition).toBe(0);
+	});
 	it('owns a share of capacity in proportion to the stake', () => {
 		// $1,250 of a $10 bn company with 20 GW: 1.25e-7 x 20e9 W = 2,500 W.
 		const r = lookThrough([{ ticker: 'A', amount: 1000 }], 'EUR', companies, snaps, perEur);

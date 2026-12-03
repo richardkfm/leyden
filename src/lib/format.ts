@@ -6,6 +6,21 @@ export function money(v: number, currency: string): string {
 	return new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v);
 }
 
+/**
+ * Short axis labels for prices: "DKK 500", "$12.5", "₩400k". All labels get the same number of decimals, and only as
+ * many as the ticks need; values from 10,000 up are compact.
+ */
+export function axisMoney(ticks: number[], currency: string): string[] {
+	const decimals = (v: number) => [0, 1, 2].find((d) => Math.abs(v * 10 ** d - Math.round(v * 10 ** d)) < 1e-6) ?? 2;
+	const plain = ticks.filter((t) => Math.abs(t) < 10_000);
+	const d = Math.max(0, ...plain.map(decimals));
+	return ticks.map((t) =>
+		Math.abs(t) >= 10_000
+			? new Intl.NumberFormat('en-US', { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 2 }).format(t).replace(/K$/, 'k')
+			: new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: d, maximumFractionDigits: d }).format(t)
+	);
+}
+
 /** Percentage with a sign, e.g. "+12.3%", "-4.0%". */
 export function signedPct(v: number, digits = 1): string {
 	const s = v.toFixed(digits);

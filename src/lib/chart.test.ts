@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arcPath, linear, linePath, nearestIndex, niceTicks, thin } from './chart.ts';
+import { arcPath, innerTicks, linear, linePath, nearestIndex, niceTicks, thin, ticksUpTo } from './chart.ts';
 
 describe('linear', () => {
 	it('maps the domain onto the range, inverted axes included', () => {
@@ -28,6 +28,23 @@ describe('niceTicks', () => {
 	});
 	it('returns the single value for an empty range', () => {
 		expect(niceTicks(2, 2)).toEqual([2]);
+	});
+});
+
+describe('ticksUpTo', () => {
+	it('ends at the first round value above the top', () => {
+		expect(ticksUpTo(11.2 * 1.03)).toEqual([0, 3, 6, 9, 12]);
+		expect(ticksUpTo(100)).toEqual([0, 25, 50, 75, 100]);
+		expect(ticksUpTo(0.42)).toEqual([0, 0.1, 0.2, 0.3, 0.4, 0.5]);
+		expect(ticksUpTo(0)).toEqual([0]);
+	});
+});
+
+describe('innerTicks', () => {
+	it('keeps only round ticks inside the domain', () => {
+		const t = innerTicks(515 * 0.97, 590 * 1.03, 6);
+		expect(t).toEqual([500, 525, 550, 575, 600]);
+		expect(innerTicks(99.2, 100.1).length).toBeGreaterThanOrEqual(2);
 	});
 });
 

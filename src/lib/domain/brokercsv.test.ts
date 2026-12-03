@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_HOLDINGS } from '../portfolio.ts';
-import { detectSeparator, matchCompany, parseAmount, parseBrokerCsv } from './brokercsv.ts';
+import { amountHeaderRank, decodeFile, detectSeparator, importSummary, matchCompany, parseAmount, parseBrokerCsv, parseMoneyInput, type BrokerImport } from './brokercsv.ts';
 
 const companies = [
 	{ ticker: 'NEE', name: 'NextEra Energy' },
@@ -37,6 +37,25 @@ describe('parseAmount', () => {
 	});
 	it.each(['', 'abc', 'Vestas', '1,2,3', '03.12.2026', '2026-12-03', '1.2.3,4', '.5', 'EUR'])('rejects %j', (raw) => {
 		expect(parseAmount(raw, 'us')).toBeNull();
+	});
+});
+
+describe('parseMoneyInput', () => {
+	it.each([
+		['12,5', 12.5],
+		['12.5', 12.5],
+		['1.234,56', 1234.56],
+		['1,234.56', 1234.56],
+		['1,234', 1234],
+		['1.234', 1234],
+		[' 1500 ', 1500],
+		['0,001', 0.001],
+		['-3', -3]
+	] as const)('%j is %d', (raw, n) => {
+		expect(parseMoneyInput(raw)).toBeCloseTo(n, 9);
+	});
+	it.each(['', '  ', 'abc', '1,2,3', '12..5', '1e5'])('rejects %j', (raw) => {
+		expect(parseMoneyInput(raw)).toBeNull();
 	});
 });
 
@@ -111,7 +130,7 @@ describe('parseBrokerCsv', () => {
 	it('skips total lines and lines without a name or a positive amount, and counts them', () => {
 		const r = parseBrokerCsv('Total;9999\n;1000\nVWS;0\nVWS;-5\nNEE;abc\nnotes only\n\nNEE;100', companies);
 		expect(r.holdings).toEqual([{ ticker: 'NEE', amount: 100 }]);
-		expect(r.skipped).toBe(6);
+		expect(r).toMatchObject({ totals: 1, skipped: 3, notPositive: 2 });
 	});
 	it('returns nothing for a file without data', () => {
 		for (const t of ['', '\n\n', 'hello world\nno numbers here', '\u0000\u0001binary\u0002', 'Ticker;Amount\n']) {
@@ -126,6 +145,83 @@ describe('parseBrokerCsv', () => {
 		const r = parseBrokerCsv(csv, companies);
 		expect(r.holdings).toHaveLength(MAX_HOLDINGS);
 		expect(r.notRecognised).toBe(MAX_HOLDINGS);
-		expect(r.skipped).toBe(5);
+		expect(r).toMatchObject({ overLimit: 5, skipped: 0 });
+	});
+	it('imports the current value from a Fidelity export, not gains or cost', () => {
+		const csv =
+			'Account Number,Account Name,Symbol,Description,Quantity,Last Price,Last Price Change,Current Value,Today\'s Gain/Loss Dollar,Today\'s Gain/Loss Percent,Total Gain/Loss Dollar,Total Gain/Loss Percent,Percent Of Account,Cost Basis Total,Average Cost Basis,Type\n' +
+			'Z12345678,Individual,NEE,NEXTERA ENERGY INC COM,20,$75.00,+$0.50,$1500.00,+$10.00,+0.67%,+$300.00,+25.00%,50.00%,$1200.00,$60.00,Cash\n';
+		expect(parseBrokerCsv(csv, companies).holdings).toEqual([{ ticker: 'NEE', amount: 1500 }]);
+	});
+	it.each([
+		['Market value', 0],
+		['Current Value', 0],
+		['Kurswert', 0],
+		['Value in EUR', 1],
+		['Value', 2],
+		['Total', 2],
+		['Cost Basis Total', null],
+		['Total Gain/Loss Dollar', null],
+		['P/L', null],
+		['Value %', null],
+		['Price', null]
+	])('ranks the header %j as %s', (h, rank) => {
+		expect(amountHeaderRank(h)).toBe(rank);
+	});
+	it('prefers market value over a plain total wherever the columns are', () => {
+		const csv = 'Name;Market value;Total\nVestas;1.000,00;2.000,00\n';
+		expect(parseBrokerCsv(csv, companies).holdings).toEqual([{ ticker: 'VWS', amount: 1000 }]);
+	});
+	it('without a header does not read numbers as names', () => {
+		const withByd = [...companies, { ticker: '1211', name: 'BYD Company' }];
+		const r = parseBrokerCsv('Some ETF;1211;45,20;54.772,40', withByd);
+		expect(r.holdings).toEqual([{ ticker: 'OTHER', amount: 54772.4, label: 'Some ETF (not recognised)' }]);
+	});
+	it('does not match on a ticker when the name in the same row says otherwise', () => {
+		const r = parseBrokerCsv('Symbol,Description,Value\nENR,ENERGIZER HOLDINGS INC,1500\nENR,SIEMENS ENERGY AG,700\nVWS,,300\n', companies);
+		expect(r.holdings).toEqual([
+			{ ticker: 'OTHER', amount: 1500, label: 'ENERGIZER HOLDINGS INC (not recognised)' },
+			{ ticker: 'ENR', amount: 700 },
+			{ ticker: 'VWS', amount: 300 }
+		]);
+	});
+	it('still matches a ticker next to an ISIN', () => {
+		expect(parseBrokerCsv('ISIN;Ticker;Value\nDK0061539921;VWS;100\n', companies).holdings).toEqual([{ ticker: 'VWS', amount: 100 }]);
+	});
+	it('counts rows that are zero or over the limit apart from other skipped rows', () => {
+		const r = parseBrokerCsv('VWS;0\nNEE;5000000000\nnotes only\nICLN;10\nICLN;20', companies);
+		expect(r).toMatchObject({ recognised: 1, notPositive: 1, overCap: 1, skipped: 1, merged: 1 });
+		expect(r.holdings).toEqual([{ ticker: 'ICLN', amount: 30 }]);
+	});
+});
+
+describe('decodeFile', () => {
+	const bytes = (...b: number[]) => new Uint8Array(b);
+	it('reads UTF-8, with or without a byte order mark', () => {
+		expect(decodeFile(new TextEncoder().encode('Ørsted;10'))).toBe('Ørsted;10');
+		expect(decodeFile(bytes(0xef, 0xbb, 0xbf, 0x41))).toBe('A');
+	});
+	it('reads UTF-16 with a byte order mark', () => {
+		expect(decodeFile(bytes(0xff, 0xfe, 0xd8, 0x00, 0x3b, 0x00))).toBe('Ø;');
+		expect(decodeFile(bytes(0xfe, 0xff, 0x00, 0xd8, 0x00, 0x3b))).toBe('Ø;');
+	});
+	it('falls back to Windows-1252 for bytes that are not UTF-8', () => {
+		expect(decodeFile(bytes(0xd8, 0x72, 0x73, 0x74, 0x65, 0x64, 0x3b, 0x80))).toBe('Ørsted;€');
+	});
+});
+
+describe('importSummary', () => {
+	const base: BrokerImport = { holdings: [], recognised: 0, notRecognised: 0, merged: 0, capped: 0, notPositive: 0, overCap: 0, overLimit: 0, totals: 0, skipped: 0 };
+	const h = { ticker: 'VWS', amount: 1 };
+	it('uses the singular for one holding and adds up', () => {
+		expect(importSummary({ ...base, holdings: [h], recognised: 1 }, '€1,000,000,000')).toBe('Imported 1 holding: 1 recognised.');
+		expect(importSummary({ ...base, holdings: [h, h, h], recognised: 2, notRecognised: 1, merged: 1 }, '€1')).toBe(
+			'Imported 3 holdings: 2 recognised, 1 not recognised and counted as not transition. 1 row was added to a holding of the same company listed earlier.'
+		);
+	});
+	it('says which rows were left out and why', () => {
+		expect(importSummary({ ...base, notPositive: 2, overCap: 1, skipped: 1 }, '€1,000,000,000')).toBe(
+			'No rows with a name and an amount above zero were found. Nothing was changed. Left out: 2 rows with an amount of zero or less, 1 row over the limit of €1,000,000,000 per holding, 1 line without a name and an amount.'
+		);
 	});
 });

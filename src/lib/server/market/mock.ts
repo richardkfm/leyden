@@ -26,6 +26,20 @@ const PRICE_LEVEL: Record<string, [number, number]> = {
 	USD: [10, 250], EUR: [10, 120], DKK: [60, 900], CNY: [12, 280], HKD: [8, 120], INR: [500, 2000], KRW: [200_000, 450_000]
 };
 
+/**
+ * Mock fundamentals per dollar of market value, as [low, high]: W of capacity (built for owners, yearly shipments for
+ * makers) and Wh of storage shipped a year. Rough real-world levels: utilities 0.2 to 0.4 W per dollar, module and
+ * turbine makers 1 to 3 W (kept to the lower part, as yearly shipments are not capacity owned), storage makers 1 to 3 Wh a year.
+ */
+export const FUNDAMENTALS_PER_USD: Record<Company['group'], { w: [number, number]; wh: [number, number] }> = {
+	own: { w: [0.2, 0.4], wh: [0, 0.02] },
+	sol: { w: [1, 2], wh: [0, 0] },
+	win: { w: [1, 1.5], wh: [0, 0] },
+	sto: { w: [0, 0], wh: [1, 3] },
+	grid: { w: [0, 0], wh: [0, 0] },
+	fund: { w: [0, 0], wh: [0, 0] }
+};
+
 const FUNDS: Record<string, FundLookThrough> = {
 	ICLN: {
 		holdings: [{ ticker: 'FSLR', weight: 0.08 }, { ticker: 'IBE', weight: 0.07 }, { ticker: 'VWS', weight: 0.05 }, { ticker: 'ENR', weight: 0.05 }, { ticker: 'ORSTED', weight: 0.04 }, { ticker: '300274', weight: 0.04 }, { ticker: 'NEE', weight: 0.03 }],
@@ -72,10 +86,13 @@ export class MockProvider implements MarketDataProvider {
 		const price = closes[closes.length - 1];
 		const r = seeded('fund:' + c.ticker);
 		const g = c.group;
-		const cap = g === 'own' ? between(r, 10, 160) : g === 'sol' ? between(r, 2, 30) : g === 'win' ? between(r, 6, 80) : g === 'sto' ? between(r, 3, 160) : g === 'grid' ? between(r, 15, 40) : between(r, 2, 4);
-		const builtGw = g === 'own' ? between(r, 10, 40) : g === 'sol' ? between(r, 10, 90) : g === 'win' ? between(r, 5, 60) : 0;
-		const pipelineGw = g === 'fund' ? 0 : g === 'sto' || g === 'grid' ? between(r, 0, 10) : between(r, 5, 100);
-		const storage = g === 'sto' ? between(r, 10, 120) : g === 'own' ? between(r, 0, 3) : 0;
+		const cap = g === 'own' ? between(r, 10, 160) : g === 'sol' ? between(r, 2, 30) : g === 'win' ? between(r, 6, 40) : g === 'sto' ? between(r, 3, 160) : g === 'grid' ? between(r, 15, 40) : between(r, 2, 4);
+		// Fundamentals scale with market value, so a stake buys a plausible share (see FUNDAMENTALS_PER_USD).
+		const [wLo, wHi] = FUNDAMENTALS_PER_USD[g].w;
+		const builtGw = cap * between(r, wLo, wHi);
+		const pipelineGw = g === 'fund' ? 0 : g === 'sto' || g === 'grid' ? between(r, 0, 10) : builtGw * between(r, 0.6, 1.8);
+		const [sLo, sHi] = FUNDAMENTALS_PER_USD[g].wh;
+		const storage = cap * between(r, sLo, sHi);
 		const n = Math.floor(between(r, 6, 36));
 		const buy = Math.floor(n * between(r, 0.3, 0.8));
 		const sell = Math.floor((n - buy) * r() * 0.5);

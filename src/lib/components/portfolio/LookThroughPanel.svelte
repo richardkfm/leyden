@@ -90,4 +90,13 @@
 		font-size: 11px;
 		padding: 0 1px;
 	}
+	/* A tap area of at least 24px around the footnote number, without moving the text. */
+	sup a {
+		position: relative;
+	}
+	sup a::after {
+		content: '';
+		position: absolute;
+		inset: -6px -9px;
+	}
 </style>

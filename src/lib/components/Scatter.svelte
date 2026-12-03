@@ -30,10 +30,12 @@
 	const y = $derived(linear([yTicks[0], yTicks[yTicks.length - 1]], [h - m.b, m.t]));
 	const maxR = $derived(w < 480 ? 18 : 26);
 	const k = $derived(maxR / Math.sqrt(Math.max(1e-9, ...dots.map((d) => d.size))));
-	// Largest first, so small circles stay on top and can be pointed at.
-	const sorted = $derived([...dots].sort((a, b) => b.size - a.size));
+	const radius = (d: Dot) => Math.max(5, Math.sqrt(d.size) * k);
+	const bySize = $derived([...dots].sort((a, b) => b.size - a.size));
+	const byX = $derived([...dots].sort((a, b) => a.x - b.x || b.y - a.y));
 
 	let hover: Dot | null = $state(null);
+	let focused: string | null = $state(null);
 	const line = (d: Dot) => `${d.name}: ${d.x.toFixed(1)} GW pipeline, ${signedPct(d.y, 0)} to mean target, $${d.size.toFixed(1)} bn market value`;
 </script>
 
@@ -49,12 +51,27 @@
 		{/each}
 		<text x={(m.l + w - m.r) / 2} y={h - 6} class="axis" text-anchor="middle">Project pipeline or order backlog, GW</text>
 		<text x={m.l} y="12" class="axis">Upside to mean analyst target</text>
-		{#each sorted as d (d.key)}
-			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the page passes resolved hrefs -->
-			<a href={d.href} aria-label={line(d)} onpointerenter={() => (hover = d)} onpointerleave={() => (hover = null)} onfocus={() => (hover = d)} onblur={() => (hover = null)}>
-				<circle cx={x(d.x)} cy={y(d.y)} r={Math.max(5, Math.sqrt(d.size) * k)} fill={d.color} fill-opacity={hover?.key === d.key ? 0.95 : 0.6} stroke={hover?.key === d.key ? '#121212' : '#FBFAF7'} stroke-width="2" />
+		<!-- Drawn largest first, so small circles stay visible on top. -->
+		<g aria-hidden="true" class="dots">
+			{#each bySize as d (d.key)}
+				<circle cx={x(d.x)} cy={y(d.y)} r={radius(d)} fill={d.color} fill-opacity={hover?.key === d.key ? 0.95 : 0.6} stroke={hover?.key === d.key ? (focused === d.key ? 'var(--accent)' : '#121212') : '#FBFAF7'} stroke-width={focused === d.key ? 3 : 2} />
+			{/each}
+		</g>
+		<!-- Links in order of position, so Tab moves left to right; each has a tap area of at least 24px. -->
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- the page passes resolved hrefs -->
+		{#each byX as d (d.key)}
+			<a
+				href={d.href}
+				aria-label={line(d)}
+				onpointerenter={() => (hover = d)}
+				onpointerleave={() => (hover = null)}
+				onfocus={() => ((hover = d), (focused = d.key))}
+				onblur={() => ((hover = null), (focused = null))}
+			>
+				<circle class="hit" cx={x(d.x)} cy={y(d.y)} r={Math.max(12, radius(d))} />
 			</a>
 		{/each}
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 	</svg>
 </div>
 
@@ -81,8 +98,11 @@
 	a:focus-visible {
 		outline: none;
 	}
-	a:focus-visible circle {
-		stroke: var(--accent);
-		stroke-width: 3;
+	.dots {
+		pointer-events: none;
+	}
+	.hit {
+		fill: transparent;
+		pointer-events: all;
 	}
 </style>

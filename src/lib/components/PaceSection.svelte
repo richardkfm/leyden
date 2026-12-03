@@ -28,10 +28,11 @@
 	<div class="copy">
 		<p class="kicker">Scenario</p>
 		<h2 id="pace-title" class="serif">How fast does capacity have to grow?</h2>
-		<p class="serif lede">Capacity grew {(lastGrowth * 100).toFixed(1)}% in {base.year}. Move the slider to test other rates.</p>
-		<label for="rate" class="rate-label">Annual growth, {base.year + 1}–{target.year}: <span class="serif big" data-testid="rate-value">{shown.toFixed(1)}%</span></label>
+		<p class="serif lede">Capacity grew {(lastGrowth * 100).toFixed(1)}% in {base.year}. <span class="js-only">Move the slider to test other rates.</span></p>
+		<label for="rate" class="rate-label js-only">Annual growth, {base.year + 1}–{target.year}: <span class="serif big" data-testid="rate-value">{shown.toFixed(1)}%</span></label>
 		<input
 			id="rate"
+			class="js-only"
 			type="range"
 			min="0"
 			max="30"

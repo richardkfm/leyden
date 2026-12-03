@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { linear, linePath, niceTicks } from '#lib/chart.ts';
+	import { linear, linePath, ticksUpTo } from '#lib/chart.ts';
 	import { project, type Point } from '#lib/domain/scenario.ts';
 	import { C } from './palette.ts';
 
@@ -24,7 +24,8 @@
 	const first = $derived(history[0].year);
 	const proj = $derived(project(base, rate, target.year));
 	const need = $derived(project(base, required, target.year));
-	const yTicks = $derived(niceTicks(0, target.value * 1.1, 5));
+	// The axis ends at the first round value just above the target and the data (12 TW for 11.2 TW), so the curves use the height.
+	const yTicks = $derived(ticksUpTo(Math.max(target.value, ...history.map((p) => p.value)) * 1.03));
 	const yMax = $derived(yTicks[yTicks.length - 1]);
 	const x = $derived(linear([first, target.year], [m.l, w - m.r]));
 	const y = $derived(linear([0, yMax], [h - m.b, m.t]));
@@ -49,6 +50,10 @@
 		const yr = Math.round(first + ((px - m.l) / (w - m.l - m.r)) * (target.year - first));
 		hy = Math.min(target.year, Math.max(first, yr));
 	}
+	// A tap on a phone ends with pointerleave; keep its value on screen until the next tap.
+	function leave(e: PointerEvent) {
+		if (e.pointerType !== 'touch') hy = null;
+	}
 	function key(e: KeyboardEvent) {
 		const cur = hy ?? base.year;
 		const next = { ArrowLeft: cur - 1, ArrowRight: cur + 1, Home: first, End: target.year }[e.key];
@@ -69,7 +74,7 @@
 	);
 </script>
 
-<p class="readout" aria-live="polite" data-testid="scenario-readout"><strong>{readout}</strong></p>
+<p class="readout js-only" aria-live="polite" data-testid="scenario-readout"><strong>{readout}</strong></p>
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a focusable group the keyboard can explore, with a live readout above) -->
 <div
 	class="frame"
@@ -80,7 +85,7 @@
 	onkeydown={key}
 	onblur={() => (hy = null)}
 >
-	<svg viewBox="0 0 {w} {h}" role="img" aria-label={summary} onpointermove={move} onpointerleave={() => (hy = null)} data-testid="scenario-chart">
+	<svg viewBox="0 0 {w} {h}" role="img" aria-label={summary} onpointerdown={move} onpointermove={move} onpointerleave={leave} data-testid="scenario-chart">
 		<defs>
 			<clipPath id="{uid}-clip"><rect x={m.l - 4} y={m.t - 4} width={w - m.l - m.r + 8} height={h - m.t - m.b + 8} /></clipPath>
 		</defs>
@@ -179,11 +184,12 @@
 		margin-top: 8px;
 		font-size: 13px;
 	}
+	/* list-item keeps the disclosure triangle; padding gives the 44px touch height. */
 	summary {
 		cursor: pointer;
-		min-height: 44px;
-		display: flex;
-		align-items: center;
+		display: list-item;
+		padding: 12px 0;
+		line-height: 20px;
 	}
 	table {
 		border-collapse: collapse;

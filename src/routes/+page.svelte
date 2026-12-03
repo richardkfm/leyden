@@ -1,28 +1,37 @@
 <script lang="ts">
+	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 	import Globe from '#lib/components/Globe.svelte';
 	import MixSection from '#lib/components/MixSection.svelte';
 	import PaceSection from '#lib/components/PaceSection.svelte';
 	import { describeLens, domain, formatValue, legendEnds, LENSES, mix, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
+	import { marketSourceNumber } from '#lib/data.ts';
+	import { own } from '#lib/own.ts';
 
 	let { data } = $props();
 
 	let lensKey: LensKey = $state('built');
-	const fromUrl = () => {
-		const c = page.url.searchParams.get('country');
-		return c && data.countries[c] ? c : null;
-	};
-	let selected = $state(fromUrl() ?? '156');
+	// A string, so it only changes when the search parameter does, not on hash changes such as #src-1.
+	const urlCountry = $derived(page.url.searchParams.get('country'));
+	let selected = $state(untrack(() => (own(data.countries, urlCountry) ? urlCountry! : '156')));
 	// Links such as /?country=276#map (from a company page) select that country.
 	$effect(() => {
-		const c = fromUrl();
-		if (c) selected = c;
+		const c = urlCountry;
+		if (c && own(data.countries, c)) untrack(() => (selected = c));
 	});
+	/** Selects a country and records it in the URL, so Back and Forward return to it. */
+	function choose(id: string) {
+		if (!own(data.countries, id)) return;
+		selected = id;
+		if (urlCountry !== id) replaceState(resolve(`/?country=${id}${page.url.hash}`), page.state);
+	}
 
 	const lens = $derived(LENSES.find((l) => l.key === lensKey)!);
 	const all = $derived(Object.values(data.countries));
 	const srcNum = (id: string) => data.sources.find((s) => s.id === id)?.n;
+	const marketN = $derived(marketSourceNumber(data.sources));
 
 	const valuesFor = (key: LensKey) => all.flatMap((c) => (c.values[key] ? [c.values[key].value] : []));
 	const lensValues = $derived(valuesFor(lensKey));
@@ -33,24 +42,24 @@
 	const fillFor = $derived.by(() => {
 		const key = lensKey, L = lens, [lo, hi] = dom;
 		return (id: string) => {
-			const d = data.countries[id]?.values[key];
+			const d = own(data.countries, id)?.values[key];
 			return d ? mix(L.lo, L.hi, scale(d.value, lo, hi, L.log)) : NO_DATA_FILL;
 		};
 	});
 	const describe = $derived.by(() => {
 		const key = lensKey, L = lens;
 		return (id: string) => {
-			const d = data.countries[id]?.values[key];
+			const d = own(data.countries, id)?.values[key];
 			return d ? L.label + ': ' + formatValue(d.value, L.unit) : 'No data';
 		};
 	});
-	const nameFor = (id: string) => data.countries[id]?.name;
+	const nameFor = (id: string) => own(data.countries, id)?.name;
 	const yearOf = (key: LensKey) => all.find((c) => c.values[key])?.values[key]?.year;
 	const lensDesc = $derived(describeLens(lens, yearOf(lensKey)));
 	const ends = $derived(legendEnds(dom, lens));
 	const legendBg = $derived(`linear-gradient(90deg, ${mix(lens.lo, lens.hi, 0)}, ${mix(lens.lo, lens.hi, 1)})`);
 
-	const country = $derived(data.countries[selected]);
+	const country = $derived(own(data.countries, selected));
 	const rows = $derived(
 		LENSES.map((l) => {
 			const d = country?.values[l.key];
@@ -91,7 +100,7 @@
 			<p class="serif lede">
 				Spin the globe to see where demand is rising, what is built and what was added last year. Select a country for details.
 			</p>
-			<div class="lenses" role="group" aria-label="Map layer">
+			<div class="lenses js-only" role="group" aria-label="Map layer">
 				{#each LENSES as l (l.key)}
 					<button class="btn" class:on={l.key === lensKey} aria-pressed={l.key === lensKey} onclick={() => (lensKey = l.key)}>{l.label}</button>
 				{/each}
@@ -109,14 +118,15 @@
 			<div class="rule panel">
 				<div class="panel-head">
 					<h2 class="serif" data-testid="selected-name">{country?.name ?? 'No data'}</h2>
-					<label class="meta pick">
-						<span class="visually-hidden">Choose a country</span>
-						<select bind:value={selected} aria-label="Choose a country">
+					<!-- A plain GET form, so the country list also works without JavaScript. -->
+					<form method="get" class="pick" data-sveltekit-keepfocus data-sveltekit-noscroll>
+						<select name="country" value={selected} aria-label="Choose a country" onchange={(e) => choose(e.currentTarget.value)}>
 							{#each options as c (c.isoNum)}
 								<option value={c.isoNum}>{c.name}</option>
 							{/each}
 						</select>
-					</label>
+						<noscript><button class="btn" type="submit">Show</button></noscript>
+					</form>
 				</div>
 				{#each rows as r (r.label)}
 					<div class="row">
@@ -126,21 +136,26 @@
 					</div>
 				{/each}
 				<p class="meta">Every value is sourced. Layers without a free dataset show “No data”.</p>
-				<div class="hair chips" data-testid="active-here">
-					<span class="kicker">Listed companies active here</span>
-					{#each activeHere as c (c.ticker)}
-						<a class="chip" href={resolve('/companies/[ticker]', { ticker: c.ticker })}>{c.name}</a>
-					{:else}
-						<span class="meta">None of the companies Leyden lists.</span>
-					{/each}
-				</div>
 			</div>
 		</div>
 
+		<!-- Outside .copy so that on phones it sits below the globe and a change in its height never moves the globe. -->
+		<div class="hair chips" data-testid="active-here">
+			<span class="kicker">Listed companies active here</span>
+			{#each activeHere as c (c.ticker)}
+				<a class="chip" href={resolve('/companies/[ticker]', { ticker: c.ticker })}>{c.name}</a>
+			{:else}
+				<span class="meta">None of the companies Leyden lists.</span>
+			{/each}
+		</div>
+
 		<div class="visual">
-			<Globe {fillFor} {describe} {nameFor} {selected} onselect={(id) => data.countries[id] && (selected = id)} />
+			<noscript>
+				<p class="no-js">The globe, its map layers and the growth slider need JavaScript. The country figures, the charts with their tables and all sources below work without it.</p>
+			</noscript>
+			<Globe {fillFor} {describe} {nameFor} {selected} onselect={choose} />
 			<p class="meta note" data-testid="layer-source">
-				Drag to turn. Map: Natural Earth [{srcNum('natural-earth')}].
+				<span class="js-only">Drag to turn.</span> Map: Natural Earth [{srcNum('natural-earth')}].
 				{#if layerSources.length}
 					Layer data: {#each layerSources as s, i (s.id)}{i ? ', ' : ''}<a href="#src-{s.n}">{s.publisher} [{s.n}]</a>{/each}
 				{:else}
@@ -173,13 +188,13 @@
 					<a href={s.licenceUrl} rel="external">{s.licence}</a>.
 				</li>
 			{/each}
+			<li id="src-{marketN}" data-testid="src-market">
+				Market data: {data.marketInfo.provider}, for prices, analyst ratings and targets, market values, company plans, fund
+				holdings and 2030 projections.
+				{#if data.marketInfo.mock}These figures are generated so the pages can be tried out. They are not real and are labelled as mock wherever they appear.{/if}
+			</li>
 		</ol>
-		<p class="meta" id="src-market">
-			Market data (prices, analyst ratings and targets, market values, company plans, fund holdings, 2030 projections):
-			{data.marketInfo.provider}.
-			{#if data.marketInfo.mock}These figures are generated so the pages can be tried out. They are not real and are labelled as mock wherever they appear.{/if}
-			Which companies are listed and where they are active comes from their annual reports [{srcNum('leyden-companies')}].
-		</p>
+		<p class="meta">Which companies are listed and where they are active comes from their annual reports [{srcNum('leyden-companies')}].</p>
 	</section>
 </div>
 
@@ -191,10 +206,12 @@
 	}
 
 	#map {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 32px 48px;
-		align-items: flex-start;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+		grid-template-areas: 'copy visual' 'chips visual';
+		grid-template-rows: auto 1fr;
+		gap: 10px 48px;
+		align-items: start;
 		background: var(--night);
 		color: var(--night-ink);
 		margin: 0 calc(50% - 50vw);
@@ -217,15 +234,23 @@
 		color: #bfd3e6;
 	}
 	.copy {
-		flex: 1 1 360px;
+		grid-area: copy;
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
 	}
 	.visual {
-		flex: 1.25 1 420px;
+		grid-area: visual;
 		min-width: 0;
+	}
+	@media (max-width: 879px) {
+		#map {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-areas: 'copy' 'visual' 'chips';
+			grid-template-rows: auto;
+			row-gap: 24px;
+		}
 	}
 	h1 {
 		font-size: clamp(32px, 4.4vw, 50px);
@@ -291,6 +316,14 @@
 		gap: 12px;
 		flex-wrap: wrap;
 	}
+	.pick {
+		display: flex;
+		gap: 6px;
+	}
+	#map .no-js {
+		color: var(--night-muted);
+		padding-bottom: 12px;
+	}
 	.panel-head h2 {
 		font-size: 28px;
 		font-weight: 600;
@@ -337,6 +370,7 @@
 		text-align: center;
 	}
 	.chips {
+		grid-area: chips;
 		padding-top: 10px;
 		display: flex;
 		flex-wrap: wrap;

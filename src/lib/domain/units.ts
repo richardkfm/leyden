@@ -6,8 +6,10 @@ function scaled(v: number, unit: string): string {
 	// Thresholds sit just below each step so rounding never shows "1000 W" or "1000 kW".
 	if (a < 999.5) return Math.round(v) + ' ' + unit;
 	const [d, p] = a < 999_500 ? [1e3, 'k'] : a < 999_500_000 ? [1e6, 'M'] : [1e9, 'G'];
-	const x = v / d;
-	return (Math.abs(x) < 10 ? x.toFixed(2) : Math.abs(x) < 100 ? x.toFixed(1) : x.toFixed(0)) + ' ' + p + unit;
+	// Three significant figures. Decimals are chosen again after rounding, so 9.999 shows as "10.0", not "10.00".
+	const digits = (x: number) => (Math.abs(x) < 10 ? 2 : Math.abs(x) < 100 ? 1 : 0);
+	const x = v / d, r = Number(x.toFixed(digits(x)));
+	return r.toFixed(digits(r)) + ' ' + p + unit;
 }
 
 /** Power in W, kW, MW or GW. */

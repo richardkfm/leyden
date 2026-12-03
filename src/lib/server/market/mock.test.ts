@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Company } from '#lib/data.ts';
-import { MockProvider } from './mock.ts';
+import { FUNDAMENTALS_PER_USD, MockProvider } from './mock.ts';
 
 const c: Company = { ticker: 'VWS', name: 'Vestas', exchange: 'Copenhagen', currency: 'DKK', group: 'win', role: '', countries: ['208'], sourceId: 's' };
 
@@ -22,5 +22,19 @@ describe('MockProvider', () => {
 		expect(k.targetLow).toBeLessThan(k.targetMean);
 		expect(k.targetMean).toBeLessThan(k.targetHigh);
 		expect(s.marketCapUsdBn).toBeGreaterThan(0);
+	});
+	it('scales fundamentals with market value', async () => {
+		for (const group of ['own', 'sol', 'win', 'sto', 'grid'] as const) {
+			for (const ticker of ['A', 'B', 'C', 'D', 'E', 'F']) {
+				const s = await p.snapshot({ ...c, ticker, group });
+				const [wLo, wHi] = FUNDAMENTALS_PER_USD[group].w, [hLo, hHi] = FUNDAMENTALS_PER_USD[group].wh;
+				// GW per $ bn is W per $. Rounding to one decimal moves small values a little.
+				const slack = 0.05 / s.marketCapUsdBn + 0.01;
+				expect(s.builtGw / s.marketCapUsdBn).toBeGreaterThanOrEqual(wLo - slack);
+				expect(s.builtGw / s.marketCapUsdBn).toBeLessThanOrEqual(wHi + slack);
+				expect(s.storageGwhPerYear / s.marketCapUsdBn).toBeGreaterThanOrEqual(hLo - slack);
+				expect(s.storageGwhPerYear / s.marketCapUsdBn).toBeLessThanOrEqual(hHi + slack);
+			}
+		}
 	});
 });

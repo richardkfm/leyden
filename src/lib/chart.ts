@@ -20,6 +20,32 @@ export function niceTicks(lo: number, hi: number, count = 5): number[] {
 	return out;
 }
 
+/**
+ * Ticks from 0 to the lowest round value at or above `top`, with `min` to `max` ticks.
+ * Steps of 1, 2, 2.5, 3 or 5 times a power of ten, so 11.5 ends at 12 (step 3), not 15.
+ */
+export function ticksUpTo(top: number, min = 4, max = 6): number[] {
+	if (!(top > 0)) return [0];
+	const k = Math.floor(Math.log10(top));
+	let best: { step: number; n: number } | null = null;
+	for (const p of [10 ** (k - 1), 10 ** k])
+		for (const m of [1, 2, 2.5, 3, 5]) {
+			const step = m * p, n = Math.ceil(top / step - 1e-9);
+			if (n + 1 < min || n + 1 > max) continue;
+			// Lowest end wins; on a tie, fewer ticks.
+			if (!best || n * step < best.n * best.step - 1e-9 || (Math.abs(n * step - best.n * best.step) < 1e-9 && n < best.n)) best = { step, n };
+		}
+	if (!best) return niceTicks(0, top, max);
+	const { step, n } = best;
+	return Array.from({ length: n + 1 }, (_, i) => Number((i * step).toPrecision(12)));
+}
+
+/** Round ticks that lie inside [lo, hi], for an axis whose domain is fitted to the data rather than to the ticks. */
+export function innerTicks(lo: number, hi: number, count = 5): number[] {
+	const inside = niceTicks(lo, hi, count).filter((t) => t >= lo - 1e-9 && t <= hi + 1e-9);
+	return inside.length >= 2 ? inside : niceTicks(lo, hi, count * 2).filter((t) => t >= lo - 1e-9 && t <= hi + 1e-9);
+}
+
 /** SVG path through points, as "M x y L x y ...". */
 export function linePath(points: [number, number][]): string {
 	return points.map(([x, y], i) => (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1)).join(' ');

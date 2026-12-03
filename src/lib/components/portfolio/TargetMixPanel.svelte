@@ -7,8 +7,16 @@
 		rows,
 		sum,
 		currency,
+		empty = false,
 		onstep
-	}: { rows: MixRow[]; sum: number; currency: Currency; onstep: (area: Area, dir: 1 | -1) => void } = $props();
+	}: {
+		rows: MixRow[];
+		sum: number;
+		currency: Currency;
+		/** True when nothing is held in the transition yet: then only the targets are shown, not a gap to them. */
+		empty?: boolean;
+		onstep: (area: Area, dir: 1 | -1) => void;
+	} = $props();
 
 	const COLOURS: Record<Area, string> = { own: '#12324F', sol: '#B86E00', win: '#2A7F8E', sto: '#4E7A1F', grid: '#7A4E8C' };
 
@@ -33,12 +41,15 @@
 		Set the split you want across the transition. Bars show where you are; the line marks your target. Amounts are what it
 		would take to match it, by area, not by stock.
 	</p>
+	{#if empty}
+		<p class="meta strong" data-testid="targetmix-empty">Add holdings in listed companies or funds to compare your mix with these targets.</p>
+	{/if}
 	{#each rows as r (r.area)}
 		{@const label = AREA_LABELS[r.area]}
 		<div class="row" data-testid="target-{r.area}">
 			<div class="name">
 				<p class="label">{label}</p>
-				<p class="delta {r.status}">{delta(r)}</p>
+				{#if !empty}<p class="delta {r.status}">{delta(r)}</p>{/if}
 			</div>
 			<div class="track" aria-hidden="true">
 				<div class="fill" style:width="{Math.min(100, r.currentPct)}%" style:background={COLOURS[r.area]}></div>
@@ -46,7 +57,7 @@
 			</div>
 			<div class="step">
 				<button type="button" class="btn" aria-label="Lower {label} target" disabled={r.targetPct <= 0} onclick={() => onstep(r.area, -1)}>−</button>
-				<span class="t" aria-label="{label} target">{r.targetPct}%</span>
+				<span class="t"><span class="visually-hidden">{label} target </span>{r.targetPct}%</span>
 				<button type="button" class="btn" aria-label="Raise {label} target" disabled={r.targetPct >= 100} onclick={() => onstep(r.area, 1)}>+</button>
 			</div>
 		</div>
@@ -86,6 +97,10 @@
 		align-items: center;
 		padding: 8px 0;
 		border-top: 1px solid var(--hair);
+	}
+	.strong {
+		color: var(--ink);
+		font-weight: 600;
 	}
 	.label {
 		font-size: 14px;

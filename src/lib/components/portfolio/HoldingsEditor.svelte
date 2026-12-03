@@ -10,7 +10,11 @@
 
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { parseMoneyInput } from '#lib/domain/brokercsv.ts';
+	import { amountText, checkAmount, type AmountCheck } from '#lib/domain/holdings.ts';
 	import { OTHER, type Currency } from '#lib/domain/lookthrough.ts';
+	import { formatMoney } from '#lib/domain/units.ts';
+	import { MAX_AMOUNT } from '#lib/portfolio.ts';
 
 	interface Option {
 		ticker: string;
@@ -22,7 +26,8 @@
 		companies: Option[];
 		funds: Option[];
 		importMsg: string;
-		onadd: (ticker: string, amount: number, label?: string) => void;
+		/** Returns true when the amount was added to an existing holding and the sum was capped. */
+		onadd: (ticker: string, amount: number, label?: string) => boolean;
 		onamount: (index: number, amount: number) => void;
 		onremove: (index: number) => void;
 		oncurrency: (c: Currency) => void;
@@ -32,23 +37,49 @@
 	let { rows, currency, companies, funds, importMsg, onadd, onamount, onremove, oncurrency, ondemo, onimport }: Props = $props();
 
 	let addTicker = $state(untrack(() => companies[0]?.ticker ?? OTHER));
-	let addAmount = $state<number | null>(1000);
+	let addAmount = $state('1000');
 	let addLabel = $state('');
 	let addMsg = $state('');
+	let rowMsg = $state<{ index: number; text: string } | null>(null);
 
 	const symbol = $derived(currency === 'EUR' ? '€' : '$');
 	const unitWord = $derived(currency === 'EUR' ? 'euros' : 'dollars');
+	const cap = $derived(formatMoney(MAX_AMOUNT, currency));
+
+	function problem(c: AmountCheck & { ok: false }): string {
+		if (c.reason === 'invalid') return 'Enter the amount as a number, for example 1500, 12,5 or 1.234,56.';
+		if (c.reason === 'negative') return 'Amounts cannot be negative.';
+		return `The smallest amount is ${symbol}0.01.`;
+	}
 
 	function add() {
-		const v = Number(addAmount);
-		if (!(v > 0)) {
-			addMsg = 'Enter an amount above zero.';
+		const c = checkAmount(parseMoneyInput(addAmount));
+		if (!c.ok) {
+			addMsg = problem(c) + ' Nothing was added.';
 			return;
 		}
-		addMsg = '';
+		addAmount = amountText(c.amount);
 		const label = addTicker === OTHER ? addLabel.trim().slice(0, 60) || 'Other holding' : undefined;
-		onadd(addTicker, v, label);
+		const merged = onadd(addTicker, c.amount, label);
+		addMsg = c.capped
+			? `Amounts are capped at ${cap} per holding, so ${cap} was added.`
+			: merged
+				? `Added to the holding you already had, which is now capped at ${cap}.`
+				: '';
 		addLabel = '';
+	}
+
+	function edit(index: number, e: Event & { currentTarget: HTMLInputElement }) {
+		const c = checkAmount(parseMoneyInput(e.currentTarget.value), true);
+		if (!c.ok) {
+			rowMsg = { index, text: problem(c) + ' The amount was not changed.' };
+			e.currentTarget.value = amountText(rows[index].amount);
+			return;
+		}
+		rowMsg = c.capped ? { index, text: `Amounts are capped at ${cap} per holding.` } : null;
+		onamount(index, c.amount);
+		// Show the amount as saved, also when the list itself did not change.
+		e.currentTarget.value = amountText(c.amount);
 	}
 
 	function pick(e: Event & { currentTarget: HTMLInputElement }) {
@@ -83,17 +114,19 @@
 						<span class="badge" style:color={h.badgeCol}>{h.badge}</span><span class="meta small">{h.share ? ` · ${h.share}` : ''}</span>
 					</span>
 					<input
-						type="number"
+						type="text"
 						inputmode="decimal"
-						min="0"
-						step="any"
-						value={h.amount}
+						autocomplete="off"
+						value={amountText(h.amount)}
 						aria-label="Amount in {unitWord} for {h.name}"
-						onchange={(e) => onamount(i, e.currentTarget.valueAsNumber)}
+						aria-invalid={rowMsg?.index === i}
+						aria-describedby={rowMsg?.index === i ? 'row-msg-' + i : undefined}
+						onchange={(e) => edit(i, e)}
 					/>
-					<button type="button" class="x" aria-label="Remove {h.name}" onclick={() => onremove(i)}>
+					<button type="button" class="x" aria-label="Remove {h.name}" onclick={() => ((rowMsg = null), onremove(i))}>
 						<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 3 L13 13 M13 3 L3 13" /></svg>
 					</button>
+					{#if rowMsg?.index === i}<p class="meta warn rowmsg" id="row-msg-{i}" role="alert">{rowMsg.text}</p>{/if}
 				</li>
 			{/each}
 		</ul>
@@ -120,16 +153,25 @@
 		{/if}
 		<label class="grow1">
 			Amount, {symbol}
-			<input type="number" inputmode="decimal" min="0" step="any" bind:value={addAmount} />
+			<input type="text" inputmode="decimal" autocomplete="off" bind:value={addAmount} aria-invalid={!!addMsg && addMsg.endsWith('Nothing was added.')} aria-describedby={addMsg ? 'add-msg' : undefined} />
 		</label>
 		<button type="button" class="btn dark" onclick={add}>Add</button>
 	</div>
-	{#if addMsg}<p class="meta warn" role="alert">{addMsg}</p>{/if}
+	{#if addMsg}<p class="meta warn" id="add-msg" role="alert" data-testid="add-msg">{addMsg}</p>{/if}
 
 	<div class="import">
-		<label>
-			Import a broker CSV (ticker or name, amount in {unitWord}). Replaces the list above.
-			<input type="file" accept=".csv,.txt,text/csv,text/plain,text/tab-separated-values" onchange={pick} />
+		<p class="import-help" id="import-help">Import a broker CSV (ticker or name, amount in {unitWord}). Replaces the list above.</p>
+		<!-- The native input is hidden but still focusable; the label is the visible 44px button. -->
+		<label class="btn file">
+			Choose a CSV file
+			<input
+				type="file"
+				class="visually-hidden"
+				aria-label="Import a broker CSV file"
+				aria-describedby="import-help"
+				accept=".csv,.txt,text/csv,text/plain,text/tab-separated-values"
+				onchange={pick}
+			/>
 		</label>
 		<p class="meta" role="status" data-testid="import-msg">{importMsg}</p>
 	</div>
@@ -143,7 +185,8 @@
 	.head {
 		display: flex;
 		justify-content: space-between;
-		align-items: center;
+		/* Kicker at the top, level with the kickers of the neighbouring columns, not centred on the 44px toggle. */
+		align-items: flex-start;
 		gap: 8px;
 		padding-bottom: 6px;
 	}
@@ -267,14 +310,43 @@
 		color: var(--rust);
 		padding-top: 6px;
 	}
+	.rowmsg {
+		grid-column: 1 / -1;
+		padding-top: 0;
+	}
 	.import {
 		padding-top: 12px;
 	}
-	input[type='file'] {
-		border: 0;
-		padding: 8px 0;
-		background: transparent;
+	.import-help {
+		font-size: 12px;
+		font-weight: 600;
+		padding-bottom: 6px;
+	}
+	.btn.file {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		padding: 0 14px;
+		background: #fff;
+		color: var(--ink);
 		font-size: 13px;
+		font-weight: 600;
+	}
+	/* Undo the field styles above, which outrank .visually-hidden. */
+	.btn.file {
+		position: relative;
+	}
+	.btn.file input {
+		width: 1px;
+		min-height: 0;
+		height: 1px;
+		padding: 0;
+		border: 0;
+		margin: 0;
+	}
+	.btn.file:focus-within {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 	@media (max-width: 640px) {
 		/* 16px stops phones from zooming into a focused field. */

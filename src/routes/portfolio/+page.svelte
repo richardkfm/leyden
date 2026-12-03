@@ -8,18 +8,23 @@
 	import RegionBars from '#lib/components/portfolio/RegionBars.svelte';
 	import TargetMixPanel from '#lib/components/portfolio/TargetMixPanel.svelte';
 	import { DEMO_CURRENCY, DEMO_HOLDINGS } from '#lib/demo.ts';
-	import { parseBrokerCsv } from '#lib/domain/brokercsv.ts';
+	import { decodeFile, importSummary, parseBrokerCsv } from '#lib/domain/brokercsv.ts';
 	import { addHolding, convertHoldings, removeHolding, setAmount } from '#lib/domain/holdings.ts';
 	import { horizon, lookThrough, perPersonW, type Area, type Currency, type Horizon } from '#lib/domain/lookthrough.ts';
 	import { compareMix, stepTarget, targetSum } from '#lib/domain/targetmix.ts';
-	import { formatShare } from '#lib/domain/units.ts';
+	import { formatMoney, formatShare } from '#lib/domain/units.ts';
+	import { MAX_AMOUNT } from '#lib/portfolio.ts';
+	import { own } from '#lib/own.ts';
 	import { createPortfolioStore } from '#lib/portfolio-store.svelte.ts';
 
 	let { data } = $props();
 
 	const store = createPortfolioStore();
+	let mounted = $state(false);
 	onMount(() => {
+		mounted = true;
 		store.load();
+		return () => store.destroy();
 	});
 
 	const p = $derived(store.portfolio);
@@ -30,8 +35,10 @@
 	const sum = $derived(targetSum(p.targets));
 
 	// Footnotes for the figures on this page, numbered in order of first use.
-	const notes = $derived([data.sources.target, data.sources.population, data.sources.fx, data.sources.companies].filter((s) => s !== null));
+	const notes = $derived([data.sources.target, data.sources.population, data.sources.companies, data.sources.fx].filter((s) => s !== null));
 	const ref = (id: string | undefined) => notes.findIndex((s) => s.id === id) + 1;
+	// The market data provider is not in sources.csv; it is the last footnote, as on the home page.
+	const marketRef = $derived(notes.length + 1);
 
 	const benchmark = $derived(
 		data.population
@@ -54,7 +61,7 @@
 	};
 	const rows: HoldingRow[] = $derived(
 		p.holdings.map((h) => {
-			const c = byTicker[h.ticker], s = data.snapshots[h.ticker];
+			const c = own(byTicker, h.ticker), s = own(data.snapshots, h.ticker);
 			const [badge, badgeCol] = BADGES[c && s ? horizon(s) : 'other'];
 			return {
 				name: c ? c.name : h.label || 'Other holding',
@@ -77,16 +84,19 @@
 			return;
 		}
 		// Read and parsed here in the browser; the file is never uploaded.
-		const r = parseBrokerCsv(await file.text(), data.companies);
-		if (!r.holdings.length) {
-			importMsg = 'No rows with a name and an amount were found. Nothing was changed.';
-			return;
-		}
-		store.update((x) => ({ ...x, holdings: r.holdings }));
-		const parts = [`Imported ${r.holdings.length} holdings: ${r.recognised} recognised`];
-		if (r.notRecognised) parts.push(`${r.notRecognised} not recognised and counted as not transition`);
-		if (r.skipped) parts.push(`${r.skipped} ${r.skipped === 1 ? 'line' : 'lines'} skipped`);
-		importMsg = parts.join(', ') + '.';
+		const r = parseBrokerCsv(decodeFile(new Uint8Array(await file.arrayBuffer())), data.companies);
+		if (r.holdings.length) store.update((x) => ({ ...x, holdings: r.holdings }));
+		importMsg = importSummary(r, formatMoney(MAX_AMOUNT, p.currency));
+	}
+
+	function add(ticker: string, amount: number, label?: string): boolean {
+		let capped = false;
+		store.update((x) => {
+			const r = addHolding(x.holdings, label ? { ticker, amount, label } : { ticker, amount });
+			capped = r.capped;
+			return { ...x, holdings: r.list };
+		});
+		return capped;
 	}
 
 	function setCurrency(c: Currency) {
@@ -105,7 +115,7 @@
 </svelte:head>
 
 <div class="page">
-	<section class="intro rule" aria-labelledby="pf-title">
+	<section class="intro" aria-labelledby="pf-title">
 		<div class="lede">
 			<p class="kicker">Your portfolio</p>
 			<h1 id="pf-title" class="serif">How much of the power shift do you own?</h1>
@@ -118,9 +128,10 @@
 	</section>
 	<Disclaimer />
 
-	<noscript><p class="meta">The portfolio runs in your browser and needs JavaScript.</p></noscript>
+	<noscript><p class="no-js">The portfolio runs in your browser and needs JavaScript. The sources below work without it.</p></noscript>
 
 	{#if store.ready}
+		{#if store.notice}<p class="meta warn" role="alert" data-testid="store-notice">{store.notice}</p>{/if}
 		<div class="cols">
 			<div class="col c1">
 				<LookThroughPanel {lt} currency={p.currency} {benchmark} />
@@ -132,7 +143,7 @@
 					{companies}
 					{funds}
 					{importMsg}
-					onadd={(ticker, amount, label) => store.update((x) => ({ ...x, holdings: addHolding(x.holdings, label ? { ticker, amount, label } : { ticker, amount }) }))}
+					onadd={add}
 					onamount={(i, amount) => store.update((x) => ({ ...x, holdings: setAmount(x.holdings, i, amount) }))}
 					onremove={(i) => store.update((x) => ({ ...x, holdings: removeHolding(x.holdings, i) }))}
 					oncurrency={setCurrency}
@@ -148,23 +159,29 @@
 
 		<div class="cols rule lower">
 			<div class="col c4">
-				<TargetMixPanel rows={mixRows} {sum} currency={p.currency} onstep={(a: Area, d) => store.update((x) => ({ ...x, targets: stepTarget(x.targets, a, d) }))} />
+				<TargetMixPanel rows={mixRows} {sum} currency={p.currency} empty={lt.transition === 0} onstep={(a: Area, d) => store.update((x) => ({ ...x, targets: stepTarget(x.targets, a, d) }))} />
 			</div>
 			<div class="col c5">
 				<h2 class="serif">Where your money builds</h2>
 				<p class="meta">
 					Look-through by the countries each company and fund is active in<sup><a href="#pf-src-{ref(data.sources.companies?.id)}">{ref(data.sources.companies?.id)}</a></sup>.
 				</p>
-				<RegionBars regions={lt.regions} />
+				{#if lt.transition > 0}
+					<RegionBars regions={lt.regions} />
+				{:else}
+					<p class="meta" data-testid="regions-empty">Shows once you hold listed companies or funds.</p>
+				{/if}
 				<p class="meta hair note">
 					Amounts are converted to dollars with ECB reference rates<sup><a href="#pf-src-{ref(data.sources.fx?.id)}">{ref(data.sources.fx?.id)}</a></sup>
-					for the stake calculation. Company capacity, market values, analyst figures and fund holdings are mock data. This is a
-					calculator for your own targets, not a recommendation to buy or sell.
+					for the stake calculation. Company capacity, market values, analyst figures and fund holdings come from the market
+					data provider<sup><a href="#pf-src-{marketRef}">{marketRef}</a></sup>{#if data.market.mock}; here they are mock data{/if}.
+					This is a calculator for your own targets, not a recommendation to buy or sell.
 				</p>
 			</div>
 		</div>
 	{:else}
-		<p class="meta loading">Loading your portfolio from this browser…</p>
+		<!-- Only once the page runs: without JavaScript the noscript note above says why nothing loads. -->
+		{#if mounted}<p class="meta loading">Loading your portfolio from this browser…</p>{/if}
 	{/if}
 
 	<section class="hair sources" aria-labelledby="pf-sources">
@@ -176,8 +193,9 @@
 					<a href={s.url} rel="external">{s.publisher}, {s.title}</a>, {s.year}. {s.usedFor}.
 				</li>
 			{/each}
+			<li id="pf-src-{marketRef}">Market data: {data.market.provider}{data.market.mock ? ', generated, not real prices' : ''}.</li>
 		</ol>
-		<p class="meta">Market data: {data.market.provider}{data.market.mock ? ', generated, not real prices' : ''}.</p>
+
 	</section>
 </div>
 
@@ -190,8 +208,8 @@
 		flex-direction: column;
 		gap: 24px;
 	}
+	/* As on the home page: no rule under the navigation, a 3px rule above each later section. */
 	.intro {
-		border-top-width: 3px;
 		padding-top: 20px;
 		display: flex;
 		flex-wrap: wrap;
@@ -239,7 +257,8 @@
 		flex: 1 1 280px;
 	}
 	.lower {
-		padding-top: 16px;
+		border-top-width: 3px;
+		padding-top: 20px;
 	}
 	h2.serif {
 		font-size: 24px;
@@ -262,6 +281,15 @@
 	}
 	sup a {
 		font-size: 11px;
+	}
+	/* A tap area of at least 24px around the footnote number, without moving the text. */
+	sup a {
+		position: relative;
+	}
+	sup a::after {
+		content: '';
+		position: absolute;
+		inset: -6px -9px;
 	}
 	@media (max-width: 480px) {
 		.page {
