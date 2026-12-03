@@ -70,9 +70,9 @@
 						{#if s.pipelineGw}<div><dt>Pipeline or backlog</dt><dd>{num(s.pipelineGw, 1)} GW</dd></div>{/if}
 						{#if s.storageGwhPerYear}<div><dt>Storage a year</dt><dd>{num(s.storageGwhPerYear, 1)} GWh</dd></div>{/if}
 					{/if}
-					<div><dt>Projection label</dt><dd>{HORIZON_LABELS[hz]}</dd></div>
+					{#if co.group !== 'fund'}<div><dt>Projection label</dt><dd>{HORIZON_LABELS[hz]}</dd></div>{/if}
 				</dl>
-				<p class="meta" data-testid="horizon-definition">{HORIZON_DEFINITION}</p>
+				{#if co.group !== 'fund'}<p class="meta" data-testid="horizon-definition">{HORIZON_DEFINITION}</p>{/if}
 			</div>
 
 			<aside class="side">
@@ -91,11 +91,11 @@
 						<p class="meta" data-testid="fund-coverage">Looked through: {pct(coverage)} of {co.ticker}'s weight; the rest is not counted.</p>
 					</div>
 					<div>
-						<p class="kicker">By area</p>
+						<p class="kicker">By area, whole fund</p>
 						<BarList rows={AREAS.filter((a) => s.fund!.mix[a]).map((a) => ({ label: GROUP_LABELS[a], value: s.fund!.mix[a]!, text: pct(s.fund!.mix[a]!), color: GROUP_COLORS[a] }))} max={1} height={12} track={C.track} />
 					</div>
 					<div>
-						<p class="kicker">By region</p>
+						<p class="kicker">By region, whole fund</p>
 						<BarList
 							rows={REGIONS.filter((r) => s.fund!.regions[r]).map((r) => ({ label: REGION_LABELS[r], value: s.fund!.regions[r]!, text: pct(s.fund!.regions[r]!), color: C.blue }))}
 							max={1}
@@ -195,6 +195,7 @@
 		gap: 4px;
 	}
 	.ranges .btn {
+		min-width: 44px;
 		background: #fff;
 		color: var(--ink);
 		padding: 10px 12px;
