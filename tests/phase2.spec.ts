@@ -48,9 +48,12 @@ test.describe('home page sections', () => {
 
 	test('scenario chart reads out yearly values from the keyboard', async ({ page }) => {
 		const readout = page.getByTestId('scenario-readout');
-		await page.getByRole('group', { name: /Scenario chart/ }).focus();
-		await page.keyboard.press('ArrowLeft');
-		await expect(readout).toContainText(/^2024: built \d\.\d\d TW$/);
+		// Keys pressed before hydration are lost, so retry until the chart reacts.
+		await expect(async () => {
+			await page.getByRole('group', { name: /Scenario chart/ }).focus();
+			await page.keyboard.press('ArrowLeft');
+			await expect(readout).toContainText(/^2024: built \d\.\d\d TW$/, { timeout: 500 });
+		}).toPass();
 		await page.keyboard.press('End');
 		await expect(readout).toContainText(/^2030: your scenario .* path to target 11\.20 TW$/);
 	});
