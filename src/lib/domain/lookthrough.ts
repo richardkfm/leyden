@@ -7,6 +7,9 @@ export type Currency = 'EUR' | 'USD';
 export type Area = Exclude<Group, 'fund'>;
 export type Horizon = 'quick' | 'long' | 'steady';
 
+/** Ticker of a holding outside the transition (anything not in the company list). */
+export const OTHER = 'OTHER';
+
 /** A position as the user enters it. ticker 'OTHER' is a holding outside the transition. */
 export interface Holding {
 	ticker: string;

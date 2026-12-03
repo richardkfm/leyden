@@ -1,0 +1,24 @@
+// Public data only. The portfolio itself never reaches the server: it lives in the browser
+// and the look-through is computed there with the domain code.
+import { dataset } from '#lib/server/dataset.ts';
+import { allSnapshots, marketInfo } from '#lib/server/market/index.ts';
+
+export async function load() {
+	const { companies, fx, world, sources } = dataset;
+	const cite = (id: string) => sources.find((s) => s.id === id) ?? null;
+	const population = world.population ?? null;
+	return {
+		companies,
+		snapshots: await allSnapshots(),
+		fx,
+		target: world.target,
+		population,
+		sources: {
+			target: cite(world.target.sourceId),
+			population: population && cite(population.sourceId),
+			fx: cite(fx.sourceId),
+			companies: cite(companies[0]?.sourceId ?? '')
+		},
+		market: marketInfo
+	};
+}

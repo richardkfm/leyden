@@ -1,1 +1,278 @@
-<h1 class="serif">Coming soon</h1>
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import Disclaimer from '#lib/components/Disclaimer.svelte';
+	import MockBadge from '#lib/components/MockBadge.svelte';
+	import HoldingsEditor, { type HoldingRow } from '#lib/components/portfolio/HoldingsEditor.svelte';
+	import HorizonSplit from '#lib/components/portfolio/HorizonSplit.svelte';
+	import LookThroughPanel from '#lib/components/portfolio/LookThroughPanel.svelte';
+	import RegionBars from '#lib/components/portfolio/RegionBars.svelte';
+	import TargetMixPanel from '#lib/components/portfolio/TargetMixPanel.svelte';
+	import { DEMO_CURRENCY, DEMO_HOLDINGS } from '#lib/demo.ts';
+	import { parseBrokerCsv } from '#lib/domain/brokercsv.ts';
+	import { addHolding, convertHoldings, removeHolding, setAmount } from '#lib/domain/holdings.ts';
+	import { horizon, lookThrough, perPersonW, type Area, type Currency, type Horizon } from '#lib/domain/lookthrough.ts';
+	import { compareMix, stepTarget, targetSum } from '#lib/domain/targetmix.ts';
+	import { formatShare } from '#lib/domain/units.ts';
+	import { createPortfolioStore } from '#lib/portfolio-store.svelte.ts';
+
+	let { data } = $props();
+
+	const store = createPortfolioStore();
+	onMount(() => {
+		store.load();
+	});
+
+	const p = $derived(store.portfolio);
+	const perEur = $derived(data.fx.perEur);
+	const byTicker = $derived(Object.fromEntries(data.companies.map((c) => [c.ticker, c])));
+	const lt = $derived(lookThrough(p.holdings, p.currency, byTicker, data.snapshots, perEur));
+	const mixRows = $derived(compareMix(lt.byArea, lt.transition, p.targets));
+	const sum = $derived(targetSum(p.targets));
+
+	// Footnotes for the figures on this page, numbered in order of first use.
+	const notes = $derived([data.sources.target, data.sources.population, data.sources.fx, data.sources.companies].filter((s) => s !== null));
+	const ref = (id: string | undefined) => notes.findIndex((s) => s.id === id) + 1;
+
+	const benchmark = $derived(
+		data.population
+			? {
+					w: perPersonW(data.target.value, data.population.value),
+					targetTw: data.target.value,
+					targetYear: data.target.year,
+					population: data.population.value,
+					targetRef: ref(data.target.sourceId),
+					populationRef: ref(data.population.sourceId)
+				}
+			: null
+	);
+
+	const BADGES: Record<Horizon | 'other', [string, string]> = {
+		quick: ['Quick winner', '#9A5B00'],
+		long: ['Long play', '#12324F'],
+		steady: ['Steady', '#5A5A5A'],
+		other: ['Not transition', '#6B6B6B']
+	};
+	const rows: HoldingRow[] = $derived(
+		p.holdings.map((h) => {
+			const c = byTicker[h.ticker], s = data.snapshots[h.ticker];
+			const [badge, badgeCol] = BADGES[c && s ? horizon(s) : 'other'];
+			return {
+				name: c ? c.name : h.label || 'Other holding',
+				badge,
+				badgeCol,
+				share: lt.total ? formatShare(h.amount / lt.total) + ' of portfolio' : '',
+				amount: h.amount
+			};
+		})
+	);
+	const companies = $derived(data.companies.filter((c) => c.group !== 'fund'));
+	const funds = $derived(data.companies.filter((c) => c.group === 'fund'));
+
+	let importMsg = $state('Example line: VWS;1500 or "Vestas Wind Systems",1500');
+	const MAX_FILE_BYTES = 1_000_000;
+
+	async function importFile(file: File) {
+		if (file.size > MAX_FILE_BYTES) {
+			importMsg = 'That file is larger than 1 MB. Export only your holdings and try again.';
+			return;
+		}
+		// Read and parsed here in the browser; the file is never uploaded.
+		const r = parseBrokerCsv(await file.text(), data.companies);
+		if (!r.holdings.length) {
+			importMsg = 'No rows with a name and an amount were found. Nothing was changed.';
+			return;
+		}
+		store.update((x) => ({ ...x, holdings: r.holdings }));
+		const parts = [`Imported ${r.holdings.length} holdings: ${r.recognised} recognised`];
+		if (r.notRecognised) parts.push(`${r.notRecognised} not recognised and counted as not transition`);
+		if (r.skipped) parts.push(`${r.skipped} ${r.skipped === 1 ? 'line' : 'lines'} skipped`);
+		importMsg = parts.join(', ') + '.';
+	}
+
+	function setCurrency(c: Currency) {
+		if (c === p.currency) return;
+		store.update((x) => ({ ...x, currency: c, holdings: convertHoldings(x.holdings, x.currency, c, perEur) }));
+	}
+
+	function loadDemo() {
+		store.update((x) => ({ ...x, holdings: convertHoldings([...DEMO_HOLDINGS], DEMO_CURRENCY, x.currency, perEur) }));
+		importMsg = 'Demo portfolio loaded. It is made up; replace it with your own holdings.';
+	}
+</script>
+
+<svelte:head>
+	<title>Your portfolio · Leyden</title>
+</svelte:head>
+
+<div class="page">
+	<section class="intro rule" aria-labelledby="pf-title">
+		<div class="lede">
+			<p class="kicker">Your portfolio</p>
+			<h1 id="pf-title" class="serif">How much of the power shift do you own?</h1>
+			<p class="serif sub">
+				Enter your holdings or import a broker file. Everything stays in this browser: nothing you enter is sent to Leyden's
+				server.
+			</p>
+		</div>
+		<MockBadge show={data.market.mock} />
+	</section>
+	<Disclaimer />
+
+	<noscript><p class="meta">The portfolio runs in your browser and needs JavaScript.</p></noscript>
+
+	{#if store.ready}
+		<div class="cols">
+			<div class="col c1">
+				<LookThroughPanel {lt} currency={p.currency} {benchmark} />
+			</div>
+			<div class="col c2">
+				<HoldingsEditor
+					{rows}
+					currency={p.currency}
+					{companies}
+					{funds}
+					{importMsg}
+					onadd={(ticker, amount, label) => store.update((x) => ({ ...x, holdings: addHolding(x.holdings, label ? { ticker, amount, label } : { ticker, amount }) }))}
+					onamount={(i, amount) => store.update((x) => ({ ...x, holdings: setAmount(x.holdings, i, amount) }))}
+					onremove={(i) => store.update((x) => ({ ...x, holdings: removeHolding(x.holdings, i) }))}
+					oncurrency={setCurrency}
+					ondemo={loadDemo}
+					onimport={importFile}
+				/>
+				{#if !store.saved}<p class="meta warn" role="alert">This browser would not save your portfolio; it will be gone when you leave.</p>{/if}
+			</div>
+			<div class="col c3">
+				<HorizonSplit byHorizon={lt.byHorizon} total={lt.total} />
+			</div>
+		</div>
+
+		<div class="cols rule lower">
+			<div class="col c4">
+				<TargetMixPanel rows={mixRows} {sum} currency={p.currency} onstep={(a: Area, d) => store.update((x) => ({ ...x, targets: stepTarget(x.targets, a, d) }))} />
+			</div>
+			<div class="col c5">
+				<h2 class="serif">Where your money builds</h2>
+				<p class="meta">
+					Look-through by the countries each company and fund is active in<sup><a href="#pf-src-{ref(data.sources.companies?.id)}">{ref(data.sources.companies?.id)}</a></sup>.
+				</p>
+				<RegionBars regions={lt.regions} />
+				<p class="meta hair note">
+					Amounts are converted to dollars with ECB reference rates<sup><a href="#pf-src-{ref(data.sources.fx?.id)}">{ref(data.sources.fx?.id)}</a></sup>
+					for the stake calculation. Company capacity, market values, analyst figures and fund holdings are mock data. This is a
+					calculator for your own targets, not a recommendation to buy or sell.
+				</p>
+			</div>
+		</div>
+	{:else}
+		<p class="meta loading">Loading your portfolio from this browser…</p>
+	{/if}
+
+	<section class="hair sources" aria-labelledby="pf-sources">
+		<h2 id="pf-sources" class="kicker">Sources</h2>
+		<ol>
+			{#each notes as s, i (s.id)}
+				<li id="pf-src-{i + 1}">
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external source link -->
+					<a href={s.url} rel="external">{s.publisher}, {s.title}</a>, {s.year}. {s.usedFor}.
+				</li>
+			{/each}
+		</ol>
+		<p class="meta">Market data: {data.market.provider}{data.market.mock ? ', generated, not real prices' : ''}.</p>
+	</section>
+</div>
+
+<style>
+	.page {
+		max-width: 1200px;
+		margin: 0 auto;
+		padding: 0 24px;
+		display: flex;
+		flex-direction: column;
+		gap: 24px;
+	}
+	.intro {
+		border-top-width: 3px;
+		padding-top: 20px;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px 24px;
+		align-items: flex-end;
+	}
+	.lede {
+		flex: 999 1 420px;
+		min-width: 0;
+	}
+	h1 {
+		font-size: clamp(28px, 3.4vw, 40px);
+		font-weight: 600;
+		line-height: 1.1;
+	}
+	.sub {
+		font-size: 17px;
+		color: #333;
+		padding-top: 6px;
+	}
+	.cols {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 32px 40px;
+	}
+	.col {
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.c1 {
+		flex: 1 1 300px;
+	}
+	.c2 {
+		flex: 1.3 1 380px;
+	}
+	.c3 {
+		flex: 1 1 280px;
+	}
+	.c4 {
+		flex: 2 1 520px;
+	}
+	.c5 {
+		flex: 1 1 280px;
+	}
+	.lower {
+		padding-top: 16px;
+	}
+	h2.serif {
+		font-size: 24px;
+		font-weight: 600;
+		line-height: 1.2;
+	}
+	.note {
+		padding-top: 10px;
+	}
+	.warn {
+		color: var(--rust);
+	}
+	.sources {
+		padding-top: 12px;
+		font-size: 13px;
+	}
+	.sources ol {
+		margin: 6px 0;
+		padding-left: 20px;
+	}
+	sup a {
+		font-size: 11px;
+	}
+	@media (max-width: 480px) {
+		.page {
+			padding: 0 16px;
+		}
+		.c1,
+		.c2,
+		.c3,
+		.c4,
+		.c5 {
+			flex-basis: 100%;
+		}
+	}
+</style>

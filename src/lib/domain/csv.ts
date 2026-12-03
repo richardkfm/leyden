@@ -1,5 +1,5 @@
-/** Minimal RFC 4180 CSV: comma separator, double-quoted fields, "" as an escaped quote. */
-export function parseCsv(text: string): string[][] {
+/** Minimal RFC 4180 CSV: comma separator (or `sep`), double-quoted fields, "" as an escaped quote. */
+export function parseCsv(text: string, sep = ','): string[][] {
 	text = text.replace(/^\uFEFF/, '');
 	const rows: string[][] = [];
 	let row: string[] = [];
@@ -15,7 +15,7 @@ export function parseCsv(text: string): string[][] {
 				} else quoted = false;
 			} else field += ch;
 		} else if (ch === '"') quoted = true;
-		else if (ch === ',') {
+		else if (ch === sep) {
 			row.push(field);
 			field = '';
 		} else if (ch === '\n' || ch === '\r') {
