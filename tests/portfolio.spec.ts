@@ -80,6 +80,16 @@ test('add, edit and remove holdings', async ({ page }) => {
 	await expect(page.getByRole('alert')).toHaveText('The smallest amount is €0.01. Nothing was added.');
 });
 
+test('a row warning in the old currency is cleared by a currency switch', async ({ page }) => {
+	await loadDemo(page);
+	const field = page.getByLabel('Amount in euros for NextEra Energy');
+	await field.fill('2000000000');
+	await field.press('Enter');
+	await expect(page.getByText('Amounts are capped at €1,000,000,000 per holding.')).toBeVisible();
+	await page.getByRole('group', { name: 'Currency' }).getByRole('button', { name: 'USD' }).click();
+	await expect(page.getByText(/Amounts are capped at/)).toHaveCount(0);
+});
+
 test('currency switch converts amounts with the ECB rate', async ({ page }) => {
 	await loadDemo(page);
 	await page.getByRole('group', { name: 'Currency' }).getByRole('button', { name: 'USD' }).click();

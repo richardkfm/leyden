@@ -44,6 +44,13 @@
 	let addLabel = $state('');
 	let addMsg = $state('');
 	let rowMsg = $state<{ index: number; text: string } | null>(null);
+	// A row message names amounts in the old currency; it no longer applies after a switch.
+	let shownCurrency = untrack(() => currency);
+	$effect(() => {
+		if (currency === shownCurrency) return;
+		shownCurrency = currency;
+		untrack(() => (rowMsg = null));
+	});
 
 	const symbol = $derived(currency === 'EUR' ? '€' : '$');
 	const unitWord = $derived(currency === 'EUR' ? 'euros' : 'dollars');
