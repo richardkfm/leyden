@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Locator } from '@playwright/test';
+
+const SOURCE_COUNT = readFileSync(new URL('../data/sources.csv', import.meta.url), 'utf8').trim().split('\n').length - 1;
+
 
 /** Point on the canvas at (dx, dy) globe radii from the centre; R is 0.94 of the half-width. */
 async function at(canvas: Locator, dx: number, dy: number) {
@@ -194,6 +198,6 @@ test.describe('without JavaScript', () => {
 		await expect(page.getByLabel('Choose a country')).toHaveValue('156');
 		await expect(page.locator('.row', { hasText: 'Built' })).toContainText('GW');
 		await expect(page.getByTestId('layer-source')).toContainText('IRENA');
-		await expect(page.locator('#sources li')).toHaveCount(4);
+		await expect(page.locator('#sources li')).toHaveCount(SOURCE_COUNT);
 	});
 });

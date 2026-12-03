@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+
+const SOURCE_COUNT = readFileSync(new URL('../data/sources.csv', import.meta.url), 'utf8').trim().split('\n').length - 1;
+
 
 test.beforeEach(async ({ page }) => {
 	await page.goto('/');
@@ -76,7 +80,7 @@ test('clicking a country on the globe selects it', async ({ page }) => {
 
 test('every source is listed with a link', async ({ page }) => {
 	const items = page.locator('#sources li');
-	await expect(items).toHaveCount(4);
+	await expect(items).toHaveCount(SOURCE_COUNT);
 	for (const name of ['IRENA', 'Ember', 'Natural Earth']) await expect(page.locator('#sources')).toContainText(name);
 });
 
