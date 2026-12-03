@@ -1,5 +1,6 @@
 /** Minimal RFC 4180 CSV: comma separator, double-quoted fields, "" as an escaped quote. */
 export function parseCsv(text: string): string[][] {
+	text = text.replace(/^\uFEFF/, '');
 	const rows: string[][] = [];
 	let row: string[] = [];
 	let field = '';

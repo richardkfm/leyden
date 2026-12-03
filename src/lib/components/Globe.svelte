@@ -1,33 +1,39 @@
 <script lang="ts">
-	import { geoContains, geoGraticule10, geoOrthographic, geoPath } from 'd3-geo';
+	import { geoContains, geoGraticule, geoOrthographic, geoPath } from 'd3-geo';
 	import type { Feature, FeatureCollection, Geometry } from 'geojson';
 	import { feature } from 'topojson-client';
 	import type { Topology } from 'topojson-specification';
 	import topo from 'world-atlas/countries-110m.json';
+	import { NO_DATA_FILL } from '#lib/domain/lenses.ts';
 
 	interface Props {
 		/** Fill colour for a country, by ISO 3166 numeric code. */
 		fillFor: (id: string) => string;
 		/** Tooltip second line for a country. */
 		describe: (id: string) => string;
+		/** Display name from the data, if the country has a row. */
+		nameFor: (id: string) => string | undefined;
 		selected: string;
 		onselect: (id: string) => void;
 	}
-	let { fillFor, describe, selected, onselect }: Props = $props();
+	let { fillFor, describe, nameFor, selected, onselect }: Props = $props();
 
 	type Country = Feature<Geometry, { name: string }>;
 	const t = topo as unknown as Topology;
-	const countries = (feature(t, t.objects.countries) as FeatureCollection<Geometry, { name: string }>).features.filter(
-		(f): f is Country & { id: string } => typeof f.id === 'string'
-	);
-	const graticule = geoGraticule10();
+	const all = (feature(t, t.objects.countries) as FeatureCollection<Geometry, { name: string }>).features;
+	// A few areas (Kosovo, N. Cyprus, Somaliland) have no ISO code: drawn without data, never selectable.
+	const countries = all.filter((f): f is Country & { id: string } => typeof f.id === 'string');
+	const uncoded = all.filter((f) => typeof f.id !== 'string');
+	// As in the prototype: meridians every 30°, parallels at ±30° and ±60°.
+	const graticule = geoGraticule().extentMajor([[-180, -80], [180, 80.001]]).extentMinor([[-180, -60], [180, 60.001]]).step([30, 30]).stepMajor([30, 30])();
 
 	let canvas: HTMLCanvasElement | undefined = $state();
 	let hover: { id: string; name: string; x: number; y: number } | null = $state(null);
 
 	const projection = geoOrthographic().rotate([-70, -18]);
-	let drag: { x: number; y: number; moved: boolean } | null = null;
+	let drag: { sx: number; sy: number; x: number; y: number; moved: boolean } | null = null;
 	let pointerOver = false;
+	let visible = true;
 	let dirty = true;
 
 	$effect(() => {
@@ -44,7 +50,7 @@
 		const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 		let raf = 0;
 		const loop = () => {
-			if (!drag && !pointerOver && !still.matches) {
+			if (visible && !drag && !pointerOver && !still.matches) {
 				const r = projection.rotate();
 				projection.rotate([r[0] + 0.12, r[1], r[2]]);
 				dirty = true;
@@ -54,10 +60,13 @@
 		};
 		const ro = new ResizeObserver(() => (dirty = true));
 		ro.observe(cv);
+		const io = new IntersectionObserver(([e]) => (visible = e.isIntersecting));
+		io.observe(cv);
 		raf = requestAnimationFrame(loop);
 		return () => {
 			cancelAnimationFrame(raf);
 			ro.disconnect();
+			io.disconnect();
 		};
 	});
 
@@ -113,6 +122,13 @@
 			x.fill();
 			x.stroke();
 		}
+		for (const f of uncoded) {
+			x.beginPath();
+			path(f);
+			x.fillStyle = NO_DATA_FILL;
+			x.fill();
+			x.stroke();
+		}
 		x.strokeStyle = '#FFFFFF';
 		x.lineWidth = 1.6;
 		for (const f of countries) {
@@ -138,7 +154,7 @@
 	}
 
 	function down(e: PointerEvent) {
-		drag = { x: e.clientX, y: e.clientY, moved: false };
+		drag = { sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, moved: false };
 		canvas?.setPointerCapture(e.pointerId);
 	}
 
@@ -147,7 +163,7 @@
 		const rect = canvas!.getBoundingClientRect();
 		if (drag) {
 			const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-			if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+			if (Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 5) drag.moved = true;
 			const r = projection.rotate();
 			projection.rotate([r[0] + dx * 0.35, Math.max(-70, Math.min(70, r[1] - dy * 0.35)), r[2]]);
 			drag.x = e.clientX;
@@ -156,7 +172,7 @@
 		}
 		const px = e.clientX - rect.left, py = e.clientY - rect.top;
 		const f = hit(px, py);
-		hover = f ? { id: f.id as string, name: f.properties.name, x: px, y: py } : null;
+		hover = f ? { id: f.id as string, name: nameFor(f.id as string) ?? f.properties.name, x: px, y: py } : null;
 	}
 
 	function up(e: PointerEvent) {
@@ -187,7 +203,7 @@
 		onpointerleave={leave}
 	></canvas>
 	{#if hover}
-		<div class="tip" style:left="{hover.x}px" style:top="{hover.y}px" role="status">
+		<div class="tip" style:left="{hover.x}px" style:top="{hover.y}px">
 			<strong>{hover.name}</strong><br />{describe(hover.id)}
 		</div>
 	{/if}
