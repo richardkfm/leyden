@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import type { Company } from '../data.ts';
+import type { CompanySnapshot } from '../market.ts';
+import { activeIn, changePct, consensusLabel, lastDays, upsidePct, yearChangePct } from './companies.ts';
+
+const snap = (over: Partial<CompanySnapshot> = {}): CompanySnapshot => ({
+	ticker: 'A', currency: 'USD', price: 100, priceYearAgo: 80, asOf: '2026-12-03', marketCapUsdBn: 10, builtGw: 20, pipelineGw: 40, storageGwhPerYear: 0, plan: null,
+	consensus: { analysts: 10, buy: 5, hold: 4, sell: 1, targetLow: 80, targetMean: 120, targetHigh: 130 }, gain2030Pct: 30, fund: null, ...over
+});
+const co = (ticker: string, countries: string[]): Company => ({ ticker, name: ticker, exchange: 'X', currency: 'USD', group: 'own', role: '', countries, sourceId: 's' });
+
+describe('company figures', () => {
+	it('computes upside to the mean target', () => {
+		expect(upsidePct(snap())).toBeCloseTo(20);
+		expect(upsidePct(snap({ consensus: null }))).toBeNull();
+	});
+	it('computes the one-year change', () => {
+		expect(yearChangePct(snap())).toBeCloseTo(25);
+	});
+	it('computes the change over a price series and slices ranges', () => {
+		const s = [1, 2, 3, 4].map((close, i) => ({ date: `2026-01-0${i + 1}`, close }));
+		expect(changePct(s)).toBeCloseTo(300);
+		expect(changePct(s.slice(0, 1))).toBe(0);
+		expect(lastDays(s, 2).map((p) => p.close)).toEqual([3, 4]);
+	});
+});
+
+describe('consensusLabel', () => {
+	const c = (buy: number, hold: number, sell: number) => ({ analysts: buy + hold + sell, buy, hold, sell, targetLow: 1, targetMean: 2, targetHigh: 3 });
+	it('words the split of ratings', () => {
+		expect(consensusLabel(c(7, 3, 0))).toBe('Buy');
+		expect(consensusLabel(c(5, 5, 0))).toBe('Moderate buy');
+		expect(consensusLabel(c(3, 6, 1))).toBe('Hold');
+		expect(consensusLabel(c(2, 5, 3))).toBe('Moderate sell');
+		expect(consensusLabel(c(1, 2, 7))).toBe('Sell');
+	});
+});
+
+describe('activeIn', () => {
+	it('filters by country and returns all without one', () => {
+		const list = [co('A', ['156']), co('B', ['840', '156']), co('C', ['840'])];
+		expect(activeIn(list, '840').map((c) => c.ticker)).toEqual(['B', 'C']);
+		expect(activeIn(list, null)).toHaveLength(3);
+	});
+});
