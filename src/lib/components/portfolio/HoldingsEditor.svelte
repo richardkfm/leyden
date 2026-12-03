@@ -1,0 +1,286 @@
+<script lang="ts" module>
+	export interface HoldingRow {
+		name: string;
+		badge: string;
+		badgeCol: string;
+		share: string;
+		amount: number;
+	}
+</script>
+
+<script lang="ts">
+	import { untrack } from 'svelte';
+	import { OTHER, type Currency } from '#lib/domain/lookthrough.ts';
+
+	interface Option {
+		ticker: string;
+		name: string;
+	}
+	interface Props {
+		rows: HoldingRow[];
+		currency: Currency;
+		companies: Option[];
+		funds: Option[];
+		importMsg: string;
+		onadd: (ticker: string, amount: number, label?: string) => void;
+		onamount: (index: number, amount: number) => void;
+		onremove: (index: number) => void;
+		oncurrency: (c: Currency) => void;
+		ondemo: () => void;
+		onimport: (file: File) => void;
+	}
+	let { rows, currency, companies, funds, importMsg, onadd, onamount, onremove, oncurrency, ondemo, onimport }: Props = $props();
+
+	let addTicker = $state(untrack(() => companies[0]?.ticker ?? OTHER));
+	let addAmount = $state<number | null>(1000);
+	let addLabel = $state('');
+	let addMsg = $state('');
+
+	const symbol = $derived(currency === 'EUR' ? '€' : '$');
+	const unitWord = $derived(currency === 'EUR' ? 'euros' : 'dollars');
+
+	function add() {
+		const v = Number(addAmount);
+		if (!(v > 0)) {
+			addMsg = 'Enter an amount above zero.';
+			return;
+		}
+		addMsg = '';
+		const label = addTicker === OTHER ? addLabel.trim().slice(0, 60) || 'Other holding' : undefined;
+		onadd(addTicker, v, label);
+		addLabel = '';
+	}
+
+	function pick(e: Event & { currentTarget: HTMLInputElement }) {
+		const f = e.currentTarget.files?.[0];
+		if (f) onimport(f);
+		// Clear, so choosing the same file again imports it again.
+		e.currentTarget.value = '';
+	}
+</script>
+
+<div class="panel" data-testid="holdings">
+	<div class="head">
+		<h2 class="kicker">Holdings</h2>
+		<div class="cur" role="group" aria-label="Currency">
+			{#each ['EUR', 'USD'] as const as c (c)}
+				<button type="button" class="btn" aria-pressed={currency === c} onclick={() => oncurrency(c)}>{c}</button>
+			{/each}
+		</div>
+	</div>
+
+	{#if rows.length === 0}
+		<div class="empty hair" data-testid="empty">
+			<p>No holdings yet. Add one below, import a broker file, or start with a made-up demo portfolio.</p>
+			<button type="button" class="btn dark" onclick={ondemo}>Load demo portfolio</button>
+		</div>
+	{:else}
+		<ul aria-label="Your holdings">
+			{#each rows as h, i (i)}
+				<li class="row">
+					<span class="who">
+						<span class="serif name">{h.name}</span>
+						<span class="badge" style:color={h.badgeCol}>{h.badge}</span><span class="meta small">{h.share ? ` · ${h.share}` : ''}</span>
+					</span>
+					<input
+						type="number"
+						inputmode="decimal"
+						min="0"
+						step="any"
+						value={h.amount}
+						aria-label="Amount in {unitWord} for {h.name}"
+						onchange={(e) => onamount(i, e.currentTarget.valueAsNumber)}
+					/>
+					<button type="button" class="x" aria-label="Remove {h.name}" onclick={() => onremove(i)}>
+						<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 3 L13 13 M13 3 L3 13" /></svg>
+					</button>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+
+	<div class="add rule" role="group" aria-label="Add a holding">
+		<label class="grow2">
+			Add a stock or fund
+			<select bind:value={addTicker}>
+				<optgroup label="Companies">
+					{#each companies as c (c.ticker)}<option value={c.ticker}>{c.name} ({c.ticker})</option>{/each}
+				</optgroup>
+				<optgroup label="Funds">
+					{#each funds as c (c.ticker)}<option value={c.ticker}>{c.name} ({c.ticker})</option>{/each}
+				</optgroup>
+				<option value={OTHER}>Other holding, not transition</option>
+			</select>
+		</label>
+		{#if addTicker === OTHER}
+			<label class="grow2">
+				Name (optional)
+				<input type="text" maxlength="60" bind:value={addLabel} placeholder="e.g. World equity ETF" autocomplete="off" />
+			</label>
+		{/if}
+		<label class="grow1">
+			Amount, {symbol}
+			<input type="number" inputmode="decimal" min="0" step="any" bind:value={addAmount} />
+		</label>
+		<button type="button" class="btn dark" onclick={add}>Add</button>
+	</div>
+	{#if addMsg}<p class="meta warn" role="alert">{addMsg}</p>{/if}
+
+	<div class="import">
+		<label>
+			Import a broker CSV (ticker or name, amount in {unitWord}). Replaces the list above.
+			<input type="file" accept=".csv,.txt,text/csv,text/plain,text/tab-separated-values" onchange={pick} />
+		</label>
+		<p class="meta" role="status" data-testid="import-msg">{importMsg}</p>
+	</div>
+</div>
+
+<style>
+	.panel {
+		display: flex;
+		flex-direction: column;
+	}
+	.head {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 8px;
+		padding-bottom: 6px;
+	}
+	.cur {
+		display: flex;
+	}
+	.cur .btn {
+		background: #fff;
+		color: var(--ink);
+		padding: 0 12px;
+		min-width: 52px;
+		border-radius: 0;
+	}
+	.cur .btn:first-child {
+		border-radius: 3px 0 0 3px;
+	}
+	.cur .btn:last-child {
+		border-radius: 0 3px 3px 0;
+		border-left: 0;
+	}
+	.cur .btn[aria-pressed='true'] {
+		background: var(--ink);
+		color: #fff;
+	}
+	.btn.dark {
+		background: var(--ink);
+		color: #fff;
+	}
+	.empty {
+		padding: 14px 0;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 10px;
+		font-size: 14px;
+	}
+	ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.row {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 112px 44px;
+		gap: 8px;
+		align-items: center;
+		padding: 6px 0;
+		border-top: 1px solid var(--hair);
+	}
+	.who {
+		min-width: 0;
+	}
+	.name {
+		font-size: 16px;
+		font-weight: 600;
+		display: block;
+		line-height: 1.2;
+		overflow-wrap: anywhere;
+	}
+	.badge {
+		font-size: 11px;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+	}
+	.small {
+		font-size: 12px;
+	}
+	input,
+	select {
+		font: 14px var(--sans);
+		width: 100%;
+		min-height: 44px;
+		border: 1px solid var(--ink);
+		border-radius: 3px;
+		background: #fff;
+		padding: 0 8px;
+		color: var(--ink);
+	}
+	.row input {
+		font-weight: 600;
+		border-color: #c9c5bb;
+		text-align: right;
+	}
+	.x {
+		min-height: 44px;
+		min-width: 44px;
+		border: 0;
+		background: transparent;
+		cursor: pointer;
+		color: var(--muted);
+	}
+	.x path {
+		stroke: currentColor;
+		stroke-width: 1.6;
+		fill: none;
+	}
+	.add {
+		padding-top: 10px;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		align-items: flex-end;
+	}
+	label {
+		font-size: 12px;
+		font-weight: 600;
+		min-width: 0;
+	}
+	label > input,
+	label > select {
+		display: block;
+		margin-top: 4px;
+	}
+	.grow2 {
+		flex: 2 1 180px;
+	}
+	.grow1 {
+		flex: 1 1 100px;
+	}
+	.warn {
+		color: var(--rust);
+		padding-top: 6px;
+	}
+	.import {
+		padding-top: 12px;
+	}
+	input[type='file'] {
+		border: 0;
+		padding: 8px 0;
+		background: transparent;
+		font-size: 13px;
+	}
+	@media (max-width: 640px) {
+		/* 16px stops phones from zooming into a focused field. */
+		input,
+		select {
+			font-size: 16px;
+		}
+	}
+</style>
