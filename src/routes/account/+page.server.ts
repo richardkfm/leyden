@@ -8,6 +8,7 @@ import {
 	setVisibility
 } from '#lib/server/account.ts';
 import { clearSessionCookie } from '#lib/server/auth/cookie.ts';
+import { endAllSessions } from '#lib/server/auth/index.ts';
 import { accountsEnabled } from '#lib/server/db/index.ts';
 
 export async function load({ locals, url, setHeaders }) {
@@ -70,6 +71,13 @@ export const actions = {
 		if (!user) return fail(401, msg({}));
 		await deletePortfolio(user.id);
 		return msg({});
+	},
+	signOutEverywhere: async ({ locals, cookies }) => {
+		const user = signedIn(locals);
+		if (!user) return fail(401, msg({}));
+		await endAllSessions(user.id);
+		clearSessionCookie(cookies);
+		redirect(303, '/account');
 	},
 	delete: async ({ request, locals, cookies }) => {
 		const user = signedIn(locals);

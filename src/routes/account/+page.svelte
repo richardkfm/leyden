@@ -58,9 +58,14 @@
 	{:else}
 		{@const a = data.account}
 		<h1 class="serif">Signed in as <span data-testid="account-handle">{a.handle}</span></h1>
-		<form method="post" action={resolve('/auth/signout')}>
-			<button class="btn light" type="submit">Sign out</button>
-		</form>
+		<div class="row">
+			<form method="post" action={resolve('/auth/signout')}>
+				<button class="btn light" type="submit">Sign out</button>
+			</form>
+			<form method="post" action="?/signOutEverywhere">
+				<button class="btn light" type="submit">Sign out everywhere</button>
+			</form>
+		</div>
 
 		<section class="rule" aria-labelledby="vis-h">
 			<p class="kicker">Your visibility</p>

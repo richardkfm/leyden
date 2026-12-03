@@ -1,7 +1,7 @@
 import { fail, redirect } from '@sveltejs/kit';
-import { consumeLoginToken } from '#lib/server/auth/index.ts';
+import { consumeLoginToken, endSession } from '#lib/server/auth/index.ts';
 import { setSessionCookie } from '#lib/server/auth/cookie.ts';
-import { isWellFormedSecret } from '#lib/server/auth/token.ts';
+import { SESSION_COOKIE, isWellFormedSecret } from '#lib/server/auth/token.ts';
 import { accountsEnabled } from '#lib/server/db/index.ts';
 import { logError } from '#lib/server/errorlog.ts';
 
@@ -19,6 +19,8 @@ export const actions = {
 		let secret: string | null;
 		try {
 			secret = await consumeLoginToken(form.get('token'));
+			// A new sign-in replaces the session this browser had, so the old id stops working.
+			if (secret) await endSession(cookies.get(SESSION_COOKIE));
 		} catch (e) {
 			logError('[auth] sign-in failed', e);
 			return fail(503, { error: 'Sign-in is unavailable right now. Try the link again in a few minutes.' });

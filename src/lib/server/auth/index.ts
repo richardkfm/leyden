@@ -110,3 +110,9 @@ export async function endSession(secret: string | undefined): Promise<void> {
 	const d = await db();
 	await d.delete(sessions).where(eq(sessions.idHash, hashSecret(secret)));
 }
+
+/** Ends every session of the user, on all devices. */
+export async function endAllSessions(userId: string): Promise<void> {
+	const d = await db();
+	await d.delete(sessions).where(eq(sessions.userId, userId));
+}

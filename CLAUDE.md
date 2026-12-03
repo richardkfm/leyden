@@ -194,14 +194,16 @@ Work one phase at a time. Stop at the end of each phase for the owner's OK.
   token and sets the `leyden_session` cookie. Tokens and session ids are stored
   as SHA-256 hashes only. Rate limits, in memory: 30 requests per client
   address per 15 minutes; per email one link a minute and at most 10 an hour
-  (only sent links count, so nobody can lock an address out for long). Sign-out is `POST /auth/signout`.
+  (only sent links count, so nobody can lock an address out for long). Sign-out is `POST /auth/signout`; signing in
+  again ends the browser's previous session, and "Sign out everywhere" on
+  `/account` deletes all of the user's sessions.
 - Database down: `/ranking` shows "Ranking unavailable" (503), `/api/ranking`
   answers 503, sign-in shows a friendly error; the rest of the site works.
 - `hooks.server.ts` puts `{ id, handle }` in `event.locals.user`; pages only get
   the handle. Migrations in `drizzle/` run at server start (and are retried on
   the next request if the database was not up yet).
 - `/account`: handle, Private/Public, show mix, save the browser portfolio,
-  delete account. `/api/portfolio` (GET/PUT): owner only, same origin, JSON up
+  sign out everywhere, delete account. `/api/portfolio` (GET/PUT): owner only, same origin, JSON up
   to 64 KiB, validated by `parsePortfolio`; `src/lib/portfolio-sync.ts` is the
   browser client. `/api/ranking`: public JSON of `PublicRankingEntry` only. The ranking
   is cached in memory for 60 s and cleared whenever a portfolio, handle or

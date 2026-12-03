@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import postgres from 'postgres';
 
@@ -317,6 +317,52 @@ test.describe('accounts', () => {
 			     + (select count(*) from users u join portfolios p on p.user_id = u.id where u.handle = ${name}) as n`;
 		await sql.end();
 		expect(Number(n)).toBe(0);
+	});
+
+	test('signing in again ends the session the browser had', async ({ page, browser }) => {
+		await signIn(page);
+		const old = (await page.context().cookies()).find((c) => c.name === 'leyden_session')!;
+		// Signed in, /account shows no form; /auth/request still does.
+		const email = `again.${uid()}@example.org`;
+		await page.goto('/auth/request');
+		await page.getByLabel('Email').fill(email);
+		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+		await expect(page.getByTestId('check-inbox')).toBeVisible();
+		await page.goto(await linkFor(page.request, email));
+		await page.getByRole('button', { name: 'Sign in to Leyden' }).click();
+		await expect(page).toHaveURL(/\/account$/);
+		const fresh = (await page.context().cookies()).find((c) => c.name === 'leyden_session')!;
+		expect(fresh.value).not.toBe(old.value);
+
+		const ctx = await browser.newContext();
+		await ctx.addCookies([{ ...old }]);
+		const stale = await ctx.newPage();
+		await stale.goto(`${BASE}/account`);
+		await expect(stale.getByRole('button', { name: 'Email me a sign-in link' })).toBeVisible();
+		await ctx.close();
+	});
+
+	test('sign out everywhere ends the sessions on other devices', async ({ page, browser }) => {
+		const { handle } = await signIn(page);
+		// A second device: a session made directly, as a second link would hit the per-address cooldown.
+		const secret = randomBytes(32).toString('base64url');
+		const sql = postgres(DB!, { max: 1 });
+		await sql`insert into sessions (id_hash, user_id, expires_at)
+			select ${createHash('sha256').update(secret).digest('hex')}, id, now() + interval '1 day' from users where handle = ${handle}`;
+		const ctx = await browser.newContext();
+		await ctx.addCookies([{ name: 'leyden_session', value: secret, url: BASE }]);
+		const other = await ctx.newPage();
+		await other.goto(`${BASE}/account`);
+		await expect(other.getByTestId('account-handle')).toHaveText(handle);
+
+		await page.getByRole('button', { name: 'Sign out everywhere' }).click();
+		await expect(page.getByRole('button', { name: 'Email me a sign-in link' })).toBeVisible();
+		await other.reload();
+		await expect(other.getByRole('button', { name: 'Email me a sign-in link' })).toBeVisible();
+		const [{ n }] = await sql`select count(*) as n from sessions s join users u on u.id = s.user_id where u.handle = ${handle}`;
+		await sql.end();
+		expect(Number(n)).toBe(0);
+		await ctx.close();
 	});
 
 	test('handle validation', async ({ page }) => {
