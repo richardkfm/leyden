@@ -25,15 +25,14 @@ owner's decision; do not settle them yourself.
   source.
 - **Market data** (prices, analyst targets) sits behind a provider interface. A
   deterministic mock provider ships first; mock data is labelled as mock in the UI.
-- **Ask the owner first** before choosing a licence (leaning AGPL) or adding any
-  paid service.
+- **Licence:** AGPL-3.0-or-later (decided). Ask the owner before adding any paid service.
 
 ## Stack
 
-- **SvelteKit** (Svelte 5, TypeScript strict, `adapter-node`), server-rendered.
+- **SvelteKit 3** (Svelte 5, TypeScript strict, `adapter-node`), server-rendered.
 - **PostgreSQL + Drizzle ORM** (drizzle-kit migrations) for accounts, sessions
-  and saved portfolios. **(open)** whether Postgres enters the compose file in
-  Phase 1 or only in Phase 4, when something first needs it.
+  and saved portfolios. Added to `compose.yaml` in Phase 4, when something first
+  needs it; until then the app is a single container.
 - **Globe:** Canvas 2D with `d3-geo` (orthographic) and Natural Earth 1:110m
   borders, vendored in the repo. No WebGL, no map tiles.
 - **Charts:** hand-written SVG Svelte components (`d3-scale`/`d3-shape` for
@@ -129,10 +128,10 @@ Rules that hold the design together:
 | View / need | Source | Access |
 | --- | --- | --- |
 | Built, Added | IRENA IRENASTAT, table `Country_ELECSTAT_2026_H2` (capacity in MW by country, technology, year to 2025) | PxWeb JSON API at `pxweb.irena.org/api/v1/en/IRENASTAT`, no key |
-| Demand | Ember, yearly electricity demand by country (CC BY 4.0) | REST API at `api.ember-energy.org/v1`, free key |
+| Demand | Ember, yearly electricity data by country (CC BY 4.0) | public CSV download, no key (`files.ember-energy.org`); REST API needs a free key |
 | Planned | Global Energy Monitor solar and wind trackers (CC BY 4.0) | no API; spreadsheet download, aggregated by script |
-| Batteries | no free country-level API found yet | open |
-| Gap (national 2030 targets) | no free API found yet | open |
+| Batteries | no free country-level dataset found yet: layer shows "No data" | open |
+| Gap (national 2030 targets) | no free dataset found yet: layer shows "No data" | open |
 | EUR/USD and other rates | ECB reference rates | `api.frankfurter.dev`, or the ECB daily XML; no key |
 | Population | World Bank `SP.POP.TOTL` | `api.worldbank.org/v2`, no key |
 
@@ -182,5 +181,13 @@ Work one phase at a time. Stop at the end of each phase for the owner's OK.
 
 ## Commands
 
-To be filled in when the scaffold lands (Phase 1): dev server, unit tests,
-end-to-end tests, lint/type check, `docker compose up`.
+- `npm run dev`: dev server. `npm run build && npm start`: production server on port 3000.
+- `npm run lint`: ESLint and svelte-check (fails on warnings).
+- `npm test`: Vitest unit tests (`src/**/*.test.ts`).
+- `npx playwright test`: end-to-end tests in `tests/`, desktop and phone (Pixel 7).
+  Uses the preinstalled browser; `@playwright/test` is pinned to match it.
+- `npm run fetch-data`: refreshes `data/*.csv` from IRENA and Ember. Review the diff before committing.
+- `docker compose up`: builds and serves the app on port 3000 (`PORT` to change).
+
+SvelteKit 3 notes: config lives in `vite.config.ts` (no `svelte.config.js`);
+`$lib` is gone, import with `#lib/...` and the file extension (`#lib/data.ts`).
