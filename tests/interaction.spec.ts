@@ -63,7 +63,7 @@ test.describe('layers and panel', () => {
 
 	test('Planned, Batteries and Gap show no data', async ({ page }) => {
 		for (const name of ['Planned', 'Batteries', 'Gap']) {
-			await page.getByRole('button', { name, exact: true }).click();
+			await page.getByRole('button', { name: `${name} No data yet`, exact: true }).click();
 			await expect(page.getByTestId('legend')).toContainText('No free, sourced dataset');
 			await expect(page.getByTestId('legend').locator('.ramp')).toHaveCount(0);
 			await expect(page.getByTestId('layer-source')).toContainText('No layer data');

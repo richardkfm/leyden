@@ -17,7 +17,9 @@ test('headline states the built and target figures', async ({ page }) => {
 
 test('six map layers, Built selected by default', async ({ page }) => {
 	const group = page.getByRole('group', { name: 'Map layer' });
-	await expect(group.getByRole('button')).toHaveText(['Built', 'Added', 'Planned', 'Batteries', 'Demand', 'Gap']);
+	// Layers with data first; those without are kept, marked "No data yet".
+	await expect(group.getByRole('button')).toHaveText(['Built', 'Added', 'Demand', /^Planned\s*No data yet$/, /^Batteries\s*No data yet$/, /^Gap\s*No data yet$/]);
+	for (const b of await group.getByRole('button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 	await expect(group.getByRole('button', { name: 'Built' })).toHaveAttribute('aria-pressed', 'true');
 });
 

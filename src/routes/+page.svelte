@@ -34,6 +34,10 @@
 	const marketN = $derived(marketSourceNumber(data.sources));
 
 	const valuesFor = (key: LensKey) => all.flatMap((c) => (c.values[key] ? [c.values[key].value] : []));
+	// Layers with sourced data first; the ones without stay, muted and marked, after them.
+	const lensButtons = $derived(
+		LENSES.map((l) => ({ ...l, empty: valuesFor(l.key).length === 0 })).sort((a, b) => Number(a.empty) - Number(b.empty))
+	);
 	const lensValues = $derived(valuesFor(lensKey));
 	const hasData = $derived(lensValues.length > 0);
 	const dom = $derived(domain(lensValues, lens.log));
@@ -101,8 +105,17 @@
 				Spin the globe to see where demand is rising, what is built and what was added last year. Select a country for details.
 			</p>
 			<div class="lenses js-only" role="group" aria-label="Map layer">
-				{#each LENSES as l (l.key)}
-					<button class="btn" class:on={l.key === lensKey} aria-pressed={l.key === lensKey} onclick={() => (lensKey = l.key)}>{l.label}</button>
+				{#each lensButtons as l (l.key)}
+					<button
+						class="btn"
+						class:on={l.key === lensKey}
+						class:empty={l.empty}
+						aria-pressed={l.key === lensKey}
+						onclick={() => (lensKey = l.key)}
+					>
+						{l.label}
+						{#if l.empty}<span class="nd">No data yet</span>{/if}
+					</button>
 				{/each}
 			</div>
 			<div class="legend" data-testid="legend">
@@ -299,6 +312,18 @@
 		background: var(--night-ink);
 		color: var(--night);
 		border-color: var(--night-ink);
+	}
+	.lenses .btn.empty {
+		color: var(--night-muted);
+		border-style: dashed;
+		border-color: var(--night-rule);
+		font-weight: 400;
+	}
+	.lenses .btn.empty.on {
+		color: var(--night);
+	}
+	.nd {
+		font-size: 11px;
 	}
 	.ramp {
 		height: 10px;
