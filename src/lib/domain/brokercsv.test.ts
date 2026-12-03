@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_HOLDINGS } from '../portfolio.ts';
-import { detectSeparator, matchCompany, parseAmount, parseBrokerCsv } from './brokercsv.ts';
+import { detectSeparator, matchCompany, parseAmount, parseBrokerCsv, parseMoneyInput } from './brokercsv.ts';
 
 const companies = [
 	{ ticker: 'NEE', name: 'NextEra Energy' },
@@ -37,6 +37,25 @@ describe('parseAmount', () => {
 	});
 	it.each(['', 'abc', 'Vestas', '1,2,3', '03.12.2026', '2026-12-03', '1.2.3,4', '.5', 'EUR'])('rejects %j', (raw) => {
 		expect(parseAmount(raw, 'us')).toBeNull();
+	});
+});
+
+describe('parseMoneyInput', () => {
+	it.each([
+		['12,5', 12.5],
+		['12.5', 12.5],
+		['1.234,56', 1234.56],
+		['1,234.56', 1234.56],
+		['1,234', 1234],
+		['1.234', 1234],
+		[' 1500 ', 1500],
+		['0,001', 0.001],
+		['-3', -3]
+	] as const)('%j is %d', (raw, n) => {
+		expect(parseMoneyInput(raw)).toBeCloseTo(n, 9);
+	});
+	it.each(['', '  ', 'abc', '1,2,3', '12..5', '1e5'])('rejects %j', (raw) => {
+		expect(parseMoneyInput(raw)).toBeNull();
 	});
 });
 

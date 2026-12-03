@@ -36,7 +36,8 @@ export function parseAmount(raw: string, style: DecimalStyle): number | null {
 	else if (!dots && !commas) dec = null;
 	else {
 		const ch = dots ? '.' : ',';
-		const grouped = new RegExp(`^\\d{1,3}(\\${ch}\\d{3})+$`).test(s);
+		// A leading 0 never starts a thousands group: "0,001" is a decimal.
+		const grouped = new RegExp(`^[1-9]\\d{0,2}(\\${ch}\\d{3})+$`).test(s);
 		if (dots + commas > 1) {
 			if (!grouped) return null;
 			dec = null;
@@ -55,6 +56,17 @@ export function parseAmount(raw: string, style: DecimalStyle): number | null {
 	const n = Number(int.replaceAll(thousands, '') + (frac ? '.' + frac : ''));
 	if (!Number.isFinite(n)) return null;
 	return neg ? -n : n;
+}
+
+/**
+ * Parses an amount typed into a form: "12,5", "12.5", "1.234,56" and "1,234.56" all work.
+ * Money has no third decimal, so one separator followed by exactly three digits ("1,234", "1.234") groups thousands.
+ * Returns null for text that is not a number.
+ */
+export function parseMoneyInput(raw: string): number | null {
+	const s = raw.trim();
+	if (!s) return null;
+	return parseAmount(s, s.includes(',') ? 'us' : 'eu');
 }
 
 /** The decimal style an amount shows unambiguously, if any. */
