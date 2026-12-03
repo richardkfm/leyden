@@ -56,7 +56,8 @@ export interface Dataset {
 const WORLD_UNITS: [RegExp, string][] = [
 	[/^(built|target|capacity)$/, 'TW'],
 	[/^(mix|added)_[a-z]+$/, 'GW'],
-	[/^[a-z_]+_growth$/, 'TWh']
+	[/^[a-z_]+_growth$/, 'TWh'],
+	[/^population$/, 'people']
 ];
 export const GROUPS: Group[] = ['own', 'sol', 'win', 'sto', 'grid', 'fund'];
 

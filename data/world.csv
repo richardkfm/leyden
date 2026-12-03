@@ -25,3 +25,4 @@ added_world,2025,693.4,GW,irena-stat-2026
 demand_growth,2025,863.8,TWh,ember-yearly-2026
 clean_growth,2025,912,TWh,ember-yearly-2026
 wind_solar_growth,2025,866.2,TWh,ember-yearly-2026
+population,2025,8215424893,people,worldbank-pop

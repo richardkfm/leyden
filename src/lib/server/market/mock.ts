@@ -1,0 +1,101 @@
+import type { Company } from '#lib/data.ts';
+import type { CompanySnapshot, FundLookThrough, PricePoint } from '#lib/market.ts';
+import type { MarketDataProvider } from './provider.ts';
+
+/** Seeded PRNG (FNV-1a hash into mulberry32), so every ticker gets the same numbers every time. */
+export function seeded(seed: string): () => number {
+	let h = 2166136261;
+	for (const ch of seed) {
+		h ^= ch.charCodeAt(0);
+		h = Math.imul(h, 16777619);
+	}
+	let a = h >>> 0;
+	return () => {
+		a = (a + 0x6d2b79f5) | 0;
+		let t = Math.imul(a ^ (a >>> 15), 1 | a);
+		t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+		return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+	};
+}
+
+const between = (r: () => number, lo: number, hi: number) => lo + r() * (hi - lo);
+const round = (v: number, d = 2) => Math.round(v * 10 ** d) / 10 ** d;
+
+/** Rough price level per trading currency, so mock prices look plausible. */
+const PRICE_LEVEL: Record<string, [number, number]> = {
+	USD: [10, 250], EUR: [10, 120], DKK: [60, 900], CNY: [12, 280], HKD: [8, 120], INR: [500, 2000], KRW: [200_000, 450_000]
+};
+
+const FUNDS: Record<string, FundLookThrough> = {
+	ICLN: {
+		holdings: [{ ticker: 'FSLR', weight: 0.08 }, { ticker: 'IBE', weight: 0.07 }, { ticker: 'VWS', weight: 0.05 }, { ticker: 'ENR', weight: 0.05 }, { ticker: 'ORSTED', weight: 0.04 }, { ticker: '300274', weight: 0.04 }, { ticker: 'NEE', weight: 0.03 }],
+		mix: { sol: 0.3, win: 0.15, sto: 0.1, grid: 0.05, own: 0.4 },
+		regions: { '840': 0.35, EU: 0.3, '156': 0.15, '356': 0.05, R: 0.15 }
+	},
+	TAN: {
+		holdings: [{ ticker: 'FSLR', weight: 0.12 }, { ticker: '300274', weight: 0.06 }, { ticker: 'JKS', weight: 0.04 }, { ticker: '601012', weight: 0.04 }],
+		mix: { sol: 0.88, sto: 0.07, own: 0.05 },
+		regions: { '840': 0.4, '156': 0.3, EU: 0.15, '356': 0.05, R: 0.1 }
+	}
+};
+
+export class MockProvider implements MarketDataProvider {
+	readonly name = 'Mock data';
+	readonly mock = true;
+	constructor(private readonly asOf: string) {}
+
+	private closes(c: Company, n: number): number[] {
+		const r = seeded('px:' + c.ticker);
+		const [lo, hi] = PRICE_LEVEL[c.currency] ?? [10, 100];
+		const last = between(r, lo, hi);
+		const drift = (r() - 0.4) * 0.0014, vol = 0.011 + r() * 0.013;
+		// Walk backwards from the last price so the series always ends at the snapshot price.
+		const out = [last];
+		for (let i = 1; i < n; i++) out.push(out[i - 1] / (1 + drift + (r() + r() + r() - 1.5) * vol));
+		return out.reverse().map((v) => round(v, v >= 1000 ? 0 : 2));
+	}
+
+	async history(c: Company, tradingDays: number): Promise<PricePoint[]> {
+		const closes = this.closes(c, tradingDays);
+		const end = new Date(this.asOf + 'T00:00:00Z');
+		const dates: string[] = [];
+		for (const d = new Date(end); dates.length < tradingDays; d.setUTCDate(d.getUTCDate() - 1)) {
+			const wd = d.getUTCDay();
+			if (wd !== 0 && wd !== 6) dates.push(d.toISOString().slice(0, 10));
+		}
+		dates.reverse();
+		return closes.map((close, i) => ({ date: dates[i], close }));
+	}
+
+	async snapshot(c: Company): Promise<CompanySnapshot> {
+		const closes = this.closes(c, 253);
+		const price = closes[closes.length - 1];
+		const r = seeded('fund:' + c.ticker);
+		const g = c.group;
+		const cap = g === 'own' ? between(r, 10, 160) : g === 'sol' ? between(r, 2, 30) : g === 'win' ? between(r, 6, 80) : g === 'sto' ? between(r, 3, 160) : g === 'grid' ? between(r, 15, 40) : between(r, 2, 4);
+		const builtGw = g === 'own' ? between(r, 10, 40) : g === 'sol' ? between(r, 10, 90) : g === 'win' ? between(r, 5, 60) : 0;
+		const pipelineGw = g === 'fund' ? 0 : g === 'sto' || g === 'grid' ? between(r, 0, 10) : between(r, 5, 100);
+		const storage = g === 'sto' ? between(r, 10, 120) : g === 'own' ? between(r, 0, 3) : 0;
+		const n = Math.floor(between(r, 6, 36));
+		const buy = Math.floor(n * between(r, 0.3, 0.8));
+		const sell = Math.floor((n - buy) * r() * 0.5);
+		const mean = price * between(r, 0.92, 1.42);
+		const consensus = g === 'fund' ? null : { analysts: n, buy, hold: n - buy - sell, sell, targetLow: round(mean * between(r, 0.62, 0.82)), targetMean: round(mean), targetHigh: round(mean * between(r, 1.15, 1.5)) };
+		const goal = Math.round(Math.max(pipelineGw, builtGw) * between(r, 1.2, 2.2));
+		return {
+			ticker: c.ticker,
+			currency: c.currency,
+			price,
+			priceYearAgo: closes[0],
+			asOf: this.asOf,
+			marketCapUsdBn: round(cap, 1),
+			builtGw: round(builtGw, 1),
+			pipelineGw: round(pipelineGw, 1),
+			storageGwhPerYear: round(storage, 1),
+			plan: g === 'fund' || goal === 0 ? null : { goalGw: goal, doneGw: Math.round(goal * between(r, 0.3, 0.9)), kind: g === 'own' ? 'build-out' : 'production' },
+			consensus,
+			gain2030Pct: Math.round(between(r, -10, 150)),
+			fund: FUNDS[c.ticker] ?? null
+		};
+	}
+}

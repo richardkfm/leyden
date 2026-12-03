@@ -65,17 +65,6 @@
 </script>
 
 <div class="page">
-	<header>
-		<div class="strip">
-			<span>{data.today}</span>
-			<span>Open data. Informational only, not investment advice</span>
-		</div>
-		<div class="serif title">Leyden</div>
-		<nav class="rule" aria-label="Sections">
-			<a href="#map">World</a>
-			<a href="#sources">Sources</a>
-		</nav>
-	</header>
 
 	<section id="map" aria-labelledby="hero-title">
 		<div class="copy">
@@ -160,52 +149,13 @@
 			{/each}
 		</ol>
 	</section>
-
-	<footer class="hair meta">
-		Leyden is free software under the GNU AGPL v3. Informational only: nothing here is a recommendation to buy or sell.
-	</footer>
 </div>
 
 <style>
 	.page {
 		max-width: 1200px;
 		margin: 0 auto;
-		padding: 0 24px 56px;
-	}
-	header {
-		text-align: center;
-		padding-top: 22px;
-	}
-	.strip {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: space-between;
-		gap: 4px 16px;
-		font-size: 12px;
-		color: var(--muted);
-	}
-	.title {
-		font-size: clamp(38px, 6vw, 60px);
-		font-weight: 700;
-		letter-spacing: -0.02em;
-		line-height: 1.1;
-		padding: 10px 0 14px;
-	}
-	nav {
-		border-bottom: 3px double var(--ink);
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
-		gap: 0 28px;
-		font-size: 13px;
-		font-weight: 600;
-	}
-	nav a {
-		padding: 12px 0;
-		text-decoration: none;
-		min-height: 44px;
-		display: inline-flex;
-		align-items: center;
+		padding: 0 24px;
 	}
 
 	#map {
@@ -373,9 +323,6 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-	}
-	footer {
-		padding-top: 16px;
 	}
 
 	@media (max-width: 480px) {

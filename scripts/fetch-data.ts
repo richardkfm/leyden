@@ -150,6 +150,11 @@ async function main() {
 		if (!r) throw new Error('Ember world ' + src + ' missing');
 		wrows.push([m, YEAR, round(Number(r['Generation YoY change (TWh)']), 1), 'TWh', 'ember-yearly-2026']);
 	}
+	// World Bank: world population, for the per-person share of the target
+	const wb = (await (await fetch('https://api.worldbank.org/v2/country/WLD/indicator/SP.POP.TOTL?format=json&mrv=1')).json()) as [unknown, { date: string; value: number }[]];
+	const pop = wb[1]?.[0];
+	if (!pop?.value) throw new Error('World Bank population missing');
+	wrows.push(['population', Number(pop.date), pop.value, 'people', 'worldbank-pop']);
 	writeFileSync('data/world.csv', toCsv(['metric', 'year', 'value', 'unit', 'source_id'], wrows));
 
 	// ECB reference rates via Frankfurter
