@@ -190,7 +190,7 @@
 		display: block;
 		margin-top: 4px;
 		min-height: 44px;
-		font: 14px var(--sans);
+		font: 16px var(--sans);
 		border: 1px solid var(--ink);
 		border-radius: 3px;
 		padding: 0 10px;
