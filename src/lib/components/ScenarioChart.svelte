@@ -49,6 +49,10 @@
 		const yr = Math.round(first + ((px - m.l) / (w - m.l - m.r)) * (target.year - first));
 		hy = Math.min(target.year, Math.max(first, yr));
 	}
+	// A tap on a phone ends with pointerleave; keep its value on screen until the next tap.
+	function leave(e: PointerEvent) {
+		if (e.pointerType !== 'touch') hy = null;
+	}
 	function key(e: KeyboardEvent) {
 		const cur = hy ?? base.year;
 		const next = { ArrowLeft: cur - 1, ArrowRight: cur + 1, Home: first, End: target.year }[e.key];
@@ -80,7 +84,7 @@
 	onkeydown={key}
 	onblur={() => (hy = null)}
 >
-	<svg viewBox="0 0 {w} {h}" role="img" aria-label={summary} onpointermove={move} onpointerleave={() => (hy = null)} data-testid="scenario-chart">
+	<svg viewBox="0 0 {w} {h}" role="img" aria-label={summary} onpointerdown={move} onpointermove={move} onpointerleave={leave} data-testid="scenario-chart">
 		<defs>
 			<clipPath id="{uid}-clip"><rect x={m.l - 4} y={m.t - 4} width={w - m.l - m.r + 8} height={h - m.t - m.b + 8} /></clipPath>
 		</defs>

@@ -31,6 +31,10 @@
 		const px = ((e.clientX - r.left) / r.width) * w;
 		cursor = nearestIndex((px - m.l) / (w - m.l - m.r), series.length);
 	}
+	// A tap on a phone ends with pointerleave; keep its value on screen until the next tap.
+	function leave(e: PointerEvent) {
+		if (e.pointerType !== 'touch') cursor = null;
+	}
 	function key(e: KeyboardEvent) {
 		const step = Math.max(1, Math.round(series.length / 40));
 		const next = { ArrowLeft: at - step, ArrowRight: at + step, Home: 0, End: series.length - 1 }[e.key];
@@ -51,7 +55,7 @@
 </p>
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a focusable group the keyboard can explore, with a live readout above) -->
 <div class="frame" bind:clientWidth={width} tabindex="0" role="group" aria-label="Price chart. Use the left and right arrow keys to read prices." onkeydown={key} onblur={() => (cursor = null)}>
-	<svg viewBox="0 0 {w} {h}" role="img" aria-label={summary} onpointermove={move} onpointerleave={() => (cursor = null)} data-testid="price-chart">
+	<svg viewBox="0 0 {w} {h}" role="img" aria-label={summary} onpointerdown={move} onpointermove={move} onpointerleave={leave} data-testid="price-chart">
 		{#each yTicks as t (t)}
 			<line x1={m.l} x2={w - m.r} y1={y(t)} y2={y(t)} stroke={C.grid} />
 			<text x={w - m.r + 6} y={y(t) + 4} class="tick">{money(t, currency)}</text>

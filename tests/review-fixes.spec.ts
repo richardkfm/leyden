@@ -209,6 +209,31 @@ test('with JavaScript the controls are there and no-JS notes are not', async ({ 
 	await expect(page.getByRole('button', { name: 'Show', exact: true })).toHaveCount(0);
 });
 
+test.describe('chart readouts on touch', () => {
+	test('a tap on the scenario chart shows a year and keeps it', async ({ page, isMobile }) => {
+		test.skip(!isMobile, 'touch only');
+		await page.goto('/#pace');
+		const chart = page.getByTestId('scenario-chart');
+		await chart.scrollIntoViewIfNeeded();
+		const box = (await chart.boundingBox())!;
+		await chart.tap({ position: { x: box.width * 0.8, y: box.height / 2 } });
+		await expect(page.getByTestId('scenario-readout')).toContainText(/^20\d\d: /);
+		await page.waitForTimeout(300);
+		await expect(page.getByTestId('scenario-readout')).toContainText(/^20\d\d: /);
+	});
+
+	test('a tap on the price chart shows that day', async ({ page, isMobile }) => {
+		test.skip(!isMobile, 'touch only');
+		await page.goto('/companies/VWS');
+		const chart = page.getByTestId('price-chart');
+		await chart.scrollIntoViewIfNeeded();
+		const box = (await chart.boundingBox())!;
+		await chart.tap({ position: { x: box.width * 0.3, y: box.height / 2 } });
+		await page.waitForTimeout(300);
+		await expect(page.getByTestId('price-readout')).not.toContainText('latest');
+	});
+});
+
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');
