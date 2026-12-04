@@ -28,7 +28,7 @@ test('first visit starts empty with mock label, disclaimer and a demo button', a
 	await expect(page.getByRole('button', { name: 'Load demo portfolio' })).toBeVisible();
 	await expect(total(page)).toHaveText('€0');
 	await expect(page.getByTestId('built-w')).toHaveText('0 W');
-	await expect(page.getByTestId('benchmark-note')).toContainText(/11\.2 TW1 shared by 8\.\d billion people2 is about 1\.\d\d kW each/);
+	await expect(page.getByTestId('benchmark-note')).toContainText(/11\.2 TW\[\d+\] shared by 8\.\d billion people\[\d+\] is about 1\.\d\d kW each/);
 });
 
 test('demo portfolio fills the look-through panels', async ({ page }) => {

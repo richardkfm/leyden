@@ -229,10 +229,10 @@
 		transform: translate(-50%, -120%);
 		background: var(--night-ink);
 		color: var(--night);
-		padding: 8px 10px;
-		font-size: 12px;
+		padding: 8px 12px;
+		font-size: var(--t-xs);
 		pointer-events: none;
 		white-space: nowrap;
-		border-radius: 2px;
+		border-radius: var(--radius);
 	}
 </style>

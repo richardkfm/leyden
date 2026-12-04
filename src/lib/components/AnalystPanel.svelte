@@ -48,11 +48,11 @@
 <style>
 	svg {
 		display: block;
-		margin: 8px 0 6px;
+		margin: 8px 0;
 		overflow: visible;
 	}
 	.n {
-		font: 700 11px var(--sans);
+		font: 600 var(--t-xs) var(--sans);
 		fill: #fff;
 	}
 	.ink {

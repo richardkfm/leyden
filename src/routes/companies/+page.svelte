@@ -39,7 +39,7 @@
 		</div>
 		<MockBanner show={data.marketInfo.mock} />
 
-		<form method="get" class="filter" data-sveltekit-keepfocus data-sveltekit-noscroll>
+		<form method="get" class="filter field" data-sveltekit-keepfocus data-sveltekit-noscroll>
 			<label for="country">Country where companies are active</label>
 			<div class="row">
 				<select
@@ -70,9 +70,9 @@
 			<div class="scatter">
 				{#if dots.length}
 					<Scatter {dots} />
-					<div class="legend">
+					<div class="swatches">
 						{#each groups as g (g)}
-							<span><i style:background={GROUP_COLORS[g]}></i>{GROUP_LABELS[g]}</span>
+							<span><i class="sw dot" style:background={GROUP_COLORS[g]}></i>{GROUP_LABELS[g]}</span>
 						{/each}
 						<span>Circle size: market value</span>
 					</div>
@@ -84,7 +84,7 @@
 
 			<div class="watch">
 				<p class="kicker">Watchlist</p>
-				<p class="meta small" data-testid="horizon-definition">{HORIZON_DEFINITION}</p>
+				<p class="fine" data-testid="horizon-definition">{HORIZON_DEFINITION}</p>
 				<ul data-testid="watchlist">
 					{#each data.companies as c (c.ticker)}
 						{@const s = data.snapshots[c.ticker]}
@@ -94,12 +94,12 @@
 							<a href={resolve('/companies/[ticker]', { ticker: c.ticker })}>
 								<span class="name">
 									<span class="serif">{c.name}</span>
-									<span class="meta small">{c.ticker} · {GROUP_LABELS[c.group]}</span>
+									<span class="fine">{c.ticker} · {GROUP_LABELS[c.group]}</span>
 									<!-- On a line of its own, so rows keep the same height whatever the label's length. -->
 									<span class="badge" data-testid="horizon-badge"><span class="label-long">{HORIZON_LABELS[hz]}</span><span class="label-short">{HORIZON_SHORT[hz]}</span></span>
 								</span>
 								<Sparkline values={data.sparks[c.ticker]} color={ch >= 0 ? C.up : C.down} />
-								<span class="px">
+								<span class="px tnum">
 									<strong>{money(s.price, s.currency)}</strong>
 									<span style:color={ch >= 0 ? C.up : C.down}><span aria-hidden="true">{ch >= 0 ? '▲' : '▼'}</span> {signedPct(ch)}<span class="visually-hidden"> in one year</span></span>
 								</span>
@@ -116,16 +116,11 @@
 </div>
 
 <style>
-	.page {
-		max-width: 1200px;
-		margin: 0 auto;
-		padding: 0 24px;
-	}
 	section {
-		padding: 20px 0 32px;
+		padding: 24px 0 0;
 		display: flex;
 		flex-direction: column;
-		gap: 20px;
+		gap: 24px;
 	}
 	.head {
 		display: flex;
@@ -137,25 +132,12 @@
 		flex: 999 1 420px;
 		min-width: 0;
 	}
-	.filter {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		font-size: 13px;
-		font-weight: 600;
-	}
 	.filter .row {
 		display: flex;
 		gap: 8px;
 	}
-	select {
-		font: 16px var(--sans);
-		min-height: 44px;
-		max-width: 100%;
-		border: 1px solid var(--ink);
-		border-radius: 3px;
-		padding: 0 8px;
-		background: #fff;
+	.filter .meta {
+		font-weight: 400;
 	}
 	.grid {
 		display: flex;
@@ -179,20 +161,10 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
+		gap: 4px;
 	}
-	.legend {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px 18px;
-		font-size: 12px;
-		color: #333;
-	}
-	.legend i {
-		display: inline-block;
-		width: 10px;
-		height: 10px;
+	.dot {
 		border-radius: 50%;
-		margin-right: 6px;
 	}
 	ul {
 		list-style: none;
@@ -202,38 +174,39 @@
 	li a {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) 72px 92px;
-		gap: 10px;
+		gap: 12px;
 		align-items: center;
 		padding: 8px;
 		min-height: 48px;
 		border-top: 1px solid var(--hair);
 		color: var(--ink);
 		text-decoration: none;
+		transition: background-color 120ms ease-out;
 	}
 	li a:hover {
-		background: #efebe2;
+		background: var(--hover);
 	}
 	.name {
 		min-width: 0;
 	}
 	.name .serif {
 		display: block;
-		font-size: 16px;
+		font-size: var(--t-md);
 		font-weight: 600;
-		line-height: 1.2;
+		line-height: 1.25;
 	}
-	.small {
-		font-size: 12px;
+	.fine {
+		display: block;
 	}
 	.badge {
 		display: block;
-		font-size: 11px;
-		font-weight: 700;
+		font-size: var(--t-xs);
+		font-weight: 600;
 		white-space: nowrap;
 	}
 	.px {
 		text-align: right;
-		font-size: 13px;
+		font-size: var(--t-sm);
 		display: flex;
 		flex-direction: column;
 	}
@@ -247,7 +220,7 @@
 		}
 		li a {
 			grid-template-columns: minmax(0, 1fr) 72px 84px;
-			gap: 6px;
+			gap: 8px;
 		}
 	}
 </style>

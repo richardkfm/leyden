@@ -15,21 +15,16 @@
 	.signin {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: 12px;
 		max-width: 420px;
 	}
 	label {
-		font-size: 12px;
+		font-size: var(--t-sm);
 		font-weight: 600;
 	}
 	input {
 		display: block;
 		width: 100%;
 		margin-top: 4px;
-		min-height: 44px;
-		font: 16px var(--sans);
-		border: 1px solid var(--ink);
-		border-radius: 3px;
-		padding: 0 10px;
 	}
 </style>

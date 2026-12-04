@@ -71,11 +71,12 @@
 		font-family: var(--sans);
 	}
 	.lab {
-		font-size: 13px;
+		font-size: var(--t-sm);
 		fill: var(--muted);
 	}
+	/* Chart units: the SVG scales with its width, so this stays inside the hole on phones. */
 	.val {
-		font-size: 26px;
+		font-size: var(--t-lg);
 		font-weight: 600;
 		fill: var(--ink);
 		font-family: var(--serif);
@@ -84,10 +85,10 @@
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: repeat(2, max-content);
 		justify-content: center;
-		gap: 0 6px;
+		gap: 0 16px;
 	}
 	.legend button {
 		all: unset;
@@ -95,7 +96,7 @@
 		cursor: pointer;
 		min-height: 44px;
 		padding: 0 8px;
-		font-size: 13px;
+		font-size: var(--t-sm);
 		display: inline-flex;
 		align-items: center;
 		gap: 4px;
@@ -105,8 +106,8 @@
 	}
 	.legend i {
 		display: inline-block;
-		width: 10px;
-		height: 10px;
+		width: 12px;
+		height: 12px;
 		margin-right: 4px;
 	}
 </style>

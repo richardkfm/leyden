@@ -28,7 +28,7 @@ test.describe('home page sections', () => {
 		await expect(pace.getByTestId('scenario-chart')).toBeVisible();
 		await expect(pace.getByTestId('verdict')).toContainText(/On track|Off track/);
 		await expect(pace.getByTestId('source-note')).toContainText('IRENA [1]');
-		await expect(pace.getByTestId('source-note').locator('a').first()).toHaveAttribute('href', '#src-1');
+		await expect(pace.getByTestId('source-note').locator('a').first()).toHaveAttribute('href', /\/sources#src-1$/);
 	});
 
 	test('the slider changes the verdict', async ({ page }) => {
@@ -92,6 +92,7 @@ test.describe('home page sections', () => {
 	});
 
 	test('market data is the last numbered entry in the sources', async ({ page }) => {
+		await page.goto('/sources');
 		const last = page.locator('#sources ol > li').last();
 		await expect(last).toContainText('Market data');
 		const id = await last.getAttribute('id');
@@ -108,7 +109,7 @@ test.describe('companies list', () => {
 		await expect(page.getByTestId('mock-banner')).toBeVisible();
 		await expect(page.getByTestId('disclaimer')).toBeVisible();
 		await expect(page.getByTestId('source-note').first()).toContainText('mock market data');
-		await expect(page.getByTestId('source-note').first().locator('a').first()).toHaveAttribute('href', /\/#src-\d+$/);
+		await expect(page.getByTestId('source-note').first().locator('a').first()).toHaveAttribute('href', /\/sources#src-\d+$/);
 		await noOverflow(page);
 		for (const a of await page.getByTestId('watchlist').getByRole('link').all()) expect((await a.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 	});

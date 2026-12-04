@@ -17,7 +17,7 @@
 			Check your inbox. If the address can receive mail, a sign-in link is on its way. It works once, for 15 minutes.
 		</p>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
-		<p><a class="btn light another" href={resolve('/auth/request')}>Use another address</a></p>
+		<p><a class="btn" href={resolve('/auth/request')}>Use another address</a></p>
 	{:else}
 		{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
 		<SignInForm />
@@ -26,22 +26,13 @@
 
 <style>
 	.page {
-		max-width: 1200px;
-		margin: 0 auto;
-		padding: 20px 24px 0;
+		padding-top: 24px;
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: 16px;
 	}
 	.lede {
-		font-family: var(--serif);
-		font-size: 19px;
 		max-width: 40em;
-	}
-	.another {
-		display: inline-flex;
-		align-items: center;
-		text-decoration: none;
 	}
 	.error {
 		color: var(--rust);

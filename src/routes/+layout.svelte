@@ -1,25 +1,50 @@
 <script lang="ts">
 	import '@fontsource/libre-franklin/400.css';
 	import '@fontsource/libre-franklin/600.css';
-	import '@fontsource/libre-franklin/700.css';
 	import '@fontsource/newsreader/400.css';
 	import '@fontsource/newsreader/600.css';
-	import '@fontsource/newsreader/700.css';
 	import '../app.css';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { LICENCE_URL, SOURCE_CODE_URL } from '#lib/site.ts';
 
 	let { data, children } = $props();
 
 	const links = [
 		{ href: resolve('/') + '#map', label: 'World' },
-		{ href: resolve('/portfolio'), label: 'Your Portfolio' },
+		{ href: resolve('/portfolio'), label: 'Your portfolio' },
 		{ href: resolve('/') + '#pace', label: 'Pace' },
 		{ href: resolve('/ranking'), label: 'Ranking' },
-		{ href: resolve('/') + '#mix', label: 'Supply and Demand' },
-		{ href: resolve('/companies'), label: 'Companies' },
-		{ href: resolve('/') + '#sources', label: 'Sources' }
+		{ href: resolve('/') + '#mix', label: 'Supply and demand' },
+		{ href: resolve('/companies'), label: 'Companies' }
 	];
+	const footer = $derived([
+		{
+			title: 'Explore',
+			links: [
+				{ href: resolve('/') + '#map', label: 'World' },
+				{ href: resolve('/') + '#pace', label: 'Pace' },
+				{ href: resolve('/') + '#mix', label: 'Supply and demand' },
+				{ href: resolve('/companies'), label: 'Companies' }
+			]
+		},
+		{
+			title: 'Your money',
+			links: [
+				{ href: resolve('/portfolio'), label: 'Your portfolio' },
+				{ href: resolve('/ranking'), label: 'Ranking' },
+				{ href: resolve('/account'), label: 'Account' }
+			]
+		},
+		{
+			title: 'About',
+			links: [
+				{ href: resolve('/sources'), label: 'Sources and methods' },
+				{ href: SOURCE_CODE_URL, label: 'Source code', external: true },
+				{ href: LICENCE_URL, label: 'Licence: GNU AGPL v3', external: true }
+			]
+		}
+	]);
 	const current = (href: string) => !href.includes('#') && page.url.pathname.startsWith(href) ? 'page' : undefined;
 </script>
 
@@ -31,7 +56,6 @@
 <div class="shell">
 	<header>
 		<div class="strip">
-			<span class="date">{data.today}</span>
 			<span><span class="wide">Open data.&nbsp;</span>Informational only<span class="wide">, not investment advice</span></span>
 			{#if data.user}
 				<form class="acct" method="post" action={resolve('/auth/signout')}>
@@ -58,21 +82,43 @@
 	{@render children()}
 </main>
 
-<div class="shell">
-	<footer class="hair meta">
-		Leyden is free software under the GNU AGPL v3. Informational only: nothing here is a recommendation to buy or sell.
-	</footer>
-</div>
+<footer class="site-footer">
+	<div class="shell">
+		<div class="cols">
+			<div class="about">
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
+				<a class="serif mark" href={resolve('/')}>Leyden</a>
+				<p>Where renewable capacity is built, how far the world is from its 2030 goal, and which listed companies build it.</p>
+			</div>
+			<nav class="menu" aria-label="Footer">
+				{#each footer as col (col.title)}
+					<div>
+						<h2>{col.title}</h2>
+						<ul>
+							{#each col.links as l (l.label)}
+								<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above, or external -->
+								<li><a href={l.href} rel={'external' in l ? 'external' : undefined} aria-current={current(l.href)}>{l.label}</a></li>
+							{/each}
+						</ul>
+					</div>
+				{/each}
+			</nav>
+		</div>
+		<div class="legal">
+			<p>
+			Informational only: nothing here is a recommendation to buy or sell. Leyden is free software under the GNU AGPL v3.
+			Reference figures come from open datasets and market figures from the provider named in
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
+			<a href={resolve('/sources')}>Sources and methods</a>.
+			</p>
+		</div>
+	</div>
+</footer>
 
 <style>
-	.shell {
-		max-width: 1200px;
-		margin: 0 auto;
-		padding: 0 24px;
-	}
 	header {
 		text-align: center;
-		padding-top: 22px;
+		padding-top: 20px;
 	}
 	.strip {
 		display: flex;
@@ -80,7 +126,7 @@
 		justify-content: space-between;
 		align-items: center;
 		gap: 4px 16px;
-		font-size: 12px;
+		font-size: var(--t-xs);
 		color: var(--muted);
 	}
 	.acct {
@@ -88,7 +134,7 @@
 		color: var(--ink);
 		display: inline-flex;
 		align-items: center;
-		gap: 0.3em;
+		gap: 4px;
 		min-height: 44px;
 	}
 	.acct a {
@@ -99,6 +145,8 @@
 		min-height: 44px;
 	}
 	a.acct {
+		min-width: 44px;
+		justify-content: flex-end;
 		text-decoration: none;
 	}
 	a.acct[aria-current='page'],
@@ -119,31 +167,33 @@
 	}
 	.title {
 		display: block;
-		font-size: clamp(38px, 6vw, 60px);
-		font-weight: 700;
+		font-size: clamp(40px, 5vw, 56px);
+		font-weight: 600;
 		letter-spacing: -0.02em;
 		line-height: 1.1;
-		padding: 10px 0 14px;
+		padding: 8px 0 12px;
 		color: var(--ink);
 		text-decoration: none;
 	}
-	nav {
+	header nav {
 		border-bottom: 3px double var(--ink);
 		display: flex;
 		flex-wrap: wrap;
 		justify-content: center;
-		gap: 0 28px;
-		font-size: 13px;
+		gap: 0 32px;
+		font-size: var(--t-sm);
 		font-weight: 600;
 	}
-	nav a {
+	header nav a {
+		min-width: 44px;
+		justify-content: center;
 		padding: 12px 0;
 		text-decoration: none;
 		min-height: 44px;
 		display: inline-flex;
 		align-items: center;
 	}
-	nav a[aria-current='page'] {
+	header nav a[aria-current='page'] {
 		text-decoration: underline;
 		text-underline-offset: 6px;
 	}
@@ -152,18 +202,111 @@
 		header {
 			padding-top: 4px;
 		}
-		.date,
 		.wide {
 			display: none;
 		}
 		.title {
-			padding: 2px 0 8px;
+			padding: 0 0 8px;
+		}
+		header nav {
+			gap: 0 20px;
 		}
 	}
-	footer {
-		margin-top: 56px;
-		padding: 16px 0 40px;
+
+	.site-footer {
+		--focus: var(--accent);
+		margin-top: 64px;
+		background: var(--night);
+		color: var(--night-ink-2);
+		padding: 48px 0 32px;
+		font-size: var(--t-sm);
 	}
+	.cols {
+		display: grid;
+		grid-template-columns: minmax(0, 1.2fr) minmax(0, 2fr);
+		gap: 32px 48px;
+	}
+	.mark {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		font-size: var(--t-xl);
+		font-weight: 600;
+		line-height: 1.15;
+		color: var(--night-ink);
+		text-decoration: none;
+		margin-bottom: 8px;
+	}
+	.about p {
+		max-width: 36ch;
+		color: var(--night-muted);
+	}
+	.menu {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 24px;
+	}
+	.menu h2 {
+		font: 600 var(--t-sm) / 1.4 var(--sans);
+		color: var(--night-ink);
+		padding-bottom: 4px;
+	}
+	.menu ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+	.menu a {
+		min-width: 44px;
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		color: var(--night-ink-2);
+		text-decoration: none;
+	}
+	.menu a:hover,
+	.mark:hover {
+		color: #fff;
+		text-decoration: underline;
+		text-underline-offset: 4px;
+	}
+	.menu a[aria-current='page'] {
+		color: var(--night-ink);
+		text-decoration: underline;
+		text-underline-offset: 4px;
+	}
+	.legal a {
+		color: inherit;
+	}
+	.legal {
+		margin-top: 32px;
+		padding-top: 16px;
+		border-top: 1px solid var(--night-hair);
+		font-size: var(--t-xs);
+		color: var(--night-muted);
+	}
+	.legal p {
+		max-width: 760px;
+	}
+	@media (max-width: 760px) {
+		.cols {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	@media (max-width: 480px) {
+		.site-footer {
+			padding-top: 32px;
+		}
+		.menu {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 16px;
+		}
+		/* Explore is the longest list: it takes the left column, the other two stack beside it. */
+		.menu > div:first-child {
+			grid-row: span 2;
+		}
+	}
+
 	.skip {
 		position: absolute;
 		left: -9999px;

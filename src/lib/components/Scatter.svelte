@@ -26,9 +26,10 @@
 
 	const xTicks = $derived(niceTicks(0, Math.max(1, ...dots.map((d) => d.x)), 5));
 	const yTicks = $derived(niceTicks(Math.min(0, ...dots.map((d) => d.y)), Math.max(1, ...dots.map((d) => d.y)), 5));
-	const x = $derived(linear([xTicks[0], xTicks[xTicks.length - 1]], [m.l, w - m.r]));
 	const y = $derived(linear([yTicks[0], yTicks[yTicks.length - 1]], [h - m.b, m.t]));
 	const maxR = $derived(w < 480 ? 18 : 26);
+	// Inset by the largest bubble, so bubbles at either end do not cover the axis labels.
+	const x = $derived(linear([xTicks[0], xTicks[xTicks.length - 1]], [m.l + maxR, w - m.r - maxR]));
 	const k = $derived(maxR / Math.sqrt(Math.max(1e-9, ...dots.map((d) => d.size))));
 	const radius = (d: Dot) => Math.max(5, Math.sqrt(d.size) * k);
 	const bySize = $derived([...dots].sort((a, b) => b.size - a.size));
@@ -39,7 +40,9 @@
 	const line = (d: Dot) => `${d.name}: ${d.x.toFixed(1)} GW pipeline, ${signedPct(d.y, 0)} to mean target, $${d.size.toFixed(1)} bn market value`;
 </script>
 
-<p class="readout" aria-live="polite"><strong>{hover ? line(hover) : 'Hover or focus a circle; select it to open the company.'}</strong></p>
+<p class="readout" aria-live="polite">
+	<strong>{#if hover}{line(hover)}{:else}<span class="label-long">Hover or focus a circle; select it to open the company.</span><span class="label-short">Tap a circle to open the company.</span>{/if}</strong>
+</p>
 <div class="frame" bind:clientWidth={width}>
 	<svg viewBox="0 0 {w} {h}" role="group" aria-label="Scatter chart of companies by project pipeline and upside to the mean analyst target, circle size by market value. Each circle links to its company." data-testid="scatter">
 		{#each yTicks as t (t)}
@@ -77,7 +80,7 @@
 
 <style>
 	.readout {
-		font-size: 13px;
+		font-size: var(--t-sm);
 		min-height: 40px;
 	}
 	svg {
@@ -87,11 +90,11 @@
 		font-family: var(--sans);
 	}
 	.tick {
-		font-size: 11px;
+		font-size: var(--t-xs);
 		fill: var(--muted);
 	}
 	.axis {
-		font-size: 11px;
+		font-size: var(--t-xs);
 		font-weight: 600;
 		fill: var(--ink);
 	}

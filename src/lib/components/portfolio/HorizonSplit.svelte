@@ -44,7 +44,7 @@
 	.bar {
 		display: flex;
 		height: 28px;
-		background: #ece9e2;
+		background: var(--track);
 	}
 	ul {
 		list-style: none;
@@ -52,8 +52,8 @@
 		padding: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 4px;
-		font-size: 13px;
+		gap: 8px;
+		font-size: var(--t-sm);
 	}
 	li {
 		display: flex;
@@ -63,16 +63,10 @@
 	}
 	.def {
 		flex-basis: 100%;
-		font-size: 12px;
-		padding-left: 16px;
-	}
-	.sw {
-		display: inline-block;
-		width: 10px;
-		height: 10px;
-		margin-right: 6px;
+		font-size: var(--t-xs);
+		padding-left: 20px;
 	}
 	.rules {
-		padding-top: 10px;
+		padding-top: 12px;
 	}
 </style>

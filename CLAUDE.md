@@ -78,9 +78,10 @@ src/
     ranking.ts            public ranking from public accounts' saved portfolios
   lib/chart.ts            scales, ticks and SVG paths for the hand-written charts
   lib/format.ts           prices, percentages, dates
-  lib/components/         Globe, charts, SourceNote, Disclaimer, MockBanner
+  lib/components/         Globe, charts, SourceNote, Ref, Disclaimer, MockBanner
   routes/                 pages and endpoints
-    /                     hero globe (?country=ISO numeric selects a country), #pace, #mix, #sources
+    /                     hero globe (?country=ISO numeric selects a country), #pace, #mix
+    /sources              numbered list of sources (#src-n) and methods; every footnote links here
     /companies            scatter and watchlist, ?country= filter
     /companies/[ticker]   price chart, analyst figures or fund look-through, plan, countries; 404 if unknown
 tests/                    Playwright specs
@@ -93,7 +94,8 @@ Rules that hold the design together:
    Components and routes call them; they never re-implement a formula.
 2. **Figures come from `/data`.** No number is hard-coded in a component. The
    loader rejects any row without a known `source_id`. Each chart renders a
-   `SourceNote` built from the rows it used. A value that is not sourced is
+   `SourceNote` built from the rows it used (a 12px footnote); a figure in running
+   text gets a `Ref` mark `[n]`. Both link to `/sources#src-n`. A value that is not sourced is
    absent ("No data"); there are no illustrative values. The CSVs are filled
    from free sources by `scripts/fetch-data` (see "Data sources" below) and
    committed, so the running app needs no API key and makes no outbound calls
@@ -157,6 +159,14 @@ A view without a sourced dataset stays switched off or shows "No data" rather
 than invented numbers.
 
 ### Design reference
+
+**Type scale** (custom properties in `src/app.css`): 12, 14, 16, 20, 28 px, a
+page-title clamp (32–44 px) and 48 px for the one key figure (the masthead
+wordmark, 40–56 px, is the logo and sits outside the scale); weights 400 and
+600 only; serif for headings and key figures, sans for everything else; labels
+in sentence case. Shared `.btn`, `.seg`, `.chip`, `.field`, `.kicker`, `.lede`,
+`.meta` and `.fine` (footnote) classes live there too. The footer is dark
+(`--night`) and carries the site menu.
 
 `docs/prototype/leyden-prototype.dc.html` is a clickable prototype with mock
 data in a custom template syntax

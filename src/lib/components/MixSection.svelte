@@ -7,6 +7,7 @@
 	import Donut from './Donut.svelte';
 	import SourceNote from './SourceNote.svelte';
 	import { C } from './palette.ts';
+	import { resolve } from '$app/paths';
 
 	let { world, sources }: { world: Record<string, Datum>; sources: Source[] } = $props();
 
@@ -63,7 +64,7 @@
 					totalText={gw(mixTotal)}
 					title="Donut chart of renewable capacity at the end of {mixYear} by technology"
 				/>
-				<SourceNote {sources} ids={mix.map((m) => m.d.sourceId)} lead="Hover or select a technology. End of {mixYear}." home />
+				<SourceNote {sources} ids={mix.map((m) => m.d.sourceId)} lead="Hover or select a technology. End of {mixYear}." />
 			{:else}
 				<p class="meta">No data.</p>
 			{/if}
@@ -73,9 +74,9 @@
 			{#if addedWorld && added.length}
 				<div class="head">
 					<h3 class="serif">Who added the {gw(addedWorld.value)} in {addedWorld.year}</h3>
-					<div class="toggle js-only" role="group" aria-label="Show additions as">
-						<button class="btn" class:on={mode === 'gw'} aria-pressed={mode === 'gw'} onclick={() => (mode = 'gw')}>GW</button>
-						<button class="btn" class:on={mode === 'share'} aria-pressed={mode === 'share'} onclick={() => (mode = 'share')}>Share</button>
+					<div class="seg js-only" role="group" aria-label="Show additions as">
+						<button class="btn" aria-pressed={mode === 'gw'} onclick={() => (mode = 'gw')}>GW</button>
+						<button class="btn" aria-pressed={mode === 'share'} onclick={() => (mode = 'share')}>Share</button>
 					</div>
 				</div>
 				<BarList rows={addedRows} testid="added-bars" />
@@ -83,7 +84,6 @@
 					{sources}
 					ids={[...added.map((a) => a.d.sourceId), addedWorld.sourceId]}
 					lead="Net additions, after retirements. Shares are of the world total. Rest of world is the world total less the regions above."
-					home
 				/>
 			{:else}
 				<h3 class="serif">Who added new capacity</h3>
@@ -93,20 +93,20 @@
 
 		<div class="col" data-testid="chart-race">
 			<h3 class="serif">The race against demand</h3>
-			<p class="meta dark">Electricity added in a year, change against the year before</p>
+			<p class="meta">Electricity added in a year, change against the year before</p>
 			{#if race.length}
 				<BarList rows={race} />
 			{:else}
 				<p class="meta">No data.</p>
 			{/if}
 			{#if spare}
-				<p class="serif note">
+				<p class="note">
 					{spare.value >= 0
 						? `Clean power covered ${spare.year}'s new demand with ${num(spare.value, 1)} ${spare.unit} to spare.`
 						: `Clean power fell ${num(-spare.value, 1)} ${spare.unit} short of ${spare.year}'s new demand.`}
 				</p>
 			{/if}
-			{#if race.length}<SourceNote {sources} ids={race.map((r) => r.d.sourceId)} home />{/if}
+			{#if race.length}<SourceNote {sources} ids={race.map((r) => r.d.sourceId)} />{/if}
 			<p class="meta">
 				The IEA's demand forecast for 2026–2030 is published in a paid report, so it is left out here.
 			</p>
@@ -114,11 +114,11 @@
 
 		<div class="col" data-testid="chart-batteries">
 			<h3 class="serif">Battery storage</h3>
-			<p class="serif note">
+			<p class="note">
 				We have found no free, openly licensed dataset of battery storage added by country yet. Rather than show figures we
 				cannot source, this chart is left out until one is available.
 			</p>
-			<p class="meta">See <a href="#sources">Sources</a> for the datasets used.</p>
+			<p class="meta">See <a href={resolve('/sources')}>Sources and methods</a> for the datasets used.</p>
 		</div>
 	</div>
 </section>
@@ -126,19 +126,10 @@
 <style>
 	section {
 		border-top-width: 3px;
-		padding: 20px 0 32px;
+		padding: 24px 0 32px;
 		display: flex;
 		flex-direction: column;
-		gap: 20px;
-	}
-	h2 {
-		font-size: clamp(28px, 3.4vw, 38px);
-		font-weight: 600;
-		line-height: 1.1;
-	}
-	h3 {
-		font-size: 20px;
-		font-weight: 600;
+		gap: 24px;
 	}
 	.grid {
 		display: flex;
@@ -150,7 +141,7 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: 12px;
 	}
 	.head {
 		display: flex;
@@ -159,24 +150,9 @@
 		gap: 8px;
 		flex-wrap: wrap;
 	}
-	.toggle {
-		display: flex;
-		gap: 4px;
-	}
-	.toggle .btn {
-		background: #fff;
-		color: var(--ink);
-	}
-	.toggle .btn.on {
-		background: var(--ink);
-		color: #fff;
-	}
-	.dark {
-		color: #333;
-	}
 	.note {
-		font-size: 16px;
-		color: #333;
+		font-size: var(--t-md);
+		color: var(--ink-2);
 		/* When this column wraps to a full row on desktop, keep the line readable. */
 		max-width: 65ch;
 	}

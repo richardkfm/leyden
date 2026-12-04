@@ -149,13 +149,16 @@ test('a click on a donut legend entry selects it until clicked again', async ({ 
 	await expect(mix.getByTestId('donut')).toContainText('Total');
 });
 
-test('portfolio footnotes are numbered in order of first use', async ({ page }) => {
+test('portfolio footnotes use the numbers of the Sources page', async ({ page }) => {
 	await page.goto('/portfolio');
 	await page.getByRole('button', { name: 'Load demo portfolio' }).click();
-	const refs = await page.locator('main sup a, .page sup a').allTextContents();
-	const firsts = refs.map(Number).filter((n, i, all) => all.indexOf(n) === i);
-	expect(firsts).toEqual(firsts.map((_, i) => i + 1));
-	expect(firsts.length).toBeGreaterThanOrEqual(4);
+	const links = page.locator('main sup a');
+	const refs = await links.evaluateAll((as) => as.map((a) => [a.textContent!, a.getAttribute('href')!]));
+	expect(refs.length).toBeGreaterThanOrEqual(4);
+	for (const [n, href] of refs) expect(href).toMatch(new RegExp(`/sources#src-${n}$`));
+	await page.goto('/sources');
+	for (const [n] of refs) await expect(page.locator(`#src-${n}`)).toHaveCount(1);
+	await page.goto('/portfolio');
 	await expect(page.getByTestId('target-sol')).toContainText('Solar target');
 });
 
@@ -182,6 +185,7 @@ test.describe('without JavaScript', () => {
 		await page.getByLabel('Choose a country').selectOption({ label: 'Germany' });
 		await page.getByRole('button', { name: 'Show' }).click();
 		await expect(page.getByTestId('selected-name')).toHaveText('Germany');
+		await page.goto('/sources');
 		await expect(page.locator('#sources li').first()).toBeVisible();
 	});
 
@@ -374,13 +378,13 @@ test('section rules follow the home page: none under the navigation, 3px between
 });
 
 test('market figures link to the numbered market data source', async ({ page }) => {
-	await page.goto('/');
+	await page.goto('/sources');
 	const n = await page.locator('#sources ol > li').count();
 	for (const path of ['/companies', '/companies/VWS']) {
 		await page.goto(path);
 		const link = page.getByTestId('source-note').first().getByRole('link', { name: /mock market data/ });
 		await expect(link).toHaveText(new RegExp(`\\[${n}\\]$`));
-		await expect(link).toHaveAttribute('href', new RegExp(`/#src-${n}$`));
+		await expect(link).toHaveAttribute('href', new RegExp(`/sources#src-${n}$`));
 	}
 });
 
@@ -390,8 +394,9 @@ test('a hash link keeps the chosen country, and the choice is kept in the URL', 
 	await page.getByLabel('Choose a country').selectOption({ label: 'France' });
 	await expect(page.getByTestId('selected-name')).toHaveText('France');
 	await expect(page).toHaveURL(/[?&]country=250/);
-	await page.locator('h1 sup a').first().click();
-	await expect(page).toHaveURL(/#src-\d+$/);
+	// Footnote marks now lead to /sources, so an in-page anchor change stands in for them.
+	await page.evaluate(() => (location.hash = 'pace'));
+	await expect(page).toHaveURL(/[?&]country=250#pace$/);
 	await expect(page.getByTestId('selected-name')).toHaveText('France');
 	await page.goto('/companies');
 	await page.goBack();

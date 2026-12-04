@@ -82,6 +82,7 @@ test('clicking a country on the globe selects it', async ({ page }) => {
 });
 
 test('every source is listed with a link', async ({ page }) => {
+	await page.goto('/sources');
 	const items = page.locator('#sources li');
 	await expect(items).toHaveCount(SOURCE_COUNT);
 	for (const name of ['IRENA', 'Ember', 'Natural Earth']) await expect(page.locator('#sources')).toContainText(name);

@@ -11,10 +11,10 @@
 
 <style>
 	.mock {
-		font-size: 13px;
+		font-size: var(--t-sm);
 		line-height: 1.45;
 		color: var(--ink);
-		background: #f6ebe3;
+		background: var(--mark);
 		border-left: 3px solid var(--rust);
 		padding: 8px 12px;
 	}

@@ -90,7 +90,7 @@
 				</svg>
 				<div class="ticks" aria-hidden="true">
 					{#each ticks as t, i (t)}
-						<span class:first={i === 0} class:last={i === ticks.length - 1} style:left="{pct(t)}%">{fmt(t)}{t === data.hist.max ? '+ W' : ' W'}</span>
+						<span class:first={i === 0} class:last={i === ticks.length - 1} class:minor={i % 2 === 1} style:left="{pct(t)}%">{fmt(t)}{t === data.hist.max ? '+ W' : ' W'}</span>
 					{/each}
 				</div>
 				<SourceNote sources={data.sources} ids={data.sourceIds} market={data.marketInfo} lead="Built watts per €1,000 of each public portfolio." />
@@ -100,7 +100,7 @@
 				<div class="tr th" aria-hidden="true"><span>#</span><span>Name</span><span>Mix</span><span class="num">W per €1k</span></div>
 				{#each rows as r (r.e.handle)}
 					<div class="tr" class:me={r.me} data-testid="ranking-row">
-						<span class="rank">{r.rank}</span>
+						<span class="rank tnum">{r.rank}</span>
 						<span class="name serif">{r.e.handle}{r.me ? ' (you)' : ''}</span>
 						<div class="mix" role="img" aria-label={mixLabel(r.e)}>
 							{#if r.e.mix}
@@ -115,9 +115,9 @@
 					</div>
 				{/each}
 			</div>
-			<div class="legend">
-				{#each AREAS as a (a)}<span><i style:background={AREA_COLOUR[a]}></i>{AREA_LABEL[a]}</span>{/each}
-				<span><i style:background={PRIVATE_MIX_COLOUR}></i>Mix kept private</span>
+			<div class="swatches">
+				{#each AREAS as a (a)}<span><i class="sw" style:background={AREA_COLOUR[a]}></i>{AREA_LABEL[a]}</span>{/each}
+				<span><i class="sw" style:background={PRIVATE_MIX_COLOUR}></i>Mix kept private</span>
 			</div>
 		{/if}
 	{/if}
@@ -127,12 +127,10 @@
 
 <style>
 	.page {
-		max-width: 1200px;
-		margin: 0 auto;
-		padding: 20px 24px 0;
+		padding-top: 24px;
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: 16px;
 	}
 	.head {
 		display: flex;
@@ -141,39 +139,30 @@
 		align-items: flex-end;
 		gap: 8px;
 	}
-	.lede {
-		font-family: var(--serif);
-		font-size: 19px;
-	}
-	.you {
-		font-size: 14px;
+	.you,
+	.join {
+		font-size: var(--t-sm);
 	}
 	.join {
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 8px 16px;
-		font-size: 14px;
-	}
-	.join .btn {
-		display: inline-flex;
-		align-items: center;
-		text-decoration: none;
 	}
 	.hist {
 		position: relative;
-		margin: 18px 0 0;
+		margin: 16px 0 0;
 	}
 	svg {
 		width: 100%;
-		height: clamp(90px, 14vw, 140px);
+		height: clamp(88px, 14vw, 140px);
 		display: block;
 	}
 	.ticks {
 		position: relative;
 		height: 20px;
 		margin-top: 4px;
-		font-size: 11px;
+		font-size: var(--t-xs);
 		color: var(--muted);
 	}
 	.ticks span,
@@ -188,10 +177,15 @@
 	.ticks .last {
 		transform: translateX(-100%);
 	}
+	@media (max-width: 480px) {
+		.ticks .minor {
+			display: none;
+		}
+	}
 	.you-label {
 		top: -16px;
-		font-size: 11px;
-		font-weight: 700;
+		font-size: var(--t-xs);
+		font-weight: 600;
 		color: var(--rust);
 	}
 	.tr {
@@ -201,22 +195,23 @@
 		align-items: center;
 		padding: 8px 0;
 		border-top: 1px solid var(--hair);
+		font-size: var(--t-sm);
 	}
 	.th {
 		border-top: 1px solid var(--ink);
-		font-size: 11px;
-		font-weight: 700;
-		letter-spacing: 0.06em;
-		text-transform: uppercase;
+		font-size: var(--t-xs);
+		font-weight: 600;
+		color: var(--muted);
 	}
 	.me {
-		background: #f3ebdd;
+		background: var(--mark);
 	}
-	.rank {
-		font-weight: 700;
+	.rank,
+	.num {
+		font-weight: 600;
 	}
 	.name {
-		font-size: 16px;
+		font-size: var(--t-md);
 		font-weight: 600;
 		overflow: hidden;
 		text-overflow: ellipsis;
@@ -228,20 +223,6 @@
 	}
 	.num {
 		text-align: right;
-		font-weight: 700;
-	}
-	.legend {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 4px 16px;
-		font-size: 12px;
-		color: #333;
-	}
-	.legend i {
-		display: inline-block;
-		width: 10px;
-		height: 10px;
-		margin-right: 6px;
 	}
 	@media (max-width: 480px) {
 		.tr {

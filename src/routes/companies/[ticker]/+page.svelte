@@ -46,7 +46,7 @@
 			<div>
 				<p class="kicker">{co.ticker} · {co.exchange} · {GROUP_LABELS[co.group]}</p>
 				<h1 id="co-title" class="serif">{co.name}</h1>
-				<p class="meta">{co.role}</p>
+				<p class="lede">{co.role}</p>
 			</div>
 		</div>
 		<MockBanner show={data.marketInfo.mock} />
@@ -54,9 +54,9 @@
 		<div class="cols">
 			<div class="main">
 				<noscript><p class="no-js">Showing one year. The other ranges and reading single prices need JavaScript.</p></noscript>
-				<div class="ranges js-only" role="group" aria-label="Price range">
+				<div class="seg js-only" role="group" aria-label="Price range">
 					{#each RANGES as r (r.key)}
-						<button class="btn" class:on={r.key === range} aria-pressed={r.key === range} onclick={() => (range = r.key)}>{r.key}</button>
+						<button class="btn" aria-pressed={r.key === range} onclick={() => (range = r.key)}>{r.key}</button>
 					{/each}
 				</div>
 				<PriceChart {series} currency={s.currency} label="{co.name}, {range}" />
@@ -70,7 +70,7 @@
 						{#if s.pipelineGw}<div><dt>Pipeline or backlog</dt><dd>{num(s.pipelineGw, 1)} GW</dd></div>{/if}
 						{#if s.storageGwhPerYear}<div><dt>Storage a year</dt><dd>{num(s.storageGwhPerYear, 1)} GWh</dd></div>{/if}
 					{/if}
-					{#if co.group !== 'fund'}<div><dt>Projection label</dt><dd>{HORIZON_LABELS[hz]}</dd></div>{/if}
+					{#if co.group !== 'fund'}<div><dt>Projection label</dt><dd class="label">{HORIZON_LABELS[hz]}</dd></div>{/if}
 				</dl>
 				{#if co.group !== 'fund'}<p class="meta" data-testid="horizon-definition">{HORIZON_DEFINITION}</p>{/if}
 			</div>
@@ -123,9 +123,9 @@
 						{#each data.countries as c (c.iso)}
 							<li>
 								{#if c.hasData}
-									<a href={resolve(`/?country=${c.iso}#map`)}>{c.name}</a>
+									<a class="chip" href={resolve(`/?country=${c.iso}#map`)}>{c.name}</a>
 								{:else}
-									<span>{c.name}</span>
+									<span class="chip">{c.name}</span>
 								{/if}
 							</li>
 						{/each}
@@ -139,14 +139,9 @@
 </div>
 
 <style>
-	.page {
-		max-width: 1200px;
-		margin: 0 auto;
-		padding: 0 24px;
-	}
 	.back {
 		padding-top: 12px;
-		font-size: 13px;
+		font-size: var(--t-sm);
 	}
 	.back a {
 		display: inline-flex;
@@ -154,10 +149,10 @@
 		min-height: 44px;
 	}
 	article {
-		padding: 8px 0 32px;
+		padding: 8px 0 0;
 		display: flex;
 		flex-direction: column;
-		gap: 20px;
+		gap: 24px;
 	}
 	.head {
 		display: flex;
@@ -166,15 +161,17 @@
 		align-items: flex-end;
 		gap: 8px 16px;
 	}
+	.head .kicker {
+		color: var(--muted);
+	}
 	h1 {
-		font-size: 32px;
-		font-weight: 600;
 		line-height: 1.1;
+		padding: 4px 0;
 	}
 	.cols {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 28px 40px;
+		gap: 32px 40px;
 	}
 	.main {
 		flex: 2 1 520px;
@@ -188,41 +185,35 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 18px;
+		gap: 20px;
 	}
-	.ranges {
-		display: flex;
-		gap: 4px;
-	}
-	.ranges .btn {
-		min-width: 44px;
-		background: #fff;
-		color: var(--ink);
-		padding: 10px 12px;
-	}
-	.ranges .btn.on {
-		background: var(--ink);
-		color: #fff;
+	.seg .btn {
+		min-width: 48px;
 	}
 	.facts {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 12px 28px;
+		gap: 12px 32px;
 		margin: 12px 0 0;
 		padding-top: 12px;
 		border-top: 1px solid var(--hair);
 	}
 	.facts dt {
-		font-size: 12px;
+		font-size: var(--t-xs);
 		color: var(--muted);
 	}
 	.facts dd {
 		margin: 0;
-		font: 600 20px var(--serif);
+		font: 600 var(--t-lg) / 1.3 var(--serif);
+	}
+	/* A label, not a figure: sans, sitting on the figures' baseline. */
+	.facts dd.label {
+		font: 600 var(--t-sm) / 1.3 var(--sans);
+		padding-top: 4px;
 	}
 	ul {
 		list-style: none;
-		margin: 6px 0 0;
+		margin: 8px 0 0;
 		padding: 0;
 	}
 	.holdings li {
@@ -231,7 +222,7 @@
 		align-items: center;
 		min-height: 44px;
 		border-top: 1px solid var(--hair);
-		font-size: 14px;
+		font-size: var(--t-sm);
 	}
 	.holdings a {
 		display: inline-flex;
@@ -241,24 +232,19 @@
 	.chips {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
+		gap: 8px;
 	}
-	.chips a,
-	.chips span {
-		font-size: 13px;
-		font-weight: 600;
-		padding: 0 10px;
-		min-height: 44px;
-		display: inline-flex;
-		align-items: center;
-		border: 1px solid var(--hair);
-		border-radius: 3px;
-		text-decoration: none;
+	span.chip {
+		color: var(--muted);
 	}
 	@media (max-width: 600px) {
 		.main,
 		.side {
 			flex-basis: 100%;
+		}
+		.facts {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
 </style>
