@@ -155,7 +155,7 @@
 	</section>
 	<Disclaimer />
 
-	<noscript><p class="no-js">The portfolio runs in your browser and needs JavaScript. The sources work without it.</p></noscript>
+	<noscript><p class="no-js">The portfolio runs in your browser and needs JavaScript. <a href={resolve('/sources')}>Sources and methods</a> work without it.</p></noscript>
 
 	{#if store.ready}
 		{#if store.notice}<p class="meta warn" role="alert" data-testid="store-notice">{store.notice}</p>{/if}

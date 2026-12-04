@@ -3,7 +3,7 @@
 
 	/** Numbers in the list on /sources. */
 	let { n }: { n: (number | undefined)[] } = $props();
-	const nums = $derived(n.filter((x): x is number => !!x));
+	const nums = $derived([...new Set(n.filter((x): x is number => !!x))]);
 </script>
 
 <!-- A footnote mark: [1] or [1, 3], each number linking to its entry on the Sources page. -->

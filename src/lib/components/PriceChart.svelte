@@ -16,7 +16,7 @@
 	const dom = $derived([lo * 0.97, hi * 1.03] as [number, number]);
 	const yTicks = $derived(innerTicks(dom[0], dom[1], 6));
 	const yLabels = $derived(axisMoney(yTicks, currency));
-	// Room for the longest label at 11px (at most about 8px a character, ₩ and digits included), so none is cut off on phones.
+	// Room for the longest label at 12px (at most about 9px a character, ₩ and digits included), so none is cut off on phones.
 	const m = $derived({ l: 0, r: Math.max(...yLabels.map((s) => s.length)) * 9 + 8, t: 8, b: 22 });
 	const x = $derived(linear([0, series.length - 1], [m.l, w - m.r]));
 	const y = $derived(linear(dom, [h - m.b, m.t]));
@@ -51,7 +51,7 @@
 	);
 </script>
 
-<p class="readout" aria-live="polite" data-testid="price-readout">
+<p class="readout tnum" aria-live="polite" data-testid="price-readout">
 	<span class="serif price">{money(series[at].close, currency)}</span>
 	<span class="chg" style:color={ch >= 0 ? C.up : C.down}><span aria-hidden="true">{ch >= 0 ? '▲' : '▼'}</span> {signedPct(ch)} since {day(series[0].date)}</span>
 	<span class="meta">{cursor === null ? 'latest, ' + day(series[at].date) : day(series[at].date)}</span>

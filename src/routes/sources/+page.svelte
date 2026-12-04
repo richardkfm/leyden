@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { page } from '$app/state';
 	import { marketSourceNumber } from '#lib/data.ts';
 
 	let { data } = $props();
@@ -6,6 +7,8 @@
 	const marketN = $derived(marketSourceNumber(data.sources));
 	const companiesN = $derived(data.sources.find((s) => s.id === 'leyden-companies')?.n);
 	const y = $derived(data.builtYear);
+	// Footnote links arrive through the client router, which does not set :target, so the hash is read here.
+	const hit = (n: number) => page.url.hash === `#src-${n}`;
 </script>
 
 <svelte:head>
@@ -26,7 +29,7 @@
 		<div class="cols">
 			<ol class="list">
 				{#each data.sources as s (s.id)}
-					<li id="src-{s.n}">
+					<li id="src-{s.n}" class:hit={hit(s.n)}>
 						<span class="n">[{s.n}]</span>
 						<div>
 							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external source link -->
@@ -39,7 +42,7 @@
 						</div>
 					</li>
 				{/each}
-				<li id="src-{marketN}" data-testid="src-market">
+				<li id="src-{marketN}" class:hit={hit(marketN)} data-testid="src-market">
 					<span class="n">[{marketN}]</span>
 					<div>
 						<p>Market data: {data.marketInfo.provider}</p>
@@ -112,7 +115,7 @@
 		padding-top: 0;
 	}
 	/* The entry a footnote link jumped to. */
-	.list li:target {
+	.list li.hit {
 		background: var(--mark);
 		box-shadow: -8px 0 0 var(--mark), 8px 0 0 var(--mark);
 	}

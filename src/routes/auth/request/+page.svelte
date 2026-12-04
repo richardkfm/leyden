@@ -17,7 +17,7 @@
 			Check your inbox. If the address can receive mail, a sign-in link is on its way. It works once, for 15 minutes.
 		</p>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
-		<p><a class="btn light another" href={resolve('/auth/request')}>Use another address</a></p>
+		<p><a class="btn" href={resolve('/auth/request')}>Use another address</a></p>
 	{:else}
 		{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
 		<SignInForm />

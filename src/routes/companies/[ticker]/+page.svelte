@@ -56,7 +56,7 @@
 				<noscript><p class="no-js">Showing one year. The other ranges and reading single prices need JavaScript.</p></noscript>
 				<div class="seg js-only" role="group" aria-label="Price range">
 					{#each RANGES as r (r.key)}
-						<button class="btn" class:on={r.key === range} aria-pressed={r.key === range} onclick={() => (range = r.key)}>{r.key}</button>
+						<button class="btn" aria-pressed={r.key === range} onclick={() => (range = r.key)}>{r.key}</button>
 					{/each}
 				</div>
 				<PriceChart {series} currency={s.currency} label="{co.name}, {range}" />

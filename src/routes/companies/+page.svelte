@@ -99,7 +99,7 @@
 									<span class="badge" data-testid="horizon-badge"><span class="label-long">{HORIZON_LABELS[hz]}</span><span class="label-short">{HORIZON_SHORT[hz]}</span></span>
 								</span>
 								<Sparkline values={data.sparks[c.ticker]} color={ch >= 0 ? C.up : C.down} />
-								<span class="px">
+								<span class="px tnum">
 									<strong>{money(s.price, s.currency)}</strong>
 									<span style:color={ch >= 0 ? C.up : C.down}><span aria-hidden="true">{ch >= 0 ? '▲' : '▼'}</span> {signedPct(ch)}<span class="visually-hidden"> in one year</span></span>
 								</span>

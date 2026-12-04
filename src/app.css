@@ -50,6 +50,15 @@ body {
 	font-family: var(--sans);
 	font-size: var(--t-md);
 	line-height: 1.5;
+}
+
+/* Figures that line up in columns or change in place. */
+td,
+th,
+input,
+strong,
+.num,
+.tnum {
 	font-variant-numeric: tabular-nums;
 }
 

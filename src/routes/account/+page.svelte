@@ -63,10 +63,10 @@
 		<h1 class="serif page-title">Signed in as <span data-testid="account-handle">{a.handle}</span></h1>
 		<div class="row">
 			<form method="post" action={resolve('/auth/signout')}>
-				<button class="btn light" type="submit">Sign out</button>
+				<button class="btn" type="submit">Sign out</button>
 			</form>
 			<form method="post" action="?/signOutEverywhere">
-				<button class="btn light" type="submit">Sign out everywhere</button>
+				<button class="btn" type="submit">Sign out everywhere</button>
 			</form>
 		</div>
 
@@ -74,8 +74,8 @@
 			<p class="kicker">Your visibility</p>
 			<h2 id="vis-h" class="serif">{a.isPublic ? 'Public in the ranking' : 'Private by default'}</h2>
 			<form method="post" action="?/visibility" class="row" role="group" aria-label="Visibility">
-				<button class="btn" class:dark={!a.isPublic} class:light={a.isPublic} name="public" value="0" aria-pressed={!a.isPublic}>Private</button>
-				<button class="btn" class:dark={a.isPublic} class:light={!a.isPublic} name="public" value="1" aria-pressed={a.isPublic}>Public</button>
+				<button class="btn" class:dark={!a.isPublic} name="public" value="0" aria-pressed={!a.isPublic}>Private</button>
+				<button class="btn" class:dark={a.isPublic} name="public" value="1" aria-pressed={a.isPublic}>Public</button>
 			</form>
 			{#if a.isPublic}
 				<!-- Saves on change, like the Private/Public buttons; without JavaScript the button below does it. -->
@@ -83,7 +83,7 @@
 					<label class="check">
 						<input type="checkbox" name="show_mix" checked={a.showMix} onchange={(e) => e.currentTarget.form?.requestSubmit()} />Show my mix by area
 					</label>
-					<noscript><button class="btn light" type="submit">Save mix setting</button></noscript>
+					<noscript><button class="btn" type="submit">Save mix setting</button></noscript>
 				</form>
 			{/if}
 			{#if form?.visibilityError}<p class="error" role="alert">{form.visibilityError}</p>{/if}
@@ -106,7 +106,7 @@
 					Name
 					<input name="handle" value={a.handle} required minlength="3" maxlength="24" pattern={HANDLE_PATTERN} autocapitalize="none" spellcheck="false" />
 				</label>
-				<button class="btn light" type="submit">Change name</button>
+				<button class="btn" type="submit">Change name</button>
 			</form>
 			{#if form?.handleError}<p class="error" role="alert">{form.handleError}</p>{/if}
 			{#if form?.handleSaved}<p role="status">Name changed.</p>{/if}
@@ -131,7 +131,7 @@
 				{/if}
 				{#if a.saved || a.unreadable}
 					<form method="post" action="?/forgetPortfolio">
-						<button class="btn light" type="submit">Remove saved portfolio</button>
+						<button class="btn" type="submit">Remove saved portfolio</button>
 					</form>
 				{/if}
 			</div>

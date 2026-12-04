@@ -154,3 +154,14 @@ test.describe('accounts', () => {
 		expect((await again.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 	});
 });
+
+test('a source note link opens /sources with its entry highlighted', async ({ page }) => {
+	await page.goto('/companies');
+	const link = page.getByTestId('source-note').first().getByRole('link').first();
+	const href = (await link.getAttribute('href'))!;
+	await link.click();
+	await expect(page).toHaveURL(new RegExp(`${href.replace('#', '\\#')}$`));
+	const entry = page.locator(href.slice('/sources'.length));
+	await expect(entry).toHaveCSS('background-color', 'rgb(243, 235, 221)');
+	await expect(page.locator('#sources li.hit')).toHaveCount(1);
+});

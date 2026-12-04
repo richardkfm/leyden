@@ -75,8 +75,8 @@
 				<div class="head">
 					<h3 class="serif">Who added the {gw(addedWorld.value)} in {addedWorld.year}</h3>
 					<div class="seg js-only" role="group" aria-label="Show additions as">
-						<button class="btn" class:on={mode === 'gw'} aria-pressed={mode === 'gw'} onclick={() => (mode = 'gw')}>GW</button>
-						<button class="btn" class:on={mode === 'share'} aria-pressed={mode === 'share'} onclick={() => (mode = 'share')}>Share</button>
+						<button class="btn" aria-pressed={mode === 'gw'} onclick={() => (mode = 'gw')}>GW</button>
+						<button class="btn" aria-pressed={mode === 'share'} onclick={() => (mode = 'share')}>Share</button>
 					</div>
 				</div>
 				<BarList rows={addedRows} testid="added-bars" />

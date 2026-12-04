@@ -106,8 +106,10 @@
 			</nav>
 		</div>
 		<p class="legal">
-			Informational only: nothing here is a recommendation to buy or sell. Leyden is free software under the GNU AGPL v3;
-			figures come from the open datasets listed under Sources and methods.
+			Informational only: nothing here is a recommendation to buy or sell. Leyden is free software under the GNU AGPL v3.
+			Reference figures come from open datasets and market figures from the provider named in
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
+			<a href={resolve('/sources')}>Sources and methods</a>.
 		</p>
 	</div>
 </footer>
@@ -221,7 +223,9 @@
 		gap: 32px 48px;
 	}
 	.mark {
-		display: inline-block;
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
 		font-size: var(--t-xl);
 		font-weight: 600;
 		line-height: 1.15;
@@ -265,6 +269,9 @@
 		color: var(--night-ink);
 		text-decoration: underline;
 		text-underline-offset: 4px;
+	}
+	.legal a {
+		color: inherit;
 	}
 	.legal {
 		margin-top: 32px;

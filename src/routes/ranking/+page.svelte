@@ -100,7 +100,7 @@
 				<div class="tr th" aria-hidden="true"><span>#</span><span>Name</span><span>Mix</span><span class="num">W per €1k</span></div>
 				{#each rows as r (r.e.handle)}
 					<div class="tr" class:me={r.me} data-testid="ranking-row">
-						<span class="rank">{r.rank}</span>
+						<span class="rank tnum">{r.rank}</span>
 						<span class="name serif">{r.e.handle}{r.me ? ' (you)' : ''}</span>
 						<div class="mix" role="img" aria-label={mixLabel(r.e)}>
 							{#if r.e.mix}

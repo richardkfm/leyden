@@ -254,6 +254,7 @@
 		width: 100%;
 	}
 	.row input {
+		padding: 0 8px;
 		font-weight: 600;
 		border-color: #c9c5bb;
 		text-align: right;
