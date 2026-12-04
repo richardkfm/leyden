@@ -56,7 +56,6 @@
 <div class="shell">
 	<header>
 		<div class="strip">
-			<span class="date">{data.today}</span>
 			<span><span class="wide">Open data.&nbsp;</span>Informational only<span class="wide">, not investment advice</span></span>
 			{#if data.user}
 				<form class="acct" method="post" action={resolve('/auth/signout')}>
@@ -105,12 +104,14 @@
 				{/each}
 			</nav>
 		</div>
-		<p class="legal">
+		<div class="legal">
+			<p>
 			Informational only: nothing here is a recommendation to buy or sell. Leyden is free software under the GNU AGPL v3.
 			Reference figures come from open datasets and market figures from the provider named in
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
 			<a href={resolve('/sources')}>Sources and methods</a>.
-		</p>
+			</p>
+		</div>
 	</div>
 </footer>
 
@@ -144,6 +145,8 @@
 		min-height: 44px;
 	}
 	a.acct {
+		min-width: 44px;
+		justify-content: flex-end;
 		text-decoration: none;
 	}
 	a.acct[aria-current='page'],
@@ -182,6 +185,8 @@
 		font-weight: 600;
 	}
 	header nav a {
+		min-width: 44px;
+		justify-content: center;
 		padding: 12px 0;
 		text-decoration: none;
 		min-height: 44px;
@@ -197,7 +202,6 @@
 		header {
 			padding-top: 4px;
 		}
-		.date,
 		.wide {
 			display: none;
 		}
@@ -253,6 +257,7 @@
 		padding: 0;
 	}
 	.menu a {
+		min-width: 44px;
 		display: inline-flex;
 		align-items: center;
 		min-height: 44px;
@@ -279,6 +284,8 @@
 		border-top: 1px solid var(--night-hair);
 		font-size: var(--t-xs);
 		color: var(--night-muted);
+	}
+	.legal p {
 		max-width: 760px;
 	}
 	@media (max-width: 760px) {
@@ -293,6 +300,10 @@
 		.menu {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 			gap: 16px;
+		}
+		/* Explore is the longest list: it takes the left column, the other two stack beside it. */
+		.menu > div:first-child {
+			grid-row: span 2;
 		}
 	}
 
