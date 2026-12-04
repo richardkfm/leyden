@@ -1,0 +1,11 @@
+fund,ticker,weight_pct,as_of,source_id
+ICLN,FSLR,7.48,2026-12-02,ishares-icln-holdings
+ICLN,IBE,7.28,2026-12-02,ishares-icln-holdings
+ICLN,VWS,3.11,2026-12-02,ishares-icln-holdings
+ICLN,ORSTED,1.69,2026-12-02,ishares-icln-holdings
+ICLN,300274,1.37,2026-12-02,ishares-icln-holdings
+ICLN,601012,0.73,2026-12-02,ishares-icln-holdings
+ICLN,2208,0.48,2026-12-02,ishares-icln-holdings
+ICLN,JKS,0.17,2026-12-02,ishares-icln-holdings
+TAN,FSLR,8.7793,2026-12-02,invesco-tan-holdings
+TAN,JKS,0.8523,2026-12-02,invesco-tan-holdings

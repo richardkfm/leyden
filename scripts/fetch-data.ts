@@ -3,6 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { parseCsvObjects, toCsv } from '../src/lib/domain/csv.ts';
+import { fetchFunds } from './fetch-funds.ts';
 
 const require = createRequire(import.meta.url);
 const countries = require('i18n-iso-countries');
@@ -163,6 +164,7 @@ async function main() {
 		'data/fx.csv',
 		toCsv(['currency', 'per_eur', 'date', 'source_id'], [['EUR', 1, fx.date, 'ecb-fx'], ...Object.entries(fx.rates).map(([c, v]) => [c, v, fx.date, 'ecb-fx'])])
 	);
+	await fetchFunds();
 	console.log(`countries.csv: ${rows.length} rows. No ISO numeric code, skipped: ${[...new Set(skipped)].join(' ') || 'none'}`);
 }
 
