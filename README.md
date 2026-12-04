@@ -44,7 +44,9 @@ and analyst figures, set `MARKET_PROVIDER=alphavantage` and
 key allows 25 calls a day, so data fills in over the first day and then
 refreshes daily; listings Alpha Vantage does not cover show "No data". Its free
 terms are for personal, non-commercial use: check them before running a public
-site. Company capacity figures are still mock data and labelled as such.
+site. Company capacity comes from the companies' annual reports and fund
+holdings from the issuers' files (`data/company-capacity.csv`, `data/fund-*.csv`);
+figures not found in a primary document show "No data".
 
 Development: `npm install`, then `npm run dev`. See [CLAUDE.md](CLAUDE.md) for
 architecture, commands and the roadmap.
