@@ -19,12 +19,11 @@ test('focus ring is navy on light pages and orange only in the dark hero', async
 	await expect(page.getByRole('link', { name: 'Enter a portfolio' })).toHaveCSS('outline-color', NAVY);
 });
 
-test('home: Sources has the 3px rule across the page, and a line leads to the portfolio', async ({ page }) => {
+test('sources have their own page; on home a line leads to the portfolio', async ({ page }) => {
+	await page.goto('/sources');
+	await expect(page.locator('#sources .cols')).toHaveCSS('border-top-width', '3px');
 	await page.goto('/');
-	const sources = page.locator('#sources');
-	await expect(sources).toHaveCSS('border-top-width', '3px');
-	const pace = (await page.locator('#pace').boundingBox())!;
-	expect((await sources.boundingBox())!.width).toBeCloseTo(pace.width, 0);
+	await expect(page.locator('#sources')).toHaveCount(0);
 
 	const bridge = page.getByTestId('portfolio-bridge');
 	await expect(bridge).toHaveText('How much of this do you own? Enter a portfolio. Signed out, nothing leaves your browser.');
@@ -34,7 +33,7 @@ test('home: Sources has the 3px rule across the page, and a line leads to the po
 
 test('page heads share their top spacing and h1 size', async ({ page }) => {
 	const heads: { y: number; size: string }[] = [];
-	for (const path of ['/companies', '/portfolio', '/ranking', '/account']) {
+	for (const path of ['/companies', '/portfolio', '/ranking', '/account', '/sources']) {
 		await page.goto(path);
 		const kicker = page.locator('main .kicker').first();
 		heads.push({
@@ -45,6 +44,42 @@ test('page heads share their top spacing and h1 size', async ({ page }) => {
 	const ys = heads.map((h) => h.y);
 	expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(2);
 	expect(new Set(heads.map((h) => h.size)).size).toBe(1);
+});
+
+test('one type scale: only the shared sizes and weights 400 and 600', async ({ page }) => {
+	const SIZES = new Set(['12px', '14px', '16px', '20px', '28px', '48px']);
+	for (const path of ['/', '/companies', '/companies/VWS', '/portfolio', '/ranking', '/account', '/sources']) {
+		await page.goto(path);
+		const used = await page.evaluate(() => {
+			const out: { size: string; weight: string; tag: string; text: string }[] = [];
+			for (const el of document.querySelectorAll('body *:not(script):not(style):not(svg *)')) {
+				const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim());
+				if (!own || !(el as HTMLElement).offsetParent) continue;
+				const cs = getComputedStyle(el);
+				out.push({ size: cs.fontSize, weight: cs.fontWeight, tag: el.tagName, text: el.textContent!.trim().slice(0, 30) });
+			}
+			return out;
+		});
+		// Page titles scale with the viewport between 32 and 44px; the masthead between 40 and 56px.
+		const off = used.filter((u) => !SIZES.has(u.size) && !(u.tag === 'H1' || u.text === 'Leyden'));
+		expect(off, path).toEqual([]);
+		expect(used.filter((u) => u.weight !== '400' && u.weight !== '600'), path).toEqual([]);
+	}
+});
+
+test('the dark footer carries the site menu with 44px targets', async ({ page }) => {
+	await page.goto('/companies');
+	await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Sources' })).toHaveCount(0);
+	const footer = page.getByRole('contentinfo');
+	await expect(footer).toHaveCSS('background-color', 'rgb(14, 22, 33)');
+	const menu = footer.getByRole('navigation', { name: 'Footer' });
+	for (const name of ['World', 'Pace', 'Supply and demand', 'Companies', 'Your portfolio', 'Ranking', 'Account', 'Sources and methods', 'Source code'])
+		await expect(menu.getByRole('link', { name, exact: true })).toBeVisible();
+	await expect(menu.getByRole('link', { name: 'Companies', exact: true })).toHaveAttribute('aria-current', 'page');
+	for (const a of await menu.getByRole('link').all()) expect((await a.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+	await menu.getByRole('link', { name: 'Sources and methods' }).click();
+	await expect(page).toHaveURL(/\/sources$/);
+	await expect(page.getByRole('heading', { level: 1 })).toHaveText('Where the numbers come from');
 });
 
 test('the phone header strip fits on one line and keeps 44px targets', async ({ page, isMobile }) => {
