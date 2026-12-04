@@ -6,14 +6,14 @@
 	import Globe from '#lib/components/Globe.svelte';
 	import MixSection from '#lib/components/MixSection.svelte';
 	import PaceSection from '#lib/components/PaceSection.svelte';
+	import Ref from '#lib/components/Ref.svelte';
 	import { describeLens, domain, formatValue, legendEnds, LENSES, mix, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
-	import { marketSourceNumber } from '#lib/data.ts';
 	import { own } from '#lib/own.ts';
 
 	let { data } = $props();
 
 	let lensKey: LensKey = $state('built');
-	// A string, so it only changes when the search parameter does, not on hash changes such as #src-1.
+	// A string, so it only changes when the search parameter does, not on hash changes such as #pace.
 	const urlCountry = $derived(page.url.searchParams.get('country'));
 	let selected = $state(untrack(() => (own(data.countries, urlCountry) ? urlCountry! : '156')));
 	// Links such as /?country=276#map (from a company page) select that country.
@@ -36,7 +36,6 @@
 	const lens = $derived(LENSES.find((l) => l.key === lensKey)!);
 	const all = $derived(Object.values(data.countries));
 	const srcNum = (id: string) => data.sources.find((s) => s.id === id)?.n;
-	const marketN = $derived(marketSourceNumber(data.sources));
 
 	const valuesFor = (key: LensKey) => all.flatMap((c) => (c.values[key] ? [c.values[key].value] : []));
 	// Layers with sourced data first; the ones without stay, muted and marked, after them.
@@ -93,7 +92,7 @@
 	const builtTw = $derived(data.world.built.value.toFixed(2));
 	const targetTw = $derived(data.world.target.value);
 	const targetYear = $derived(data.world.target.year);
-	const builtYear = $derived(data.world.built.year);
+	const srcHref = (n: number | undefined) => `${resolve('/sources')}#src-${n}`;
 </script>
 
 <div class="page">
@@ -102,11 +101,9 @@
 		<div class="copy">
 			<p class="kicker" style:color="var(--accent)">The {targetYear} target</p>
 			<h1 id="hero-title" class="serif">
-				The world built {builtTw} terawatts of renewables. It needs {targetTw} by {targetYear}.
-				<sup><a href="#src-{srcNum(data.world.built.sourceId)}" aria-label="Source {srcNum(data.world.built.sourceId)}">{srcNum(data.world.built.sourceId)}</a>,
-					<a href="#src-{srcNum(data.world.target.sourceId)}" aria-label="Source {srcNum(data.world.target.sourceId)}">{srcNum(data.world.target.sourceId)}</a></sup>
+				The world built {builtTw} terawatts of renewables. It needs {targetTw} by {targetYear}.<Ref n={[srcNum(data.world.built.sourceId), srcNum(data.world.target.sourceId)]} />
 			</h1>
-			<p class="serif lede">
+			<p class="lede">
 				Spin the globe to see where demand is rising, what is built and what was added last year. Select a country for details.
 			</p>
 			<div class="lenses js-only" role="group" aria-label="Map layer">
@@ -129,7 +126,7 @@
 					<div class="ramp" style:background={legendBg}></div>
 					<div class="meta ends"><span>{ends[0]}</span><span>{ends[1]}</span></div>
 				{:else}
-					<p class="meta">No free, sourced dataset for this layer yet, so no country is coloured. See <a href="#sources">Sources</a>.</p>
+					<p class="meta">No free, sourced dataset for this layer yet, so no country is coloured. See <a href={resolve('/sources')}>Sources and methods</a>.</p>
 				{/if}
 			</div>
 
@@ -169,78 +166,48 @@
 
 		<div class="visual">
 			<noscript>
-				<p class="no-js">The globe, its map layers and the growth slider need JavaScript. The country figures, the charts with their tables and all sources below work without it.</p>
+				<p class="no-js">The globe, its map layers and the growth slider need JavaScript. The country figures, the charts with their tables and the sources work without it.</p>
 			</noscript>
 			<Globe {fillFor} {describe} {nameFor} {selected} onselect={choose} />
-			<p class="meta note" data-testid="layer-source">
-				<span class="js-only">Drag to turn.</span> Map: Natural Earth [{srcNum('natural-earth')}].
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- srcHref() resolves -->
+			<p class="fine note" data-testid="layer-source">
+				<span class="js-only">Drag to turn.</span> Map: <a href={srcHref(srcNum('natural-earth'))}>Natural Earth [{srcNum('natural-earth')}]</a>.
 				{#if layerSources.length}
-					Layer data: {#each layerSources as s, i (s.id)}{i ? ', ' : ''}<a href="#src-{s.n}">{s.publisher} [{s.n}]</a>{/each}
+					Layer data: {#each layerSources as s, i (s.id)}{i ? ', ' : ''}<a href={srcHref(s.n)}>{s.publisher} [{s.n}]</a>{/each}
 				{:else}
 					No layer data.
 				{/if}
 			</p>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		</div>
 	</section>
 
 	<PaceSection history={data.history} target={data.world.target} sources={data.sources} />
 
-	<p class="serif bridge" data-testid="portfolio-bridge">
+	<p class="lede bridge" data-testid="portfolio-bridge">
 		How much of this do you own? <a href={resolve('/portfolio')}>Enter a portfolio</a>.
 		{data.user ? 'Signed in, it is saved to your account, readable only by you.' : 'Signed out, nothing leaves your browser.'}
 	</p>
 
 	<MixSection world={data.world} sources={data.sources} />
 
-	<section id="sources" class="rule" aria-labelledby="sources-title">
-		<p class="kicker">Sources and methods</p>
-		<h2 id="sources-title" class="serif">Where the numbers come from</h2>
-		<p class="meta">
-			Built is installed renewable capacity at the end of {builtYear}. Added is the change from the end of {builtYear - 1},
-			net of retirements; a few countries retired more than they added. Demand is the change in electricity demand from
-			{builtYear - 1} to {builtYear}. Built and Added colours use a log scale, with everything at or below 0.1 GW in the lowest
-			colour. Demand colours are clipped to the 2nd and 98th percentile. Planned, Batteries and Gap have no free
-			country-level dataset yet and show no data. Data refreshed with <code>npm run fetch-data</code>.
-		</p>
-		<ol>
-			{#each data.sources as s (s.id)}
-				<li id="src-{s.n}">
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external source link -->
-					<a href={s.url} rel="external">{s.publisher}, {s.title}</a>, {s.year}. {s.usedFor}.
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external licence link -->
-					<a href={s.licenceUrl} rel="external">{s.licence}</a>.
-				</li>
-			{/each}
-			<li id="src-{marketN}" data-testid="src-market">
-				Market data: {data.marketInfo.provider}, for prices, analyst ratings and targets, market values, company plans, fund
-				holdings and 2030 projections.
-				{#if data.marketInfo.mock}These figures are generated so the pages can be tried out. They are not real and are labelled as mock wherever they appear.{/if}
-			</li>
-		</ol>
-		<p class="meta">Which companies are listed and where they are active comes from their annual reports [{srcNum('leyden-companies')}].</p>
-	</section>
 </div>
 
 <style>
-	.page {
-		max-width: 1200px;
-		margin: 0 auto;
-		padding: 0 24px;
-	}
-
 	#map {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
 		grid-template-areas: 'copy visual' 'chips visual';
 		grid-template-rows: auto 1fr;
-		gap: 10px 48px;
+		gap: 12px 48px;
 		align-items: start;
 		background: var(--night);
 		color: var(--night-ink);
 		margin: 0 calc(50% - 50vw);
-		padding: 40px max(24px, calc(50vw - 600px)) 36px;
+		padding: 40px max(24px, calc(50vw - 600px)) 40px;
 	}
-	#map .meta {
+	#map .meta,
+	#map .fine {
 		color: var(--night-muted);
 	}
 	#map .meta.strong {
@@ -254,7 +221,7 @@
 		border-color: var(--night-rule);
 	}
 	#map a {
-		color: #bfd3e6;
+		color: var(--night-link);
 	}
 	.copy {
 		grid-area: copy;
@@ -275,43 +242,34 @@
 			row-gap: 24px;
 		}
 	}
+	@media (max-width: 480px) {
+		#map {
+			padding: 24px 16px 32px;
+		}
+	}
 	h1 {
-		font-size: clamp(32px, 4.4vw, 50px);
-		font-weight: 600;
-		line-height: 1.06;
-		letter-spacing: -0.015em;
+		line-height: 1.08;
+		letter-spacing: -0.01em;
 	}
-	h1 sup {
-		font-family: var(--sans);
-		font-size: 13px;
-		font-weight: 600;
-		letter-spacing: 0;
-		vertical-align: super;
-		white-space: nowrap;
+	/* The hero's footnote mark sits on the dark ground. */
+	h1 :global(.ref) {
+		color: var(--night-muted);
 	}
-	/* Bigger tap area without changing the text's width. */
-	h1 sup a {
-		position: relative;
-	}
-	h1 sup a::after {
-		content: '';
-		position: absolute;
-		inset: -6px -8px;
-	}
-	.lede {
-		font-size: 19px;
-		line-height: 1.4;
-		color: #c9d2dc;
+	#map .lede {
+		color: var(--night-ink-2);
 	}
 	.lenses {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
+		gap: 8px;
 	}
 	.lenses .btn {
 		background: transparent;
 		color: var(--night-ink);
 		border-color: var(--night-rule);
+	}
+	.lenses .btn:hover {
+		background: var(--night-hair);
 	}
 	.lenses .btn.on {
 		background: var(--night-ink);
@@ -321,14 +279,14 @@
 	.lenses .btn.empty {
 		color: var(--night-muted);
 		border-style: dashed;
-		border-color: var(--night-rule);
 		font-weight: 400;
+		gap: 4px;
 	}
 	.lenses .btn.empty.on {
 		color: var(--night);
 	}
 	.nd {
-		font-size: 11px;
+		font-size: var(--t-xs);
 	}
 	/* On phones the dashed border alone marks these layers, so the switcher stays on two rows; screen readers still hear it. */
 	@media (max-width: 480px) {
@@ -342,18 +300,18 @@
 		}
 	}
 	.ramp {
-		height: 10px;
-		margin: 6px 0 4px;
+		height: 8px;
+		margin: 8px 0 4px;
 	}
 	.ends {
 		display: flex;
 		justify-content: space-between;
 	}
 	.panel {
-		padding-top: 14px;
+		padding-top: 16px;
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: 8px;
 	}
 	.panel-head {
 		display: flex;
@@ -364,26 +322,17 @@
 	}
 	.pick {
 		display: flex;
-		gap: 6px;
+		gap: 8px;
 	}
 	#map .no-js {
 		color: var(--night-muted);
 		padding-bottom: 12px;
 	}
-	.panel-head h2 {
-		font-size: 28px;
-		font-weight: 600;
-	}
 	select {
-		/* 16px keeps iOS Safari from zooming in on focus. */
-		font: 16px var(--sans);
-		min-height: 44px;
 		max-width: 200px;
 		background: transparent;
 		color: var(--night-ink);
-		border: 1px solid var(--night-rule);
-		border-radius: 3px;
-		padding: 0 8px;
+		border-color: var(--night-rule);
 	}
 	select option {
 		color: var(--ink);
@@ -391,9 +340,9 @@
 	.row {
 		display: grid;
 		grid-template-columns: 96px minmax(0, 1fr) 128px;
-		gap: 10px;
+		gap: 12px;
 		align-items: center;
-		font-size: 13px;
+		font-size: var(--t-sm);
 	}
 	.label {
 		font-weight: 600;
@@ -414,59 +363,32 @@
 	}
 	.note {
 		text-align: center;
+		padding-top: 8px;
 	}
 	.chips {
 		grid-area: chips;
-		padding-top: 10px;
+		padding-top: 12px;
 		display: flex;
 		flex-wrap: wrap;
-		gap: 6px;
+		gap: 8px;
 		align-items: center;
 	}
 	.chips .kicker {
-		margin-right: 6px;
+		margin-right: 8px;
 	}
 	#map a.chip {
-		font-size: 13px;
-		font-weight: 600;
-		padding: 0 10px;
-		min-height: 44px;
-		display: inline-flex;
-		align-items: center;
-		border: 1px solid #3e5670;
-		border-radius: 3px;
-		text-decoration: none;
+		color: var(--night-link);
+		border-color: var(--night-rule);
 	}
-
+	#map a.chip:hover {
+		background: var(--night-hair);
+	}
 	.bridge {
-		font-size: 19px;
 		padding: 0 0 32px;
+		color: var(--ink);
 	}
 	.bridge a {
 		font-weight: 600;
-	}
-	/* The 3px rule spans the page, as on #pace and #mix; the text keeps a 760px measure. */
-	#sources {
-		border-top-width: 3px;
-		padding: 20px 0 24px;
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-	}
-	#sources > * {
-		max-width: 760px;
-	}
-	#sources h2 {
-		font-size: 32px;
-		font-weight: 600;
-	}
-	#sources ol {
-		margin: 0;
-		padding-left: 22px;
-		font-size: 14px;
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
 	}
 
 	@media (max-width: 480px) {

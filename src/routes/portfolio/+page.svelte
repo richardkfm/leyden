@@ -5,6 +5,7 @@
 	import HorizonSplit from '#lib/components/portfolio/HorizonSplit.svelte';
 	import LookThroughPanel from '#lib/components/portfolio/LookThroughPanel.svelte';
 	import RegionBars from '#lib/components/portfolio/RegionBars.svelte';
+	import Ref from '#lib/components/Ref.svelte';
 	import TargetMixPanel from '#lib/components/portfolio/TargetMixPanel.svelte';
 	import { DEMO_CURRENCY, DEMO_HOLDINGS } from '#lib/demo.ts';
 	import { decodeFile, importSummary, NOT_IN_LIST, otherLabel, parseBrokerCsv } from '#lib/domain/brokercsv.ts';
@@ -63,11 +64,6 @@
 	const mixRows = $derived(compareMix(lt.byArea, lt.transition, p.targets));
 	const sum = $derived(targetSum(p.targets));
 
-	// Footnotes for the figures on this page, numbered in order of first use.
-	const notes = $derived([data.sources.target, data.sources.population, data.sources.companies, data.sources.fx].filter((s) => s !== null));
-	const ref = (id: string | undefined) => notes.findIndex((s) => s.id === id) + 1;
-	// The market data provider is not in sources.csv; it is the last footnote, as on the home page.
-	const marketRef = $derived(notes.length + 1);
 
 	const benchmark = $derived(
 		data.population
@@ -76,8 +72,8 @@
 					targetTw: data.target.value,
 					targetYear: data.target.year,
 					population: data.population.value,
-					targetRef: ref(data.target.sourceId),
-					populationRef: ref(data.population.sourceId)
+					targetRef: data.sources.target?.n,
+					populationRef: data.sources.population?.n
 				}
 			: null
 	);
@@ -147,10 +143,10 @@
 
 <div class="page">
 	<section class="intro" aria-labelledby="pf-title">
-		<div class="lede">
+		<div class="intro-text">
 			<p class="kicker">Your portfolio</p>
 			<h1 id="pf-title" class="serif page-title">How much of the power shift do you own?</h1>
-			<p class="serif sub">
+			<p class="lede sub">
 				Enter your holdings or import a broker file.
 				{#if data.user}Signed in, your portfolio is saved to your account, readable only by you.{:else}Everything stays in this
 					browser: nothing you enter is sent to Leyden's server.{/if}
@@ -159,7 +155,7 @@
 	</section>
 	<Disclaimer />
 
-	<noscript><p class="no-js">The portfolio runs in your browser and needs JavaScript. The sources below work without it.</p></noscript>
+	<noscript><p class="no-js">The portfolio runs in your browser and needs JavaScript. The sources work without it.</p></noscript>
 
 	{#if store.ready}
 		{#if store.notice}<p class="meta warn" role="alert" data-testid="store-notice">{store.notice}</p>{/if}
@@ -200,7 +196,7 @@
 			<div class="col c5">
 				<h2 class="serif">Where your money builds</h2>
 				<p class="meta">
-					Look-through by the countries each company and fund is active in<sup><a href="#pf-src-{ref(data.sources.companies?.id)}">{ref(data.sources.companies?.id)}</a></sup>.
+					Look-through by the countries each company and fund is active in.<Ref n={[data.sources.companies?.n]} />
 				</p>
 				{#if lt.transition > 0}
 					<RegionBars regions={lt.regions} />
@@ -208,9 +204,9 @@
 					<p class="meta" data-testid="regions-empty">Shows once you hold listed companies or funds.</p>
 				{/if}
 				<p class="meta hair note">
-					Amounts are converted to dollars with ECB reference rates<sup><a href="#pf-src-{ref(data.sources.fx?.id)}">{ref(data.sources.fx?.id)}</a></sup>
+					Amounts are converted to dollars with ECB reference rates<Ref n={[data.sources.fx?.n]} />
 					for the stake calculation. Company capacity, market values, analyst figures and fund holdings come from the market
-					data provider<sup><a href="#pf-src-{marketRef}">{marketRef}</a></sup>{#if data.market.mock}; here they are mock data{/if}.
+					data provider<Ref n={[data.marketN]} />{#if data.market.mock}; here they are mock data{/if}.
 					This is a calculator for your own targets, not a recommendation to buy or sell.
 				</p>
 			</div>
@@ -220,46 +216,28 @@
 		{#if mounted}<p class="meta loading">Loading your portfolio from {data.user ? 'your account' : 'this browser'}…</p>{/if}
 	{/if}
 
-	<section class="hair sources" aria-labelledby="pf-sources">
-		<h2 id="pf-sources" class="kicker">Sources</h2>
-		<ol>
-			{#each notes as s, i (s.id)}
-				<li id="pf-src-{i + 1}">
-					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- external source link -->
-					<a href={s.url} rel="external">{s.publisher}, {s.title}</a>, {s.year}. {s.usedFor}.
-				</li>
-			{/each}
-			<li id="pf-src-{marketRef}">Market data: {data.market.provider}{data.market.mock ? ', generated, not real prices' : ''}.</li>
-		</ol>
-
-	</section>
 </div>
 
 <style>
 	.page {
-		max-width: 1200px;
-		margin: 0 auto;
-		padding: 0 24px;
 		display: flex;
 		flex-direction: column;
 		gap: 24px;
 	}
 	/* As on the home page: no rule under the navigation, a 3px rule above each later section. */
 	.intro {
-		padding-top: 20px;
+		padding-top: 24px;
 		display: flex;
 		flex-wrap: wrap;
 		gap: 12px 24px;
 		align-items: flex-end;
 	}
-	.lede {
+	.intro-text {
 		flex: 999 1 420px;
 		min-width: 0;
 	}
 	.sub {
-		font-size: 17px;
-		color: #333;
-		padding-top: 6px;
+		padding-top: 8px;
 	}
 	.cols {
 		display: flex;
@@ -270,7 +248,7 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: 12px;
 	}
 	.c1 {
 		flex: 1 1 300px;
@@ -289,43 +267,15 @@
 	}
 	.lower {
 		border-top-width: 3px;
-		padding-top: 20px;
-	}
-	h2.serif {
-		font-size: 24px;
-		font-weight: 600;
-		line-height: 1.2;
+		padding-top: 24px;
 	}
 	.note {
-		padding-top: 10px;
+		padding-top: 12px;
 	}
 	.warn {
 		color: var(--rust);
 	}
-	.sources {
-		padding-top: 12px;
-		font-size: 13px;
-	}
-	.sources ol {
-		margin: 6px 0;
-		padding-left: 20px;
-	}
-	sup a {
-		font-size: 11px;
-	}
-	/* A tap area of at least 24px around the footnote number, without moving the text. */
-	sup a {
-		position: relative;
-	}
-	sup a::after {
-		content: '';
-		position: absolute;
-		inset: -6px -9px;
-	}
 	@media (max-width: 480px) {
-		.page {
-			padding: 0 16px;
-		}
 		.c1,
 		.c2,
 		.c3,

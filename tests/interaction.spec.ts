@@ -84,8 +84,12 @@ test.describe('layers and panel', () => {
 	test('headline and layer source links point at listed sources', async ({ page }) => {
 		const links = page.locator('h1 sup a, [data-testid="layer-source"] a');
 		await expect(links).not.toHaveCount(0);
-		for (const href of await links.evaluateAll((as) => as.map((a) => a.getAttribute('href')!)))
-			await expect(page.locator(href)).toHaveCount(1);
+		const hrefs = await links.evaluateAll((as) => as.map((a) => a.getAttribute('href')!));
+		await page.goto('/sources');
+		for (const href of hrefs) {
+			expect(href).toMatch(/^\/sources#src-\d+$/);
+			await expect(page.locator(href.slice('/sources'.length))).toHaveCount(1);
+		}
 	});
 });
 
@@ -198,6 +202,7 @@ test.describe('without JavaScript', () => {
 		await expect(page.getByLabel('Choose a country')).toHaveValue('156');
 		await expect(page.locator('.row', { hasText: 'Built' })).toContainText('GW');
 		await expect(page.getByTestId('layer-source')).toContainText('IRENA');
+		await page.goto('/sources');
 		await expect(page.locator('#sources li')).toHaveCount(SOURCE_COUNT);
 	});
 });

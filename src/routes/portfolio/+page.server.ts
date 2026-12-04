@@ -1,5 +1,6 @@
 // Public data only. The portfolio never goes through this load: signed out it lives in the browser, signed in
 // the page fetches it from /api/portfolio. Either way the look-through is computed in the browser.
+import { marketSourceNumber } from '#lib/data.ts';
 import { dataset } from '#lib/server/dataset.ts';
 import { allSnapshots, marketInfo } from '#lib/server/market/index.ts';
 
@@ -19,6 +20,7 @@ export async function load() {
 			fx: cite(fx.sourceId),
 			companies: cite(companies[0]?.sourceId ?? '')
 		},
-		market: marketInfo
+		market: marketInfo,
+		marketN: marketSourceNumber(sources)
 	};
 }

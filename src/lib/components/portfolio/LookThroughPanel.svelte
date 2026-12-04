@@ -2,6 +2,7 @@
 	import type { Currency, LookThrough } from '#lib/domain/lookthrough.ts';
 	import { formatEnergy, formatMoney, formatPower, formatShare } from '#lib/domain/units.ts';
 	import MockBanner from '#lib/components/MockBanner.svelte';
+	import Ref from '#lib/components/Ref.svelte';
 
 	interface Benchmark {
 		/** Watts per person. */
@@ -9,8 +10,9 @@
 		targetTw: number;
 		targetYear: number;
 		population: number;
-		targetRef: number;
-		populationRef: number;
+		/** Numbers in the list on /sources. */
+		targetRef: number | undefined;
+		populationRef: number | undefined;
 	}
 	let { lt, currency, benchmark, mock }: { lt: LookThrough; currency: Currency; benchmark: Benchmark | null; mock: boolean } = $props();
 
@@ -37,8 +39,8 @@
 				Most of the world's capacity is not owned through listed shares.
 			</p>
 			<p class="meta" data-testid="benchmark-note">
-				{benchmark.targetTw} TW<sup><a href="#pf-src-{benchmark.targetRef}" aria-label="Source {benchmark.targetRef}">{benchmark.targetRef}</a></sup>
-				shared by {(benchmark.population / 1e9).toFixed(1)} billion people<sup><a href="#pf-src-{benchmark.populationRef}" aria-label="Source {benchmark.populationRef}">{benchmark.populationRef}</a></sup>
+				{benchmark.targetTw} TW<Ref n={[benchmark.targetRef]} />
+				shared by {(benchmark.population / 1e9).toFixed(1)} billion people<Ref n={[benchmark.populationRef]} />
 				is about {formatPower(benchmark.w)} each.
 			</p>
 		{:else}
@@ -64,19 +66,24 @@
 	.panel {
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: 16px;
 	}
 	.big {
-		font-size: 56px;
+		font-size: var(--t-3xl);
 		font-weight: 600;
 		line-height: 1;
+		padding-bottom: 4px;
 	}
 	.mid {
-		font-size: 26px;
+		font-size: var(--t-xl);
 		font-weight: 600;
+		line-height: 1.2;
 	}
 	.bench {
-		font-size: 13px;
+		font-size: var(--t-sm);
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
 	}
 	.row strong {
 		white-space: nowrap;
@@ -87,12 +94,12 @@
 		gap: 8px;
 	}
 	.track {
-		height: 10px;
-		background: #ece9e2;
-		margin: 2px 0 4px;
+		height: 8px;
+		background: var(--track);
+		margin: 4px 0;
 	}
 	.fill {
-		height: 10px;
+		height: 8px;
 		background: var(--navy);
 	}
 	.coverage {
@@ -104,19 +111,6 @@
 		padding-top: 12px;
 		display: grid;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 12px;
-	}
-	sup a {
-		font-size: 11px;
-		padding: 0 1px;
-	}
-	/* A tap area of at least 24px around the footnote number, without moving the text. */
-	sup a {
-		position: relative;
-	}
-	sup a::after {
-		content: '';
-		position: absolute;
-		inset: -6px -9px;
+		gap: 16px;
 	}
 </style>

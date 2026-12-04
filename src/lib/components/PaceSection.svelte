@@ -28,7 +28,7 @@
 	<div class="copy">
 		<p class="kicker">Scenario</p>
 		<h2 id="pace-title" class="serif">How fast does capacity have to grow?</h2>
-		<p class="serif lede">Capacity grew {(lastGrowth * 100).toFixed(1)}% in {base.year}. <span class="js-only">Move the slider to test other rates.</span></p>
+		<p class="lede">Capacity grew {(lastGrowth * 100).toFixed(1)}% in {base.year}. <span class="js-only">Move the slider to test other rates.</span></p>
 		<label for="rate" class="rate-label js-only">Annual growth, {base.year + 1}–{target.year}: <span class="serif big" data-testid="rate-value">{shown.toFixed(1)}%</span></label>
 		<input
 			id="rate"
@@ -49,7 +49,7 @@
 			<p class="serif">{sentence}</p>
 		</div>
 		<p class="meta">Needed: {(required * 100).toFixed(1)}% a year from {base.year} to reach {target.value} {target.unit} in {target.year}.</p>
-		<SourceNote {sources} ids={[...history.map((h) => h.sourceId), target.sourceId]} home />
+		<SourceNote {sources} ids={[...history.map((h) => h.sourceId), target.sourceId]} />
 	</div>
 	<div class="chart">
 		<ScenarioChart {history} {target} rate={shown / 100} {required} unit={target.unit} />
@@ -59,7 +59,7 @@
 <style>
 	section {
 		border-top-width: 3px;
-		padding: 20px 0 32px;
+		padding: 24px 0 32px;
 		display: flex;
 		flex-wrap: wrap;
 		gap: 24px 48px;
@@ -69,27 +69,18 @@
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: 12px;
 	}
 	.chart {
 		flex: 2 1 520px;
 		min-width: 0;
 	}
-	h2 {
-		font-size: clamp(28px, 3.4vw, 38px);
-		font-weight: 600;
-		line-height: 1.1;
-	}
-	.lede {
-		font-size: 17px;
-		color: #333;
-	}
 	.rate-label {
-		font-size: 13px;
+		font-size: var(--t-sm);
 		font-weight: 600;
 	}
 	.big {
-		font-size: 26px;
+		font-size: var(--t-xl);
 	}
 	input[type='range'] {
 		width: 100%;
@@ -101,7 +92,7 @@
 		padding-top: 12px;
 	}
 	.verdict .serif {
-		font-size: 19px;
+		font-size: var(--t-lg);
 		line-height: 1.35;
 	}
 	@media (max-width: 600px) {
