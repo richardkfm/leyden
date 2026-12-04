@@ -38,6 +38,14 @@ the app port reachable only through the proxy (e.g. `PORT=127.0.0.1:3000`).
 Otherwise every visitor seems to come from the proxy's address and all share
 one sign-in rate limit.
 
+Market data is generated mock data by default. For real prices, market values
+and analyst figures, set `MARKET_PROVIDER=alphavantage` and
+`ALPHAVANTAGE_API_KEY` (a free key from alphavantage.co) in `.env`. The free
+key allows 25 calls a day, so data fills in over the first day and then
+refreshes daily; listings Alpha Vantage does not cover show "No data". Its free
+terms are for personal, non-commercial use: check them before running a public
+site. Company capacity figures are still mock data and labelled as such.
+
 Development: `npm install`, then `npm run dev`. See [CLAUDE.md](CLAUDE.md) for
 architecture, commands and the roadmap.
 

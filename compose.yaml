@@ -11,12 +11,21 @@ services:
       # Your SMTP server. For local sign-in without one, add compose.mail.yaml (Mailpit).
       SMTP_URL: "${SMTP_URL:-}"
       MAIL_FROM: "${MAIL_FROM:-Leyden <no-reply@localhost>}"
+      # Market data. "mock" (default) shows generated figures. For real prices and analyst figures set
+      # MARKET_PROVIDER=alphavantage and ALPHAVANTAGE_API_KEY in .env (free key: alphavantage.co/support).
+      # The free key's terms are for personal, non-commercial use: check them before running a public site.
+      MARKET_PROVIDER: "${MARKET_PROVIDER:-mock}"
+      ALPHAVANTAGE_API_KEY: "${ALPHAVANTAGE_API_KEY:-}"
+      ALPHAVANTAGE_DAILY_CALLS: "${ALPHAVANTAGE_DAILY_CALLS:-25}"
+      MARKET_CACHE_FILE: /app/.cache/market.json
       # Behind a reverse proxy (Caddy, nginx, Traefik) every request seems to come from the proxy,
       # so all visitors would share one sign-in rate limit. Uncomment to read the client address
       # from the header the proxy appends; XFF_DEPTH is the number of proxies in front of the app.
       # Only do this when the app port is reachable through the proxy alone, or clients can forge it.
       # ADDRESS_HEADER: X-Forwarded-For
       # XFF_DEPTH: "1"
+    volumes:
+      - marketcache:/app/.cache
     depends_on:
       db:
         condition: service_healthy
@@ -40,3 +49,4 @@ services:
 
 volumes:
   pgdata:
+  marketcache:
