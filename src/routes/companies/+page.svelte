@@ -17,12 +17,12 @@
 	const dots = $derived(
 		data.companies.flatMap((c) => {
 			const s = data.snapshots[c.ticker], up = s && upsidePct(s);
-			return s && up !== null && s.marketCapUsdBn ? [{ key: c.ticker, name: c.name, x: s.pipelineGw, y: up, size: s.marketCapUsdBn, color: GROUP_COLORS[c.group], href: href(c.ticker) }] : [];
+			return s && up !== null && s.marketCapUsdBn && s.pipelineGw !== null ? [{ key: c.ticker, name: c.name, x: s.pipelineGw, y: up, size: s.marketCapUsdBn, color: GROUP_COLORS[c.group], href: href(c.ticker) }] : [];
 		})
 	);
 	const groups = $derived([...new Set(data.companies.filter((c) => c.group !== 'fund').map((c) => c.group))]);
 	const countryName = $derived(data.countries.find((c) => c.iso === data.country)?.name);
-	const companySource = $derived([...new Set(data.companies.map((c) => c.sourceId))]);
+	const companySource = $derived([...new Set(data.companies.flatMap((c) => [c.sourceId, ...(data.snapshots[c.ticker]?.capacitySourceIds ?? [])]))]);
 </script>
 
 <svelte:head>

@@ -9,19 +9,33 @@
 	import { C, GROUP_COLORS } from '#lib/components/palette.ts';
 	import { GROUP_LABELS, HORIZON_LABELS, horizonDefinition, lastDays, RANGES, type RangeKey } from '#lib/domain/companies.ts';
 	import { AREAS, fundCoverage, horizon, REGIONS } from '#lib/domain/lookthrough.ts';
-	import { num } from '#lib/format.ts';
+	import { day, num } from '#lib/format.ts';
 	import type { RegionKey } from '#lib/market.ts';
 
 	let { data } = $props();
 
 	const co = $derived(data.company);
 	const s = $derived(data.snapshot);
+	const cap = $derived(data.capacity);
+	const fund = $derived(cap?.fund ?? null);
+	// What "capacity" means differs by kind of company; the label says which figure it is.
+	const CAP_ROWS = $derived([
+		{ key: 'builtGw', label: co.group === 'own' ? 'Clean capacity owned' : 'Shipped a year', unit: 'GW', metric: co.group === 'own' ? 'owned_gw' : 'shipped_gw_per_year' },
+		{ key: 'pipelineGw', label: 'Pipeline or backlog', unit: 'GW', metric: 'pipeline_gw' },
+		{ key: 'storageGwhPerYear', label: 'Storage a year', unit: 'GWh', metric: 'storage_gwh_per_year' }
+	] as const);
+	const notes = $derived(
+		CAP_ROWS.flatMap((r) => {
+			const f = data.figures[r.metric];
+			return f && cap?.[r.key] !== 0 ? [`${r.label}: ${f.note}, ${day(f.asOf)}`] : [];
+		})
+	);
 	let range: RangeKey = $state('1Y');
 	const series = $derived(lastDays(data.history, RANGES.find((r) => r.key === range)!.days));
 	const hz = $derived(s && horizon(s));
-	const pct = (v: number) => Math.round(v * 100) + '%';
+	const pct = (v: number) => (v < 0.1 ? (Math.round(v * 1000) / 10).toFixed(1) : Math.round(v * 100)) + '%';
 	// Look-through counts only the holdings among the companies Leyden lists.
-	const coverage = $derived(s?.fund ? fundCoverage(s.fund, Object.fromEntries(data.holdings.filter((h) => h.listed).map((h) => [h.ticker, true]))) : 0);
+	const coverage = $derived(fund ? fundCoverage(fund, Object.fromEntries(data.holdings.filter((h) => h.listed).map((h) => [h.ticker, true]))) : 0);
 	const REGION_LABELS: Record<RegionKey, string> = { '156': 'China', '840': 'United States', EU: 'European Union', '356': 'India', R: 'Rest of world' };
 	const plan = $derived(
 		s?.plan && {
@@ -63,24 +77,27 @@
 					<PriceChart {series} currency={s.currency} label="{co.name}, {range}" />
 					<SourceNote sources={data.sources} ids={[]} market={data.marketInfo} lead="{data.marketInfo.priceInterval === 'week' ? 'Weekly' : 'Daily'} closing prices in {s.currency}." />
 
-					<dl class="facts">
-						<div><dt>Market value</dt><dd>{s.marketCapUsdBn === null ? 'No data' : `$${num(s.marketCapUsdBn, 1)} bn`}</dd></div>
-						{#if co.group !== 'fund'}
-							<!-- Zero means the figure does not apply (a storage maker builds no capacity of its own), so it is left out. -->
-							{#if s.builtGw}<div><dt>Clean capacity</dt><dd>{num(s.builtGw, 1)} GW</dd></div>{/if}
-							{#if s.pipelineGw}<div><dt>Pipeline or backlog</dt><dd>{num(s.pipelineGw, 1)} GW</dd></div>{/if}
-							{#if s.storageGwhPerYear}<div><dt>Storage a year</dt><dd>{num(s.storageGwhPerYear, 1)} GWh</dd></div>{/if}
-						{/if}
-						{#if co.group !== 'fund' && hz}<div><dt>Projection label</dt><dd class="label">{HORIZON_LABELS[hz]}</dd></div>{/if}
-					</dl>
-					{#if co.group !== 'fund'}<p class="meta" data-testid="horizon-definition">{horizonDefinition(data.marketInfo.projection2030)}</p>{/if}
 				{:else}
-					<p class="meta" data-testid="no-data">No data: {data.marketInfo.provider} has no prices for this listing yet. Data for a newly added company arrives within a day; some exchanges are not covered.</p>
+					<p class="meta" data-testid="no-data">No price data: {data.marketInfo.provider} has no prices for this listing yet. Data for a newly added company arrives within a day; some exchanges are not covered.</p>
 				{/if}
+				<dl class="facts">
+					{#if s}<div><dt>Market value</dt><dd>{s.marketCapUsdBn === null ? 'No data' : `$${num(s.marketCapUsdBn, 1)} bn`}</dd></div>{/if}
+					{#if cap && co.group !== 'fund'}
+						{#each CAP_ROWS as r (r.key)}
+							<!-- Zero means the figure does not apply (a storage maker builds no capacity of its own), so it is left out. -->
+							{#if cap[r.key] !== 0}<div><dt>{r.label}</dt><dd>{cap[r.key] === null ? 'No data' : `${num(cap[r.key]!, 1)} ${r.unit}`}</dd></div>{/if}
+						{/each}
+					{/if}
+					{#if co.group !== 'fund' && hz}<div><dt>Projection label</dt><dd class="label">{HORIZON_LABELS[hz]}</dd></div>{/if}
+				</dl>
+				{#if cap && co.group !== 'fund' && !data.marketInfo.capacityMock}
+					<div data-testid="capacity-source"><SourceNote sources={data.sources} ids={cap.capacitySourceIds} lead={notes.length ? notes.join('. ') + '.' : 'No sourced capacity figures for this company yet.'} /></div>
+				{/if}
+				{#if s && co.group !== 'fund'}<p class="meta" data-testid="horizon-definition">{horizonDefinition(data.marketInfo.projection2030)}</p>{/if}
 			</div>
 
 			<aside class="side">
-				{#if s?.fund}
+				{#if fund}
 					<div data-testid="fund-holdings">
 						<p class="kicker">Look-through holdings</p>
 						<p class="meta">Funds have no analyst ratings. These are the fund's holdings among the companies Leyden lists, by weight.</p>
@@ -95,18 +112,24 @@
 						<p class="meta" data-testid="fund-coverage">Looked through: {pct(coverage)} of {co.ticker}'s weight; the rest is not counted.</p>
 					</div>
 					<div>
-						<p class="kicker">By area, whole fund</p>
-						<BarList rows={AREAS.filter((a) => s.fund!.mix[a]).map((a) => ({ label: GROUP_LABELS[a], value: s.fund!.mix[a]!, text: pct(s.fund!.mix[a]!), color: GROUP_COLORS[a] }))} max={1} height={12} track={C.track} />
+						<!-- Sourced holdings cover only the companies Leyden lists, so the area split cannot speak for the whole fund. -->
+						<p class="kicker">{fund.sourceId ? 'By area, holdings Leyden lists' : 'By area, whole fund'}</p>
+						<BarList rows={AREAS.filter((a) => fund!.mix[a]).map((a) => ({ label: GROUP_LABELS[a], value: fund!.mix[a]!, text: pct(fund!.mix[a]!), color: GROUP_COLORS[a] }))} max={1} height={12} track={C.track} />
 					</div>
 					<div>
 						<p class="kicker">By region, whole fund</p>
 						<BarList
-							rows={REGIONS.filter((r) => s.fund!.regions[r]).map((r) => ({ label: REGION_LABELS[r], value: s.fund!.regions[r]!, text: pct(s.fund!.regions[r]!), color: C.blue }))}
+							rows={REGIONS.filter((r) => fund!.regions[r]).map((r) => ({ label: REGION_LABELS[r], value: fund!.regions[r]!, text: pct(fund!.regions[r]!), color: C.blue }))}
 							max={1}
 							height={12}
 							track={C.track}
 						/>
 					</div>
+					{#if fund.sourceId}
+						<div data-testid="fund-source">
+							<SourceNote sources={data.sources} ids={[fund.sourceId]} lead="Holdings as of {day(fund.asOf!)}; country weights from the issuer, by region." />
+						</div>
+					{/if}
 				{:else if s?.consensus}
 					<AnalystPanel consensus={s.consensus} price={s.price} currency={s.currency} />
 				{:else}
@@ -135,7 +158,7 @@
 						{/each}
 					</ul>
 				</div>
-				<SourceNote sources={data.sources} ids={[co.sourceId]} market={data.marketInfo} lead="Role and countries from the company's annual report; all other figures in this panel from the market data provider." />
+				<SourceNote sources={data.sources} ids={[co.sourceId]} market={data.marketInfo} lead={data.marketInfo.capacityMock ? "Role and countries from the company's annual report; all other figures in this panel from the market data provider." : "Role and countries from the company's annual report; analyst figures from the market data provider."} />
 			</aside>
 		</div>
 		<Disclaimer />

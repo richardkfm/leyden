@@ -31,10 +31,10 @@ describe('MockProvider', () => {
 				const [wLo, wHi] = FUNDAMENTALS_PER_USD[group].w, [hLo, hHi] = FUNDAMENTALS_PER_USD[group].wh;
 				// GW per $ bn is W per $. Rounding to one decimal moves small values a little.
 				const slack = 0.05 / cap + 0.01;
-				expect(s.builtGw / cap).toBeGreaterThanOrEqual(wLo - slack);
-				expect(s.builtGw / cap).toBeLessThanOrEqual(wHi + slack);
-				expect(s.storageGwhPerYear / cap).toBeGreaterThanOrEqual(hLo - slack);
-				expect(s.storageGwhPerYear / cap).toBeLessThanOrEqual(hHi + slack);
+				expect(s.builtGw! / cap).toBeGreaterThanOrEqual(wLo - slack);
+				expect(s.builtGw! / cap).toBeLessThanOrEqual(wHi + slack);
+				expect(s.storageGwhPerYear! / cap).toBeGreaterThanOrEqual(hLo - slack);
+				expect(s.storageGwhPerYear! / cap).toBeLessThanOrEqual(hHi + slack);
 			}
 		}
 	});

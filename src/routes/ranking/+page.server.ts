@@ -4,7 +4,7 @@ import { dataset } from '#lib/server/dataset.ts';
 import { accountSettings, type AccountSettings } from '#lib/server/account.ts';
 import { accountsEnabled } from '#lib/server/db/index.ts';
 import { logError } from '#lib/server/errorlog.ts';
-import { marketInfo } from '#lib/server/market/index.ts';
+import { marketInfo, sourcedCapacity } from '#lib/server/market/index.ts';
 import { publicRanking } from '#lib/server/ranking.ts';
 
 export interface Viewer {
@@ -18,7 +18,9 @@ export interface Viewer {
 export async function load({ locals }) {
 	const mock = marketInfo.mock;
 	// The ranking measure comes from the company list and the market data provider.
-	const cite = { sources: dataset.sources, sourceIds: [...new Set(dataset.companies.map((c) => c.sourceId))], marketInfo };
+	// The measure also uses each company's sourced capacity and the funds' holdings files.
+	const capacityIds = marketInfo.capacityMock ? [] : dataset.companies.flatMap((c) => sourcedCapacity(c).capacitySourceIds);
+	const cite = { sources: dataset.sources, sourceIds: [...new Set([...dataset.companies.map((c) => c.sourceId), ...capacityIds])], marketInfo };
 	if (!accountsEnabled) return { enabled: false, mock, top: [], count: 0, hist: histogram([]), viewer: null, ...cite };
 
 	// Only the top ten, the viewer's own entry and bin counts go to the page.

@@ -7,7 +7,7 @@ const perEur = { EUR: 1, USD: 1.25 };
 const co = (ticker: string, group: Company['group'], countries: string[]): Company => ({ ticker, name: ticker, exchange: 'X', currency: 'USD', group, role: '', countries, sourceId: 's' });
 const snap = (ticker: string, over: Partial<CompanySnapshot> = {}): CompanySnapshot => ({
 	ticker, currency: 'USD', price: 100, priceYearAgo: 90, asOf: '2026-12-03', marketCapUsdBn: 10, builtGw: 20, pipelineGw: 40, storageGwhPerYear: 0, plan: null,
-	consensus: { analysts: 10, buy: 5, hold: 4, sell: 1, targetLow: 80, targetMean: 105, targetHigh: 130 }, gain2030Pct: 30, fund: null, ...over
+	consensus: { analysts: 10, buy: 5, hold: 4, sell: 1, targetLow: 80, targetMean: 105, targetHigh: 130 }, gain2030Pct: 30, fund: null, capacitySourceIds: [], ...over
 });
 const companies = { A: co('A', 'own', ['840', '276']), F: co('F', 'fund', ['840']) };
 const snaps = {

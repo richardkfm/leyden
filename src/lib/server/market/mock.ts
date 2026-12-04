@@ -1,6 +1,6 @@
 import type { Company } from '#lib/data.ts';
 import type { CompanySnapshot, FundLookThrough, PricePoint } from '#lib/market.ts';
-import type { MarketDataProvider } from './provider.ts';
+import type { CapacityPart, MarketDataProvider } from './provider.ts';
 
 /** Seeded PRNG (FNV-1a hash into mulberry32), so every ticker gets the same numbers every time. */
 export function seeded(seed: string): () => number {
@@ -109,11 +109,8 @@ export class MockProvider implements MarketDataProvider {
 	}
 }
 
-/**
- * Generated capacity, pipeline, storage, plan and fund holdings for a company of the given market value. No market
- * data provider has these figures, so every provider uses this until they come from a sourced CSV.
- */
-export function mockCapacity(c: Company, capUsdBn: number): Pick<CompanySnapshot, 'builtGw' | 'pipelineGw' | 'storageGwhPerYear' | 'plan' | 'fund'> {
+/** Generated capacity, pipeline, storage, plan and fund holdings for a company of the given market value. */
+export function mockCapacity(c: Company, capUsdBn: number): CapacityPart {
 	const r = seeded('cap:' + c.ticker);
 	const g = c.group;
 	// Fundamentals scale with market value, so a stake buys a plausible share (see FUNDAMENTALS_PER_USD).
@@ -128,6 +125,7 @@ export function mockCapacity(c: Company, capUsdBn: number): Pick<CompanySnapshot
 		pipelineGw: round(pipelineGw, 1),
 		storageGwhPerYear: round(storage, 1),
 		plan: g === 'fund' || goal === 0 ? null : { goalGw: goal, doneGw: Math.round(goal * between(r, 0.3, 0.9)), kind: g === 'own' ? 'build-out' : 'production' },
-		fund: FUNDS[c.ticker] ?? null
+		fund: FUNDS[c.ticker] ?? null,
+		capacitySourceIds: []
 	};
 }

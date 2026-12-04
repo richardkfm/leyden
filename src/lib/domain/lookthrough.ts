@@ -99,9 +99,10 @@ export function lookThrough(
 		// Without a market value the stake is unknown, so the holding adds no watts.
 		if (!s.marketCapUsdBn) return;
 		const f = amountUsd / (s.marketCapUsdBn * 1e9);
-		res.builtW += f * s.builtGw * 1e9;
-		res.pipelineW += f * s.pipelineGw * 1e9;
-		res.storageWhPerYear += f * s.storageGwhPerYear * 1e9;
+		// A figure without a sourced value adds nothing.
+		res.builtW += f * (s.builtGw ?? 0) * 1e9;
+		res.pipelineW += f * (s.pipelineGw ?? 0) * 1e9;
+		res.storageWhPerYear += f * (s.storageGwhPerYear ?? 0) * 1e9;
 	};
 
 	for (const h of holdings) {

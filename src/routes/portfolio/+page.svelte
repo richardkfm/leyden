@@ -206,8 +206,9 @@
 				{/if}
 				<p class="meta hair note">
 					Amounts are converted to dollars with ECB reference rates<Ref n={[data.sources.fx?.n]} />
-					for the stake calculation. Company capacity, market values, analyst figures and fund holdings come from the market
-					data provider<Ref n={[data.marketN]} />{#if data.market.mock}; here they are mock data{:else if data.market.capacityMock}; company capacity and fund holdings are mock data for now{/if}.
+					for the stake calculation. Market values and analyst figures come from the market data
+					provider<Ref n={[data.marketN]} />{#if data.market.mock}; here they are mock data{/if}. Company capacity comes from
+					the companies' annual reports and fund holdings from the issuers' holdings files{#if data.market.capacityMock}; here they are mock data{:else}, each cited on its company page{/if}.
 					This is a calculator for your own targets, not a recommendation to buy or sell.
 				</p>
 			</div>

@@ -4,8 +4,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Company } from '#lib/data.ts';
 import type { CompanySnapshot, Consensus, PricePoint } from '#lib/market.ts';
-import { mockCapacity } from './mock.ts';
-import type { MarketDataProvider } from './provider.ts';
+import type { CapacityPart, MarketDataProvider } from './provider.ts';
 
 /** Symbol suffix by exchange, as Alpha Vantage spells listings outside the US. Exchanges not listed here are not covered. */
 const SUFFIX: Record<string, string> = {
@@ -137,6 +136,8 @@ export interface Options {
 	apiKey: string;
 	cacheFile: string;
 	perEur: Record<string, number>;
+	/** Capacity, pipeline, storage and fund figures, which Alpha Vantage does not have. */
+	capacity: (c: Company) => CapacityPart;
 	dailyCalls?: number;
 	/** Pause between calls; the free key allows 5 a minute. */
 	spacingMs?: number;
@@ -148,7 +149,7 @@ export interface Options {
 export class AlphaVantageProvider implements MarketDataProvider {
 	readonly name = 'Alpha Vantage';
 	readonly mock = false;
-	readonly capacityMock = true;
+	readonly capacityMock = false;
 	readonly priceInterval = 'week';
 	readonly projection2030 = false;
 	private cache: CacheFile;
@@ -288,7 +289,7 @@ export class AlphaVantageProvider implements MarketDataProvider {
 			priceYearAgo: (before.length ? before[before.length - 1] : points[0]).close,
 			asOf: last.date,
 			marketCapUsdBn: capUsdBn,
-			...mockCapacity(c, capUsdBn ?? 0),
+			...this.opts.capacity(c),
 			consensus: ov ? toConsensus(ov, c.currency) : null,
 			gain2030Pct: null
 		};

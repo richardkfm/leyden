@@ -19,10 +19,13 @@ export type RegionKey = '156' | '840' | '356' | 'EU' | 'R';
 export interface FundLookThrough {
 	/** Holdings among the companies Leyden lists, by weight of the fund (0..1). */
 	holdings: { ticker: string; weight: number }[];
-	/** Share of the fund by area (0..1, sums to 1). */
+	/** Share of the fund by area (0..1). With sourced holdings it covers the listed holdings only, so it sums to less than 1. */
 	mix: Partial<Record<Exclude<Group, 'fund'>, number>>;
 	/** Share of the fund by region (0..1, sums to 1). */
 	regions: Partial<Record<RegionKey, number>>;
+	/** Date and source of the issuer's holdings file; absent for mock holdings. */
+	asOf?: string;
+	sourceId?: string;
 }
 
 export interface CompanySnapshot {
@@ -34,12 +37,17 @@ export interface CompanySnapshot {
 	asOf: string;
 	/** Null when the provider has no market value; look-through then counts no watts for the company. */
 	marketCapUsdBn: number | null;
-	/** Clean capacity attributable to the company: owned capacity for builders and owners, yearly shipments for makers. GW. */
-	builtGw: number;
+	/**
+	 * Clean capacity attributable to the company: owned capacity for builders and owners, yearly shipments for makers. GW.
+	 * For this and the next two: null means no sourced figure, 0 that the figure does not apply.
+	 */
+	builtGw: number | null;
 	/** Project pipeline or order backlog. GW. */
-	pipelineGw: number;
+	pipelineGw: number | null;
 	/** Battery storage delivered a year. GWh. */
-	storageGwhPerYear: number;
+	storageGwhPerYear: number | null;
+	/** Source ids (data/sources.csv) of the capacity, pipeline, storage and fund figures; empty for mock figures. */
+	capacitySourceIds: string[];
 	/** Stated goal and delivery so far, for the company page's plan bar. GW. */
 	plan: { goalGw: number; doneGw: number; kind: 'build-out' | 'production' } | null;
 	consensus: Consensus | null;

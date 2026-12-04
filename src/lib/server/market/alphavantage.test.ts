@@ -58,6 +58,7 @@ describe('AlphaVantageProvider', () => {
 			cacheFile,
 			perEur,
 			dailyCalls: 3,
+			capacity: () => ({ builtGw: 1, pipelineGw: 2, storageGwhPerYear: 0, plan: null, fund: null, capacitySourceIds: ['s'] }),
 			now: () => now,
 			log: () => {},
 			fetch: (async (input: string | URL | Request) => {
@@ -97,7 +98,7 @@ describe('AlphaVantageProvider', () => {
 		const { p, cacheFile, opts } = setup(respond);
 		while (await p.refreshOne());
 		const s = (await p.snapshot(companies[0]))!;
-		expect(s).toMatchObject({ price: 150, priceYearAgo: 100, asOf: '2026-12-03', marketCapUsdBn: 20, gain2030Pct: null });
+		expect(s).toMatchObject({ price: 150, priceYearAgo: 100, asOf: '2026-12-03', marketCapUsdBn: 20, gain2030Pct: null, builtGw: 1, capacitySourceIds: ['s'] });
 		expect(s.consensus?.targetMean).toBe(260.31);
 		expect((await p.history(companies[0], 21)).map((x) => x.close)).toEqual([120, 150]);
 		expect(readFileSync(cacheFile, 'utf8')).not.toContain('KEY');
