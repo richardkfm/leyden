@@ -4,6 +4,21 @@ Where the world builds renewable power and battery storage, how far it is from
 11.2 TW by 2030, and which listed companies and funds do the building.
 Informational only: no investment advice.
 
+## Screenshots
+
+Captured from the running app (demo market data is generated and labelled as
+such in the UI).
+
+![The hero globe: world capacity built, with switchable views](docs/screenshots/globe.png)
+
+| Scenario to 2030 | Companies | Portfolio look-through |
+| --- | --- | --- |
+| ![Scenario chart](docs/screenshots/pace.png) | ![Companies](docs/screenshots/companies.png) | ![Portfolio with demo holdings](docs/screenshots/portfolio.png) |
+
+On a phone (390 px wide):
+
+<img src="docs/screenshots/globe-phone.png" alt="Globe on a phone" width="240"> <img src="docs/screenshots/portfolio-phone.png" alt="Portfolio on a phone" width="240">
+
 ## Run it
 
 ```sh
