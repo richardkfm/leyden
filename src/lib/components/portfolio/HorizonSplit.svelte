@@ -3,17 +3,17 @@
 	import { HORIZON_LABELS } from '#lib/domain/companies.ts';
 	import { formatShare } from '#lib/domain/units.ts';
 
-	let { byHorizon, total }: { byHorizon: LookThrough['byHorizon']; total: number } = $props();
+	let { byHorizon, total, with2030 = true }: { byHorizon: LookThrough['byHorizon']; total: number; with2030?: boolean } = $props();
 
 	// Shades of one neutral blue, so no label stands out as better than another.
 	const SEGMENTS = [
 		{ key: 'quick', label: HORIZON_LABELS.quick, col: '#12324F', def: 'Mean 12-month analyst target at least 15% above today’s price.' },
 		{ key: 'long', label: HORIZON_LABELS.long, col: '#4D7396', def: 'Otherwise, a projected gain of 60% or more by 2030.' },
-		{ key: 'steady', label: HORIZON_LABELS.steady, col: '#A9BED1', def: 'Listed companies and funds that meet neither.' },
+		{ key: 'steady', label: HORIZON_LABELS.steady, col: '#A9BED1', def: 'Listed companies and funds that meet neither, or have no analyst cover.' },
 		{ key: 'other', label: 'Not in Leyden’s list', col: '#DAD6CC', def: 'Counted as 0 W: not looked through.' }
 	] as const;
 
-	const segs = $derived(SEGMENTS.map((s) => ({ ...s, share: total ? byHorizon[s.key] / total : 0 })));
+	const segs = $derived(SEGMENTS.filter((s) => with2030 || s.key !== 'long').map((s) => ({ ...s, share: total ? byHorizon[s.key] / total : 0 })));
 	const aria = $derived('Portfolio split: ' + segs.map((s) => s.label + ' ' + formatShare(s.share)).join(', '));
 </script>
 

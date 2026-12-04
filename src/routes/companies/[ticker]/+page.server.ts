@@ -20,7 +20,7 @@ export async function load({ params, url }) {
 		snapshot,
 		history,
 		countries: company.countries.map((iso) => ({ iso, name: dataset.countries[iso]?.name ?? iso, hasData: !!dataset.countries[iso] })),
-		holdings: (snapshot.fund?.holdings ?? []).map((h) => ({ ...h, name: byTicker[h.ticker]?.name ?? h.ticker, listed: !!byTicker[h.ticker] })),
+		holdings: (snapshot?.fund?.holdings ?? []).map((h) => ({ ...h, name: byTicker[h.ticker]?.name ?? h.ticker, listed: !!byTicker[h.ticker] })),
 		sources: dataset.sources,
 		marketInfo
 	};

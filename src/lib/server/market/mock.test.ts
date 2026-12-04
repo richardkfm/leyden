@@ -19,21 +19,22 @@ describe('MockProvider', () => {
 		const s = await p.snapshot(c);
 		const k = s.consensus!;
 		expect(k.buy + k.hold + k.sell).toBe(k.analysts);
-		expect(k.targetLow).toBeLessThan(k.targetMean);
-		expect(k.targetMean).toBeLessThan(k.targetHigh);
+		expect(k.targetLow!).toBeLessThan(k.targetMean);
+		expect(k.targetMean).toBeLessThan(k.targetHigh!);
 		expect(s.marketCapUsdBn).toBeGreaterThan(0);
 	});
 	it('scales fundamentals with market value', async () => {
 		for (const group of ['own', 'sol', 'win', 'sto', 'grid'] as const) {
 			for (const ticker of ['A', 'B', 'C', 'D', 'E', 'F']) {
 				const s = await p.snapshot({ ...c, ticker, group });
+				const cap = s.marketCapUsdBn!;
 				const [wLo, wHi] = FUNDAMENTALS_PER_USD[group].w, [hLo, hHi] = FUNDAMENTALS_PER_USD[group].wh;
 				// GW per $ bn is W per $. Rounding to one decimal moves small values a little.
-				const slack = 0.05 / s.marketCapUsdBn + 0.01;
-				expect(s.builtGw / s.marketCapUsdBn).toBeGreaterThanOrEqual(wLo - slack);
-				expect(s.builtGw / s.marketCapUsdBn).toBeLessThanOrEqual(wHi + slack);
-				expect(s.storageGwhPerYear / s.marketCapUsdBn).toBeGreaterThanOrEqual(hLo - slack);
-				expect(s.storageGwhPerYear / s.marketCapUsdBn).toBeLessThanOrEqual(hHi + slack);
+				const slack = 0.05 / cap + 0.01;
+				expect(s.builtGw / cap).toBeGreaterThanOrEqual(wLo - slack);
+				expect(s.builtGw / cap).toBeLessThanOrEqual(wHi + slack);
+				expect(s.storageGwhPerYear / cap).toBeGreaterThanOrEqual(hLo - slack);
+				expect(s.storageGwhPerYear / cap).toBeLessThanOrEqual(hHi + slack);
 			}
 		}
 	});

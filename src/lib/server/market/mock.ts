@@ -56,6 +56,9 @@ const FUNDS: Record<string, FundLookThrough> = {
 export class MockProvider implements MarketDataProvider {
 	readonly name = 'Mock data';
 	readonly mock = true;
+	readonly capacityMock = true;
+	readonly priceInterval = 'day';
+	readonly projection2030 = true;
 	constructor(private readonly asOf: string) {}
 
 	private closes(c: Company, n: number): number[] {
@@ -87,18 +90,11 @@ export class MockProvider implements MarketDataProvider {
 		const r = seeded('fund:' + c.ticker);
 		const g = c.group;
 		const cap = g === 'own' ? between(r, 10, 160) : g === 'sol' ? between(r, 2, 30) : g === 'win' ? between(r, 6, 40) : g === 'sto' ? between(r, 3, 160) : g === 'grid' ? between(r, 15, 40) : between(r, 2, 4);
-		// Fundamentals scale with market value, so a stake buys a plausible share (see FUNDAMENTALS_PER_USD).
-		const [wLo, wHi] = FUNDAMENTALS_PER_USD[g].w;
-		const builtGw = cap * between(r, wLo, wHi);
-		const pipelineGw = g === 'fund' ? 0 : g === 'sto' || g === 'grid' ? between(r, 0, 10) : builtGw * between(r, 0.6, 1.8);
-		const [sLo, sHi] = FUNDAMENTALS_PER_USD[g].wh;
-		const storage = cap * between(r, sLo, sHi);
 		const n = Math.floor(between(r, 6, 36));
 		const buy = Math.floor(n * between(r, 0.3, 0.8));
 		const sell = Math.floor((n - buy) * r() * 0.5);
 		const mean = price * between(r, 0.92, 1.42);
 		const consensus = g === 'fund' ? null : { analysts: n, buy, hold: n - buy - sell, sell, targetLow: round(mean * between(r, 0.62, 0.82)), targetMean: round(mean), targetHigh: round(mean * between(r, 1.15, 1.5)) };
-		const goal = Math.round(Math.max(pipelineGw, builtGw) * between(r, 1.2, 2.2));
 		return {
 			ticker: c.ticker,
 			currency: c.currency,
@@ -106,13 +102,32 @@ export class MockProvider implements MarketDataProvider {
 			priceYearAgo: closes[0],
 			asOf: this.asOf,
 			marketCapUsdBn: round(cap, 1),
-			builtGw: round(builtGw, 1),
-			pipelineGw: round(pipelineGw, 1),
-			storageGwhPerYear: round(storage, 1),
-			plan: g === 'fund' || goal === 0 ? null : { goalGw: goal, doneGw: Math.round(goal * between(r, 0.3, 0.9)), kind: g === 'own' ? 'build-out' : 'production' },
+			...mockCapacity(c, round(cap, 1)),
 			consensus,
 			gain2030Pct: Math.round(between(r, -10, 150)),
-			fund: FUNDS[c.ticker] ?? null
 		};
 	}
+}
+
+/**
+ * Generated capacity, pipeline, storage, plan and fund holdings for a company of the given market value. No market
+ * data provider has these figures, so every provider uses this until they come from a sourced CSV.
+ */
+export function mockCapacity(c: Company, capUsdBn: number): Pick<CompanySnapshot, 'builtGw' | 'pipelineGw' | 'storageGwhPerYear' | 'plan' | 'fund'> {
+	const r = seeded('cap:' + c.ticker);
+	const g = c.group;
+	// Fundamentals scale with market value, so a stake buys a plausible share (see FUNDAMENTALS_PER_USD).
+	const [wLo, wHi] = FUNDAMENTALS_PER_USD[g].w;
+	const builtGw = capUsdBn * between(r, wLo, wHi);
+	const pipelineGw = g === 'fund' ? 0 : g === 'sto' || g === 'grid' ? between(r, 0, 10) : builtGw * between(r, 0.6, 1.8);
+	const [sLo, sHi] = FUNDAMENTALS_PER_USD[g].wh;
+	const storage = capUsdBn * between(r, sLo, sHi);
+	const goal = Math.round(Math.max(pipelineGw, builtGw) * between(r, 1.2, 2.2));
+	return {
+		builtGw: round(builtGw, 1),
+		pipelineGw: round(pipelineGw, 1),
+		storageGwhPerYear: round(storage, 1),
+		plan: g === 'fund' || goal === 0 ? null : { goalGw: goal, doneGw: Math.round(goal * between(r, 0.3, 0.9)), kind: g === 'own' ? 'build-out' : 'production' },
+		fund: FUNDS[c.ticker] ?? null
+	};
 }

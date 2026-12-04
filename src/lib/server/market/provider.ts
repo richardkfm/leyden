@@ -8,9 +8,14 @@ import type { CompanySnapshot, PricePoint } from '#lib/market.ts';
  */
 export interface MarketDataProvider {
 	readonly name: string;
-	/** True when figures are generated, not real. The UI labels them as mock. */
+	/** True when prices, market values and analyst figures are generated, not real. The UI labels them as mock. */
 	readonly mock: boolean;
-	snapshot(company: Company): Promise<CompanySnapshot>;
-	/** Daily closes, oldest first, the last one being the snapshot price. */
+	/** True when capacity, pipeline, storage, plans and fund holdings are generated. */
+	readonly capacityMock: boolean;
+	readonly priceInterval: 'day' | 'week';
+	readonly projection2030: boolean;
+	/** Null when the provider has no price for the company: pages then show "No data". */
+	snapshot(company: Company): Promise<CompanySnapshot | null>;
+	/** Closes covering about `tradingDays` trading days, oldest first, the last one being the snapshot price. Empty without data. */
 	history(company: Company, tradingDays: number): Promise<PricePoint[]>;
 }

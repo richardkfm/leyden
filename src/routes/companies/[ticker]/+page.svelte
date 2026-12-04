@@ -7,7 +7,7 @@
 	import PriceChart from '#lib/components/PriceChart.svelte';
 	import SourceNote from '#lib/components/SourceNote.svelte';
 	import { C, GROUP_COLORS } from '#lib/components/palette.ts';
-	import { GROUP_LABELS, HORIZON_DEFINITION, HORIZON_LABELS, lastDays, RANGES, type RangeKey } from '#lib/domain/companies.ts';
+	import { GROUP_LABELS, HORIZON_LABELS, horizonDefinition, lastDays, RANGES, type RangeKey } from '#lib/domain/companies.ts';
 	import { AREAS, fundCoverage, horizon, REGIONS } from '#lib/domain/lookthrough.ts';
 	import { num } from '#lib/format.ts';
 	import type { RegionKey } from '#lib/market.ts';
@@ -18,13 +18,13 @@
 	const s = $derived(data.snapshot);
 	let range: RangeKey = $state('1Y');
 	const series = $derived(lastDays(data.history, RANGES.find((r) => r.key === range)!.days));
-	const hz = $derived(horizon(s));
+	const hz = $derived(s && horizon(s));
 	const pct = (v: number) => Math.round(v * 100) + '%';
 	// Look-through counts only the holdings among the companies Leyden lists.
-	const coverage = $derived(s.fund ? fundCoverage(s.fund, Object.fromEntries(data.holdings.filter((h) => h.listed).map((h) => [h.ticker, true]))) : 0);
+	const coverage = $derived(s?.fund ? fundCoverage(s.fund, Object.fromEntries(data.holdings.filter((h) => h.listed).map((h) => [h.ticker, true]))) : 0);
 	const REGION_LABELS: Record<RegionKey, string> = { '156': 'China', '840': 'United States', EU: 'European Union', '356': 'India', R: 'Rest of world' };
 	const plan = $derived(
-		s.plan && {
+		s?.plan && {
 			title: s.plan.kind === 'production' ? 'Production plan' : 'Build-out plan',
 			note: s.plan.kind === 'production' ? 'Stated yearly output goal against current yearly output.' : 'Stated capacity goal against capacity delivered so far.',
 			rows: [
@@ -49,34 +49,38 @@
 				<p class="lede">{co.role}</p>
 			</div>
 		</div>
-		<MockBanner show={data.marketInfo.mock} />
+		<MockBanner market={data.marketInfo} />
 
 		<div class="cols">
 			<div class="main">
-				<noscript><p class="no-js">Showing one year. The other ranges and reading single prices need JavaScript.</p></noscript>
-				<div class="seg js-only" role="group" aria-label="Price range">
-					{#each RANGES as r (r.key)}
-						<button class="btn" aria-pressed={r.key === range} onclick={() => (range = r.key)}>{r.key}</button>
-					{/each}
-				</div>
-				<PriceChart {series} currency={s.currency} label="{co.name}, {range}" />
-				<SourceNote sources={data.sources} ids={[]} market={data.marketInfo} lead="Daily closing prices in {s.currency}." />
+				{#if s}
+					<noscript><p class="no-js">Showing one year. The other ranges and reading single prices need JavaScript.</p></noscript>
+					<div class="seg js-only" role="group" aria-label="Price range">
+						{#each RANGES as r (r.key)}
+							<button class="btn" aria-pressed={r.key === range} onclick={() => (range = r.key)}>{r.key}</button>
+						{/each}
+					</div>
+					<PriceChart {series} currency={s.currency} label="{co.name}, {range}" />
+					<SourceNote sources={data.sources} ids={[]} market={data.marketInfo} lead="{data.marketInfo.priceInterval === 'week' ? 'Weekly' : 'Daily'} closing prices in {s.currency}." />
 
-				<dl class="facts">
-					<div><dt>Market value</dt><dd>${num(s.marketCapUsdBn, 1)} bn</dd></div>
-					{#if co.group !== 'fund'}
-						<!-- Zero means the figure does not apply (a storage maker builds no capacity of its own), so it is left out. -->
-						{#if s.builtGw}<div><dt>Clean capacity</dt><dd>{num(s.builtGw, 1)} GW</dd></div>{/if}
-						{#if s.pipelineGw}<div><dt>Pipeline or backlog</dt><dd>{num(s.pipelineGw, 1)} GW</dd></div>{/if}
-						{#if s.storageGwhPerYear}<div><dt>Storage a year</dt><dd>{num(s.storageGwhPerYear, 1)} GWh</dd></div>{/if}
-					{/if}
-					{#if co.group !== 'fund'}<div><dt>Projection label</dt><dd class="label">{HORIZON_LABELS[hz]}</dd></div>{/if}
-				</dl>
-				{#if co.group !== 'fund'}<p class="meta" data-testid="horizon-definition">{HORIZON_DEFINITION}</p>{/if}
+					<dl class="facts">
+						<div><dt>Market value</dt><dd>{s.marketCapUsdBn === null ? 'No data' : `$${num(s.marketCapUsdBn, 1)} bn`}</dd></div>
+						{#if co.group !== 'fund'}
+							<!-- Zero means the figure does not apply (a storage maker builds no capacity of its own), so it is left out. -->
+							{#if s.builtGw}<div><dt>Clean capacity</dt><dd>{num(s.builtGw, 1)} GW</dd></div>{/if}
+							{#if s.pipelineGw}<div><dt>Pipeline or backlog</dt><dd>{num(s.pipelineGw, 1)} GW</dd></div>{/if}
+							{#if s.storageGwhPerYear}<div><dt>Storage a year</dt><dd>{num(s.storageGwhPerYear, 1)} GWh</dd></div>{/if}
+						{/if}
+						{#if co.group !== 'fund' && hz}<div><dt>Projection label</dt><dd class="label">{HORIZON_LABELS[hz]}</dd></div>{/if}
+					</dl>
+					{#if co.group !== 'fund'}<p class="meta" data-testid="horizon-definition">{horizonDefinition(data.marketInfo.projection2030)}</p>{/if}
+				{:else}
+					<p class="meta" data-testid="no-data">No data: {data.marketInfo.provider} has no prices for this listing yet. Data for a newly added company arrives within a day; some exchanges are not covered.</p>
+				{/if}
 			</div>
 
 			<aside class="side">
-				{#if s.fund}
+				{#if s?.fund}
 					<div data-testid="fund-holdings">
 						<p class="kicker">Look-through holdings</p>
 						<p class="meta">Funds have no analyst ratings. These are the fund's holdings among the companies Leyden lists, by weight.</p>
@@ -103,10 +107,10 @@
 							track={C.track}
 						/>
 					</div>
-				{:else if s.consensus}
+				{:else if s?.consensus}
 					<AnalystPanel consensus={s.consensus} price={s.price} currency={s.currency} />
 				{:else}
-					<p class="meta">No analyst cover.</p>
+					<p class="meta">{s ? 'No analyst cover.' : 'No analyst data.'}</p>
 				{/if}
 
 				{#if plan}

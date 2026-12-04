@@ -7,7 +7,7 @@
 	import SourceNote from '#lib/components/SourceNote.svelte';
 	import Sparkline from '#lib/components/Sparkline.svelte';
 	import { C, GROUP_COLORS } from '#lib/components/palette.ts';
-	import { GROUP_LABELS, HORIZON_DEFINITION, HORIZON_LABELS, HORIZON_SHORT, upsidePct, yearChangePct } from '#lib/domain/companies.ts';
+	import { GROUP_LABELS, HORIZON_LABELS, HORIZON_SHORT, horizonDefinition, upsidePct, yearChangePct } from '#lib/domain/companies.ts';
 	import { horizon } from '#lib/domain/lookthrough.ts';
 	import { money, signedPct } from '#lib/format.ts';
 
@@ -17,7 +17,7 @@
 	const dots = $derived(
 		data.companies.flatMap((c) => {
 			const s = data.snapshots[c.ticker], up = s && upsidePct(s);
-			return s && up !== null ? [{ key: c.ticker, name: c.name, x: s.pipelineGw, y: up, size: s.marketCapUsdBn, color: GROUP_COLORS[c.group], href: href(c.ticker) }] : [];
+			return s && up !== null && s.marketCapUsdBn ? [{ key: c.ticker, name: c.name, x: s.pipelineGw, y: up, size: s.marketCapUsdBn, color: GROUP_COLORS[c.group], href: href(c.ticker) }] : [];
 		})
 	);
 	const groups = $derived([...new Set(data.companies.filter((c) => c.group !== 'fund').map((c) => c.group))]);
@@ -37,7 +37,7 @@
 				<h1 id="companies-title" class="serif page-title">Companies: project pipeline against analyst expectations</h1>
 			</div>
 		</div>
-		<MockBanner show={data.marketInfo.mock} />
+		<MockBanner market={data.marketInfo} />
 
 		<form method="get" class="filter field" data-sveltekit-keepfocus data-sveltekit-noscroll>
 			<label for="country">Country where companies are active</label>
@@ -84,25 +84,33 @@
 
 			<div class="watch">
 				<p class="kicker">Watchlist</p>
-				<p class="fine" data-testid="horizon-definition">{HORIZON_DEFINITION}</p>
+				<p class="fine" data-testid="horizon-definition">{horizonDefinition(data.marketInfo.projection2030)}</p>
 				<ul data-testid="watchlist">
 					{#each data.companies as c (c.ticker)}
 						{@const s = data.snapshots[c.ticker]}
-						{@const ch = yearChangePct(s)}
-						{@const hz = horizon(s)}
 						<li>
 							<a href={resolve('/companies/[ticker]', { ticker: c.ticker })}>
-								<span class="name">
-									<span class="serif">{c.name}</span>
-									<span class="fine">{c.ticker} · {GROUP_LABELS[c.group]}</span>
-									<!-- On a line of its own, so rows keep the same height whatever the label's length. -->
-									<span class="badge" data-testid="horizon-badge"><span class="label-long">{HORIZON_LABELS[hz]}</span><span class="label-short">{HORIZON_SHORT[hz]}</span></span>
-								</span>
-								<Sparkline values={data.sparks[c.ticker]} color={ch >= 0 ? C.up : C.down} />
-								<span class="px tnum">
-									<strong>{money(s.price, s.currency)}</strong>
-									<span style:color={ch >= 0 ? C.up : C.down}><span aria-hidden="true">{ch >= 0 ? '▲' : '▼'}</span> {signedPct(ch)}<span class="visually-hidden"> in one year</span></span>
-								</span>
+								{#if s}
+									{@const ch = yearChangePct(s)}
+									{@const hz = horizon(s)}
+									<span class="name">
+										<span class="serif">{c.name}</span>
+										<span class="fine">{c.ticker} · {GROUP_LABELS[c.group]}</span>
+										<!-- On a line of its own, so rows keep the same height whatever the label's length. -->
+										<span class="badge" data-testid="horizon-badge"><span class="label-long">{HORIZON_LABELS[hz]}</span><span class="label-short">{HORIZON_SHORT[hz]}</span></span>
+									</span>
+									<Sparkline values={data.sparks[c.ticker]} color={ch >= 0 ? C.up : C.down} />
+									<span class="px tnum">
+										<strong>{money(s.price, s.currency)}</strong>
+										<span style:color={ch >= 0 ? C.up : C.down}><span aria-hidden="true">{ch >= 0 ? '▲' : '▼'}</span> {signedPct(ch)}<span class="visually-hidden"> in one year</span></span>
+									</span>
+								{:else}
+									<span class="name">
+										<span class="serif">{c.name}</span>
+										<span class="fine">{c.ticker} · {GROUP_LABELS[c.group]}</span>
+									</span>
+									<span class="px meta" data-testid="no-data">No data</span>
+								{/if}
 							</a>
 						</li>
 					{/each}

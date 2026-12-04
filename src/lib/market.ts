@@ -7,10 +7,10 @@ export interface Consensus {
 	buy: number;
 	hold: number;
 	sell: number;
-	/** 12-month price targets, in the company's trading currency. */
-	targetLow: number;
+	/** 12-month price targets, in the company's trading currency. Low and high are null when the provider gives only the mean. */
+	targetLow: number | null;
 	targetMean: number;
-	targetHigh: number;
+	targetHigh: number | null;
 }
 
 /** Region keys used for look-through: China, United States, India, EU, rest of world. */
@@ -32,7 +32,8 @@ export interface CompanySnapshot {
 	/** Price one year ago, for the change shown in lists. */
 	priceYearAgo: number;
 	asOf: string;
-	marketCapUsdBn: number;
+	/** Null when the provider has no market value; look-through then counts no watts for the company. */
+	marketCapUsdBn: number | null;
 	/** Clean capacity attributable to the company: owned capacity for builders and owners, yearly shipments for makers. GW. */
 	builtGw: number;
 	/** Project pipeline or order backlog. GW. */
@@ -42,8 +43,8 @@ export interface CompanySnapshot {
 	/** Stated goal and delivery so far, for the company page's plan bar. GW. */
 	plan: { goalGw: number; doneGw: number; kind: 'build-out' | 'production' } | null;
 	consensus: Consensus | null;
-	/** Projected total price gain to 2030, %. */
-	gain2030Pct: number;
+	/** Projected total price gain to 2030, %. Null when the provider has none (the "2030 ≥60%" label is then not used). */
+	gain2030Pct: number | null;
 	fund: FundLookThrough | null;
 }
 
@@ -54,5 +55,12 @@ export interface PricePoint {
 
 export interface MarketInfo {
 	provider: string;
+	/** Prices, market values and analyst figures are generated. */
 	mock: boolean;
+	/** Capacity, pipeline, storage, plans and fund holdings are generated (true for every provider so far). */
+	capacityMock: boolean;
+	/** Spacing of price history points. */
+	priceInterval: 'day' | 'week';
+	/** The provider gives projected gains to 2030, so the "2030 projection ≥60%" label can be used. */
+	projection2030: boolean;
 }

@@ -39,10 +39,10 @@
 			<h1 class="serif page-title">Most clean watts per €1,000 invested</h1>
 		</div>
 	</div>
-	<MockBanner show={data.mock} />
+	<MockBanner market={data.marketInfo} />
 	<p class="meta">
 		Ranks how much built clean capacity each euro owns, so no one's wealth is visible. Only public accounts with a saved
-		portfolio appear. Values use the market data shown on company pages{data.mock ? ', which is mock data for now' : ''}.
+		portfolio appear. Values use the market data shown on company pages{data.mock ? ', which is mock data for now' : data.marketInfo.capacityMock ? '; company capacity is mock data for now' : ''}.
 	</p>
 
 	{#if !data.enabled}
