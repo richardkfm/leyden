@@ -29,17 +29,11 @@
 
 <style>
 	.page {
-		max-width: 1200px;
-		margin: 0 auto;
-		padding: 20px 24px 0;
+		padding-top: 24px;
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: 16px;
 		align-items: flex-start;
-	}
-	.lede {
-		font-family: var(--serif);
-		font-size: 19px;
 	}
 	.error {
 		color: var(--rust);

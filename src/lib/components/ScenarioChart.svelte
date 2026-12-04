@@ -136,7 +136,7 @@
 
 <style>
 	.readout {
-		font-size: 13px;
+		font-size: var(--t-sm);
 		min-height: 40px;
 	}
 	.frame {
@@ -151,26 +151,26 @@
 		touch-action: pan-y;
 	}
 	.tick {
-		font-size: 11px;
+		font-size: var(--t-xs);
 		fill: var(--muted);
 	}
 	.end {
-		font-size: 11px;
-		font-weight: 700;
+		font-size: var(--t-xs);
+		font-weight: 600;
 	}
 	.key {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 4px 20px;
-		font-size: 12px;
-		color: #333;
+		font-size: var(--t-xs);
+		color: var(--ink-2);
 	}
 	.key i {
 		display: inline-block;
 		width: 18px;
 		height: 3px;
 		vertical-align: middle;
-		margin-right: 6px;
+		margin-right: 8px;
 	}
 	.key i.dash,
 	.key i.dot {
@@ -182,7 +182,7 @@
 	}
 	details {
 		margin-top: 8px;
-		font-size: 13px;
+		font-size: var(--t-sm);
 	}
 	/* list-item keeps the disclosure triangle; padding gives the 44px touch height. */
 	summary {
@@ -198,7 +198,7 @@
 	th,
 	td {
 		text-align: right;
-		padding: 2px 6px;
+		padding: 4px 8px;
 		border-bottom: 1px solid var(--hair);
 	}
 	th[scope='row'],

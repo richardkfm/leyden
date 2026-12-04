@@ -26,7 +26,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
-		font-size: 13px;
+		font-size: var(--t-sm);
 	}
 	.row {
 		display: flex;

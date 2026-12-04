@@ -107,7 +107,7 @@
 <div class="panel" data-testid="holdings">
 	<div class="head">
 		<h2 class="kicker">Holdings</h2>
-		<div class="cur" role="group" aria-label="Currency">
+		<div class="cur seg" role="group" aria-label="Currency">
 			{#each ['EUR', 'USD'] as const as c (c)}
 				<button type="button" class="btn" aria-pressed={currency === c} onclick={() => oncurrency(c)}>{c}</button>
 			{/each}
@@ -125,7 +125,7 @@
 				<li class="row">
 					<span class="who">
 						<span class="serif name">{h.name}</span>
-						<span class="badge" style:color={h.badgeCol}><span class="label-long">{h.badge}</span><span class="label-short">{h.badgeShort}</span></span><span class="meta small nowrap">{h.share ? ` · ${h.share}` : ''}</span>
+						<span class="badge" style:color={h.badgeCol}><span class="label-long">{h.badge}</span><span class="label-short">{h.badgeShort}</span></span><span class="fine nowrap">{h.share ? ` · ${h.share}` : ''}</span>
 					</span>
 					<input
 						type="text"
@@ -144,10 +144,10 @@
 				</li>
 			{/each}
 		</ul>
-		<p class="meta small notes" data-testid="not-in-list-note">
+		<p class="fine notes" data-testid="not-in-list-note">
 			Only the companies and funds in Leyden's list are looked through. Anything else counts toward your total but adds 0 W.
 		</p>
-		<p class="meta small notes" data-testid="horizon-definition">{HORIZON_DEFINITION}</p>
+		<p class="fine notes" data-testid="horizon-definition">{HORIZON_DEFINITION}</p>
 	{/if}
 
 	<div class="add rule" role="group" aria-label="Add a holding">
@@ -206,40 +206,18 @@
 		/* Kicker at the top, level with the kickers of the neighbouring columns, not centred on the 44px toggle. */
 		align-items: flex-start;
 		gap: 8px;
-		padding-bottom: 6px;
-	}
-	.cur {
-		display: flex;
+		padding-bottom: 8px;
 	}
 	.cur .btn {
-		background: #fff;
-		color: var(--ink);
-		padding: 0 12px;
 		min-width: 52px;
-		border-radius: 0;
-	}
-	.cur .btn:first-child {
-		border-radius: 3px 0 0 3px;
-	}
-	.cur .btn:last-child {
-		border-radius: 0 3px 3px 0;
-		border-left: 0;
-	}
-	.cur .btn[aria-pressed='true'] {
-		background: var(--ink);
-		color: #fff;
-	}
-	.btn.dark {
-		background: var(--ink);
-		color: #fff;
 	}
 	.empty {
-		padding: 14px 0;
+		padding: 16px 0;
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
-		gap: 10px;
-		font-size: 14px;
+		gap: 12px;
+		font-size: var(--t-sm);
 	}
 	ul {
 		list-style: none;
@@ -251,40 +229,29 @@
 		grid-template-columns: minmax(0, 1fr) 112px 44px;
 		gap: 8px;
 		align-items: center;
-		padding: 6px 0;
+		padding: 8px 0;
 		border-top: 1px solid var(--hair);
 	}
 	.who {
 		min-width: 0;
 	}
 	.name {
-		font-size: 16px;
+		font-size: var(--t-md);
 		font-weight: 600;
 		display: block;
-		line-height: 1.2;
+		line-height: 1.25;
 		overflow-wrap: anywhere;
 	}
 	.badge {
-		font-size: 11px;
-		font-weight: 700;
-		letter-spacing: 0.04em;
+		font-size: var(--t-xs);
+		font-weight: 600;
 	}
 	.notes {
 		padding: 8px 0 4px;
 	}
-	.small {
-		font-size: 12px;
-	}
 	input,
 	select {
-		font: 14px var(--sans);
 		width: 100%;
-		min-height: 44px;
-		border: 1px solid var(--ink);
-		border-radius: 3px;
-		background: #fff;
-		padding: 0 8px;
-		color: var(--ink);
 	}
 	.row input {
 		font-weight: 600;
@@ -295,24 +262,29 @@
 		min-height: 44px;
 		min-width: 44px;
 		border: 0;
+		border-radius: var(--radius);
 		background: transparent;
 		cursor: pointer;
 		color: var(--muted);
 	}
+	.x:hover {
+		background: var(--hover);
+		color: var(--ink);
+	}
 	.x path {
 		stroke: currentColor;
-		stroke-width: 1.6;
+		stroke-width: 1.5;
 		fill: none;
 	}
 	.add {
-		padding-top: 10px;
+		padding-top: 12px;
 		display: flex;
 		flex-wrap: wrap;
 		gap: 8px;
 		align-items: flex-end;
 	}
 	label {
-		font-size: 12px;
+		font-size: var(--t-sm);
 		font-weight: 600;
 		min-width: 0;
 	}
@@ -329,31 +301,23 @@
 	}
 	.warn {
 		color: var(--rust);
-		padding-top: 6px;
+		padding-top: 8px;
 	}
 	.rowmsg {
 		grid-column: 1 / -1;
 		padding-top: 0;
 	}
 	.import {
-		padding-top: 12px;
+		padding-top: 16px;
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 8px;
 	}
 	.import-help {
-		font-size: 12px;
-		font-weight: 600;
-		padding-bottom: 6px;
+		font-size: var(--t-sm);
 	}
-	.btn.file {
-		display: inline-flex;
-		align-items: center;
-		min-height: 44px;
-		padding: 0 14px;
-		background: #fff;
-		color: var(--ink);
-		font-size: 13px;
-		font-weight: 600;
-	}
-	/* Undo the field styles above, which outrank .visually-hidden. */
+	/* Undo the field styles, which outrank .visually-hidden. */
 	.btn.file {
 		position: relative;
 	}
@@ -368,13 +332,6 @@
 	.btn.file:focus-within {
 		outline: 2px solid var(--focus);
 		outline-offset: 2px;
-	}
-	@media (max-width: 640px) {
-		/* 16px stops phones from zooming into a focused field. */
-		input,
-		select {
-			font-size: 16px;
-		}
 	}
 	.nowrap {
 		white-space: nowrap;

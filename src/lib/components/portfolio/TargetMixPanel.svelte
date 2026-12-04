@@ -68,7 +68,7 @@
 	.panel {
 		display: flex;
 		flex-direction: column;
-		gap: 10px;
+		gap: 12px;
 	}
 	.head {
 		display: flex;
@@ -77,13 +77,8 @@
 		gap: 8px;
 		align-items: baseline;
 	}
-	h2 {
-		font-size: 24px;
-		font-weight: 600;
-		line-height: 1.2;
-	}
 	.sum {
-		font-size: 13px;
+		font-size: var(--t-sm);
 		font-weight: 600;
 		color: var(--rust);
 	}
@@ -103,11 +98,11 @@
 		font-weight: 600;
 	}
 	.label {
-		font-size: 14px;
+		font-size: var(--t-sm);
 		font-weight: 600;
 	}
 	.delta {
-		font-size: 12px;
+		font-size: var(--t-xs);
 		font-weight: 600;
 		color: var(--navy);
 	}
@@ -119,17 +114,17 @@
 	}
 	.track {
 		position: relative;
-		height: 18px;
-		background: #ece9e2;
+		height: 16px;
+		background: var(--track);
 	}
 	.fill {
-		height: 18px;
+		height: 16px;
 	}
 	.mark {
 		position: absolute;
 		top: -4px;
 		width: 2px;
-		height: 26px;
+		height: 24px;
 		background: var(--ink);
 		margin-left: -1px;
 	}
@@ -140,19 +135,13 @@
 		gap: 4px;
 	}
 	.step .btn {
-		background: #fff;
-		color: var(--ink);
 		padding: 0;
 		width: 44px;
-		font-size: 16px;
-	}
-	.step .btn:disabled {
-		opacity: 0.4;
-		cursor: default;
+		font-size: var(--t-md);
 	}
 	.t {
-		font-size: 14px;
-		font-weight: 700;
+		font-size: var(--t-sm);
+		font-weight: 600;
 		width: 44px;
 		text-align: center;
 	}
@@ -160,7 +149,7 @@
 		.row {
 			grid-template-columns: minmax(0, 1fr) 140px;
 			grid-template-areas: 'name step' 'track track';
-			row-gap: 6px;
+			row-gap: 8px;
 		}
 		.name {
 			grid-area: name;

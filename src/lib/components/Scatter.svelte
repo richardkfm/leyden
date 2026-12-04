@@ -77,7 +77,7 @@
 
 <style>
 	.readout {
-		font-size: 13px;
+		font-size: var(--t-sm);
 		min-height: 40px;
 	}
 	svg {
@@ -87,11 +87,11 @@
 		font-family: var(--sans);
 	}
 	.tick {
-		font-size: 11px;
+		font-size: var(--t-xs);
 		fill: var(--muted);
 	}
 	.axis {
-		font-size: 11px;
+		font-size: var(--t-xs);
 		font-weight: 600;
 		fill: var(--ink);
 	}

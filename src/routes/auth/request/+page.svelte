@@ -26,22 +26,13 @@
 
 <style>
 	.page {
-		max-width: 1200px;
-		margin: 0 auto;
-		padding: 20px 24px 0;
+		padding-top: 24px;
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: 16px;
 	}
 	.lede {
-		font-family: var(--serif);
-		font-size: 19px;
 		max-width: 40em;
-	}
-	.another {
-		display: inline-flex;
-		align-items: center;
-		text-decoration: none;
 	}
 	.error {
 		color: var(--rust);

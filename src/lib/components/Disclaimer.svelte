@@ -9,11 +9,11 @@
 
 <style>
 	.disclaimer {
-		font-size: 13px;
+		font-size: var(--t-sm);
 		line-height: 1.45;
 		color: var(--muted);
 		border-top: 1px solid var(--hair);
-		padding-top: 10px;
+		padding-top: 12px;
 	}
 	.dark {
 		color: var(--night-muted);

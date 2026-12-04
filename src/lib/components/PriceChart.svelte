@@ -17,7 +17,7 @@
 	const yTicks = $derived(innerTicks(dom[0], dom[1], 6));
 	const yLabels = $derived(axisMoney(yTicks, currency));
 	// Room for the longest label at 11px (at most about 8px a character, ₩ and digits included), so none is cut off on phones.
-	const m = $derived({ l: 0, r: Math.max(...yLabels.map((s) => s.length)) * 8 + 8, t: 8, b: 22 });
+	const m = $derived({ l: 0, r: Math.max(...yLabels.map((s) => s.length)) * 9 + 8, t: 8, b: 22 });
 	const x = $derived(linear([0, series.length - 1], [m.l, w - m.r]));
 	const y = $derived(linear(dom, [h - m.b, m.t]));
 	const pts = $derived(thin(series.map((p, i) => [i, p.close] as [number, number]), 260));
@@ -77,15 +77,15 @@
 
 <style>
 	.readout {
-		font-size: 14px;
-		min-height: 36px;
+		font-size: var(--t-sm);
+		min-height: 40px;
 		display: flex;
 		flex-wrap: wrap;
 		align-items: baseline;
-		gap: 4px 10px;
+		gap: 4px 12px;
 	}
 	.price {
-		font-size: 26px;
+		font-size: var(--t-xl);
 		font-weight: 600;
 	}
 	.chg {
@@ -99,7 +99,7 @@
 		touch-action: pan-y;
 	}
 	.tick {
-		font-size: 11px;
+		font-size: var(--t-xs);
 		fill: var(--muted);
 	}
 </style>

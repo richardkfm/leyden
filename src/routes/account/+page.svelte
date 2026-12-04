@@ -153,23 +153,16 @@
 
 <style>
 	.page {
-		max-width: 1200px;
-		margin: 0 auto;
-		padding: 20px 24px 0;
+		padding-top: 24px;
 		display: flex;
 		flex-direction: column;
-		gap: 14px;
+		gap: 16px;
 		align-items: flex-start;
-	}
-	h2 {
-		font-size: clamp(22px, 2.6vw, 28px);
-		font-weight: 600;
-		line-height: 1.15;
 	}
 	section {
 		align-self: stretch;
-		padding-top: 18px;
-		margin-top: 10px;
+		padding-top: 20px;
+		margin-top: 8px;
 		display: flex;
 		flex-direction: column;
 		gap: 12px;
@@ -178,10 +171,6 @@
 	section > * {
 		max-width: 640px;
 	}
-	.lede {
-		font-family: var(--serif);
-		font-size: 19px;
-	}
 	.row {
 		display: flex;
 		flex-wrap: wrap;
@@ -189,23 +178,17 @@
 		align-items: flex-end;
 	}
 	label {
-		font-size: 12px;
+		font-size: var(--t-sm);
 		font-weight: 600;
 	}
 	label input:not([type='checkbox']) {
 		display: block;
 		margin-top: 4px;
-		min-height: 44px;
-		font: 16px var(--sans);
-		border: 1px solid var(--ink);
-		border-radius: 3px;
-		padding: 0 10px;
 	}
 	.check {
 		display: flex;
-		gap: 10px;
+		gap: 12px;
 		align-items: center;
-		font-size: 14px;
 		font-weight: 400;
 		min-height: 44px;
 	}
@@ -219,11 +202,10 @@
 		font-weight: 600;
 	}
 	.danger {
-		background: #fff;
 		color: var(--rust);
 		border-color: var(--rust);
 	}
 	.hair {
-		padding-top: 10px;
+		padding-top: 12px;
 	}
 </style>
