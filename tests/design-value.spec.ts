@@ -169,3 +169,10 @@ test('a source note link opens /sources with its entry highlighted', async ({ pa
 	await expect(entry).toHaveCSS('background-color', 'rgb(243, 235, 221)');
 	await expect(page.locator('#sources li.hit')).toHaveCount(1);
 });
+
+test('the rule above Scenario sits on the light page, clear of the dark hero', async ({ page }) => {
+	await page.goto('/');
+	const hero = (await page.locator('#map').boundingBox())!;
+	const pace = (await page.locator('#pace').boundingBox())!;
+	expect(pace.y - (hero.y + hero.height)).toBeGreaterThanOrEqual(24);
+});

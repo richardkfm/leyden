@@ -205,7 +205,8 @@
 		align-items: start;
 		background: var(--night);
 		color: var(--night-ink);
-		margin: 0 calc(50% - 50vw);
+		/* Full bleed; the space below keeps the next section's rule off the dark edge. */
+		margin: 0 calc(50% - 50vw) 40px;
 		padding: 40px max(24px, calc(50vw - 576px)) 40px;
 	}
 	#map .meta,
