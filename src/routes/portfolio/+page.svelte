@@ -161,7 +161,7 @@
 		{#if store.notice}<p class="meta warn" role="alert" data-testid="store-notice">{store.notice}</p>{/if}
 		<div class="cols">
 			<div class="col c1">
-				<LookThroughPanel {lt} currency={p.currency} {benchmark} mock={data.market.mock} />
+				<LookThroughPanel {lt} currency={p.currency} {benchmark} market={data.market} />
 			</div>
 			<div class="col c2">
 				<HoldingsEditor
@@ -176,6 +176,7 @@
 					oncurrency={setCurrency}
 					ondemo={loadDemo}
 					onimport={importFile}
+					with2030={data.market.projection2030}
 				/>
 				{#if data.user && sync}
 					<p class={['meta', (sync.kind === 'error' || sync.kind === 'conflict') && 'warn']} role="status" data-testid="sync-status">
@@ -185,7 +186,7 @@
 				{#if !store.saved}<p class="meta warn" role="alert">This browser would not save your portfolio; it will be gone when you leave.</p>{/if}
 			</div>
 			<div class="col c3">
-				<HorizonSplit byHorizon={lt.byHorizon} total={lt.total} />
+				<HorizonSplit byHorizon={lt.byHorizon} total={lt.total} with2030={data.market.projection2030} />
 			</div>
 		</div>
 
@@ -205,8 +206,9 @@
 				{/if}
 				<p class="meta hair note">
 					Amounts are converted to dollars with ECB reference rates<Ref n={[data.sources.fx?.n]} />
-					for the stake calculation. Company capacity, market values, analyst figures and fund holdings come from the market
-					data provider<Ref n={[data.marketN]} />{#if data.market.mock}; here they are mock data{/if}.
+					for the stake calculation. Market values and analyst figures come from the market data
+					provider<Ref n={[data.marketN]} />{#if data.market.mock}; here they are mock data{/if}. Company capacity comes from
+					the companies' annual reports and fund holdings from the issuers' holdings files{#if data.market.capacityMock}; here they are mock data{:else}, each cited on its company page{/if}.
 					This is a calculator for your own targets, not a recommendation to buy or sell.
 				</p>
 			</div>

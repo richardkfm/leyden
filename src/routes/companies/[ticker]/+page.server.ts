@@ -2,7 +2,7 @@ import { error, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import { RANGES } from '#lib/domain/companies.ts';
 import { dataset } from '#lib/server/dataset.ts';
-import { market, marketInfo } from '#lib/server/market/index.ts';
+import { market, marketInfo, sourcedCapacity } from '#lib/server/market/index.ts';
 
 export async function load({ params, url }) {
 	const company = dataset.companies.find((c) => c.ticker === params.ticker);
@@ -15,12 +15,17 @@ export async function load({ params, url }) {
 	const longest = Math.max(...RANGES.map((r) => r.days));
 	const [snapshot, history] = await Promise.all([market.snapshot(company), market.history(company, longest)]);
 	const byTicker = Object.fromEntries(dataset.companies.map((c) => [c.ticker, c]));
+	// Sourced figures show even when the provider has no price for the listing; mock figures come with the snapshot.
+	const capacity = snapshot ?? (marketInfo.capacityMock ? null : sourcedCapacity(company));
+	const figures = marketInfo.capacityMock ? {} : (dataset.capacity[company.ticker] ?? {});
 	return {
 		company,
 		snapshot,
 		history,
 		countries: company.countries.map((iso) => ({ iso, name: dataset.countries[iso]?.name ?? iso, hasData: !!dataset.countries[iso] })),
-		holdings: (snapshot.fund?.holdings ?? []).map((h) => ({ ...h, name: byTicker[h.ticker]?.name ?? h.ticker, listed: !!byTicker[h.ticker] })),
+		capacity,
+		figures,
+		holdings: (capacity?.fund?.holdings ?? []).map((h) => ({ ...h, name: byTicker[h.ticker]?.name ?? h.ticker, listed: !!byTicker[h.ticker] })),
 		sources: dataset.sources,
 		marketInfo
 	};

@@ -8,6 +8,8 @@ const base = `http://localhost:${port}`;
 const NO_DB_URL = `http://localhost:${noDbPort}`;
 // A third server on PW_PORT + 2 has a DATABASE_URL that points at a closed port: the database is down.
 const DB_DOWN_URL = `http://localhost:${port + 2}`;
+// A fourth on PW_PORT + 3 uses the Alpha Vantage provider with a made-up cache and no API calls (daily budget 0).
+const AV_URL = `http://localhost:${port + 3}`;
 
 export default defineConfig({
 	testDir: 'tests',
@@ -49,6 +51,23 @@ export default defineConfig({
 				NODE_ENV: 'test',
 				DATABASE_URL: 'postgres://leyden:leyden@127.0.0.1:1/leyden',
 				SMTP_URL: ''
+			}
+		},
+		{
+			command: `node build`,
+			url: AV_URL,
+			reuseExistingServer: !process.env.CI,
+			timeout: 60_000,
+			env: {
+				PORT: String(port + 3),
+				ORIGIN: AV_URL,
+				NODE_ENV: 'test',
+				DATABASE_URL: '',
+				SMTP_URL: '',
+				MARKET_PROVIDER: 'alphavantage',
+				ALPHAVANTAGE_API_KEY: 'test-not-a-key',
+				ALPHAVANTAGE_DAILY_CALLS: '0',
+				MARKET_CACHE_FILE: 'tests/fixtures/alphavantage-cache.json'
 			}
 		}
 	],

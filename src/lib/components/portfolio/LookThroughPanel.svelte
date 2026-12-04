@@ -3,6 +3,7 @@
 	import { formatEnergy, formatMoney, formatPower, formatShare } from '#lib/domain/units.ts';
 	import MockBanner from '#lib/components/MockBanner.svelte';
 	import Ref from '#lib/components/Ref.svelte';
+	import type { MarketInfo } from '#lib/market.ts';
 
 	interface Benchmark {
 		/** Watts per person. */
@@ -14,7 +15,7 @@
 		targetRef: number | undefined;
 		populationRef: number | undefined;
 	}
-	let { lt, currency, benchmark, mock }: { lt: LookThrough; currency: Currency; benchmark: Benchmark | null; mock: boolean } = $props();
+	let { lt, currency, benchmark, market }: { lt: LookThrough; currency: Currency; benchmark: Benchmark | null; market: MarketInfo } = $props();
 
 	const pct = (v: number) => Math.round(v * 100) + '%';
 
@@ -27,7 +28,7 @@
 		<p class="serif big" data-testid="built-w">{formatPower(lt.builtW)}</p>
 		<p class="meta">of clean capacity built or shipped by the companies you own, in proportion to your stake</p>
 	</div>
-	<MockBanner show={mock} />
+	<MockBanner {market} />
 	<div class="bench">
 		{#if benchmark}
 			<div class="row"><span>You, against the {benchmark.targetYear} target per person</span><strong data-testid="benchmark-pct">{formatShare(share)} of {formatPower(benchmark.w)}</strong></div>

@@ -44,7 +44,7 @@ export function convert(amount: number, from: string, to: string, perEur: Record
 export function horizon(s: CompanySnapshot): Horizon {
 	// Rounded so a target exactly 15% above the price counts despite floating point.
 	if (s.consensus && Math.round((s.consensus.targetMean / s.price - 1) * 1e6) >= 0.15e6) return 'quick';
-	if (s.gain2030Pct >= 60) return 'long';
+	if (s.gain2030Pct !== null && s.gain2030Pct >= 60) return 'long';
 	return 'steady';
 }
 
@@ -96,10 +96,13 @@ export function lookThrough(
 	const regionAmt: Record<RegionKey, number> = { '156': 0, '840': 0, EU: 0, '356': 0, R: 0 };
 
 	const stake = (s: CompanySnapshot, amountUsd: number) => {
+		// Without a market value the stake is unknown, so the holding adds no watts.
+		if (!s.marketCapUsdBn) return;
 		const f = amountUsd / (s.marketCapUsdBn * 1e9);
-		res.builtW += f * s.builtGw * 1e9;
-		res.pipelineW += f * s.pipelineGw * 1e9;
-		res.storageWhPerYear += f * s.storageGwhPerYear * 1e9;
+		// A figure without a sourced value adds nothing.
+		res.builtW += f * (s.builtGw ?? 0) * 1e9;
+		res.pipelineW += f * (s.pipelineGw ?? 0) * 1e9;
+		res.storageWhPerYear += f * (s.storageGwhPerYear ?? 0) * 1e9;
 	};
 
 	for (const h of holdings) {

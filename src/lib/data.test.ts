@@ -4,7 +4,7 @@ import { buildDataset } from './data.ts';
 import { parseCsv, toCsv } from './domain/csv.ts';
 
 const read = (f: string) => readFileSync(new URL(`../../data/${f}`, import.meta.url), 'utf8');
-const files = { sources: read('sources.csv'), countries: read('countries.csv'), world: read('world.csv'), fx: read('fx.csv'), companies: read('companies.csv') };
+const files = { sources: read('sources.csv'), countries: read('countries.csv'), world: read('world.csv'), fx: read('fx.csv'), companies: read('companies.csv'), capacity: read('company-capacity.csv'), fundHoldings: read('fund-holdings.csv'), fundCountries: read('fund-countries.csv') };
 
 describe('csv', () => {
 	it('round-trips quoted fields', () => {
@@ -137,5 +137,40 @@ describe('world series, fx and companies', () => {
 		expect(() => buildDataset({ ...files, world: files.world + 'mood,2025,1,TW,irena-stat-2026\n' })).toThrow(/unknown metric/);
 		const bad = files.companies.replace(',own,', ',oil,');
 		expect(() => buildDataset({ ...files, companies: bad })).toThrow(/unknown group/);
+	});
+});
+
+describe('company capacity and fund holdings', () => {
+	const ds = buildDataset(files);
+	const capHead = 'ticker,metric,value,unit,as_of,source_id,note\n';
+	const cap = (row: string) => buildDataset({ ...files, capacity: capHead + row + '\n' });
+	it('loads the committed figures with known sources', () => {
+		const ids = new Set(ds.sources.map((s) => s.id));
+		for (const figs of Object.values(ds.capacity)) for (const f of Object.values(figs)) expect(ids.has(f!.sourceId)).toBe(true);
+		expect(ds.capacity.FSLR?.shipped_gw_per_year?.value).toBe(17.5);
+	});
+	it('rejects unsourced, unknown or malformed capacity rows', () => {
+		expect(() => cap('FSLR,shipped_gw_per_year,1,GW,2025-12-31,nowhere,x')).toThrow(/unknown source_id/);
+		expect(() => cap('NOPE,shipped_gw_per_year,1,GW,2025-12-31,fslr-10k-2025,x')).toThrow(/not a listed company/);
+		expect(() => cap('ICLN,owned_gw,1,GW,2025-12-31,fslr-10k-2025,x')).toThrow(/not a listed company/);
+		expect(() => cap('FSLR,made_up,1,GW,2025-12-31,fslr-10k-2025,x')).toThrow(/unknown metric/);
+		expect(() => cap('FSLR,storage_gwh_per_year,1,GW,2025-12-31,fslr-10k-2025,x')).toThrow(/unit/);
+		expect(() => cap('FSLR,owned_gw,-1,GW,2025-12-31,fslr-10k-2025,x')).toThrow(/value/);
+		expect(() => cap('FSLR,owned_gw,1,GW,2025-13-45,fslr-10k-2025,x')).toThrow(/as_of/);
+		expect(() => cap('FSLR,owned_gw,1,GW,2025-12-31,fslr-10k-2025,x\nFSLR,owned_gw,2,GW,2025-12-31,fslr-10k-2025,x')).toThrow(/duplicate/);
+	});
+	it('loads fund holdings and country weights from the issuers', () => {
+		const icln = ds.funds.ICLN!;
+		expect(icln.holdings.length).toBeGreaterThan(0);
+		expect(icln.holdings.reduce((s, h) => s + h.weight, 0)).toBeLessThanOrEqual(1);
+		expect(Math.abs(icln.countries.reduce((s, c) => s + c.weight, 0) - 1)).toBeLessThan(0.02);
+	});
+	it('rejects fund rows that are not sourced or do not add up', () => {
+		const h = 'fund,ticker,weight_pct,as_of,source_id\n';
+		expect(() => buildDataset({ ...files, fundHoldings: h + 'ICLN,FSLR,7,2026-12-02,nowhere\n' })).toThrow(/unknown source_id/);
+		expect(() => buildDataset({ ...files, fundHoldings: h + 'FSLR,IBE,7,2026-12-02,ishares-icln-holdings\n' })).toThrow(/not a listed fund/);
+		expect(() => buildDataset({ ...files, fundHoldings: h + 'ICLN,FSLR,170,2026-12-02,ishares-icln-holdings\n' })).toThrow(/weight_pct/);
+		const c = 'fund,iso_num,weight_pct,as_of,source_id\n';
+		expect(() => buildDataset({ ...files, fundCountries: c + 'ICLN,840,50,2026-12-02,ishares-icln-holdings\n' })).toThrow(/100%/);
 	});
 });

@@ -13,7 +13,7 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { parseMoneyInput } from '#lib/domain/brokercsv.ts';
-	import { HORIZON_DEFINITION } from '#lib/domain/companies.ts';
+	import { horizonDefinition } from '#lib/domain/companies.ts';
 	import { amountText, checkAmount, type AmountCheck } from '#lib/domain/holdings.ts';
 	import { OTHER, type Currency } from '#lib/domain/lookthrough.ts';
 	import { formatMoney } from '#lib/domain/units.ts';
@@ -36,8 +36,10 @@
 		oncurrency: (c: Currency) => void;
 		ondemo: () => void;
 		onimport: (file: File) => void;
+		/** The market data provider gives 2030 projections. */
+		with2030: boolean;
 	}
-	let { rows, currency, companies, funds, importMsg, onadd, onamount, onremove, oncurrency, ondemo, onimport }: Props = $props();
+	let { rows, currency, companies, funds, importMsg, onadd, onamount, onremove, oncurrency, ondemo, onimport, with2030 }: Props = $props();
 
 	let addTicker = $state(untrack(() => companies[0]?.ticker ?? OTHER));
 	let addAmount = $state('1000');
@@ -147,7 +149,7 @@
 		<p class="fine notes" data-testid="not-in-list-note">
 			Only the companies and funds in Leyden's list are looked through. Anything else counts toward your total but adds 0 W.
 		</p>
-		<p class="fine notes" data-testid="horizon-definition">{HORIZON_DEFINITION}</p>
+		<p class="fine notes" data-testid="horizon-definition">{horizonDefinition(with2030)}</p>
 	{/if}
 
 	<div class="add rule" role="group" aria-label="Add a holding">

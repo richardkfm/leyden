@@ -48,8 +48,9 @@
 					<div>
 						<p class="title">Market data: {data.marketInfo.provider}</p>
 						<p class="meta">
-							Prices, analyst ratings and targets, market values, company plans, fund holdings and 2030 projections.
+							Prices, analyst ratings and targets and market values{data.marketInfo.projection2030 ? ', and 2030 projections' : ''}.
 							{#if data.marketInfo.mock}These figures are generated so the pages can be tried out. They are not real and are labelled as mock wherever they appear.{/if}
+							{#if data.marketInfo.capacityMock}Company capacity, pipeline, storage, plans and fund holdings are generated for now, not real, and labelled as mock wherever they appear.{/if}
 						</p>
 					</div>
 				</li>

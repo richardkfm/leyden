@@ -13,6 +13,13 @@ them yourself:
   which double-counts with owners and favours makers in the ranking.
 - **(open)** Broad ETFs (MSCI World, All-World) and UCITS clean-energy ETFs are
   not looked through: no free, sourced holdings files found yet.
+- **(open)** Market data: Alpha Vantage free key is the first real provider
+  (personal, non-commercial terms; a public site needs a licence).
+- **(open)** Company figures not found in a primary document stay "No data":
+  Iberdrola (iberdrola.com blocks automated downloads; only news articles
+  found), Siemens Energy (no GW figures for Siemens Gamesa), LG Energy Solution
+  (no ESS GWh). BYD's storage is a lower bound ("more than 60 GWh"). Fluence
+  uses FY2026 (to Sep 2026), the change in cumulative storage deployed.
 - **(open)** `sources.csv` links IRENA's general publications page; the specific
   2030 tripling report URL is unconfirmed.
 
@@ -57,7 +64,12 @@ them yourself:
 data/                     reference data as CSV, the single source of figures
   sources.csv             id, publisher, title, year, licence, url
   countries.csv           one row per country x metric, with source_id
-  ...                     later: world series, companies, fund holdings
+  company-capacity.csv    ticker x metric (owned_gw, shipped_gw_per_year, pipeline_gw,
+                          storage_gwh_per_year), as_of, source_id, note; filled by hand
+                          from annual reports, one source row per document
+  fund-holdings.csv       fund x listed company weight, from the issuer (npm run fetch-funds)
+  fund-countries.csv      fund x country weight, from the issuer
+  ...                     world series, fx, companies
 docs/prototype/           design prototype (reference only)
 scripts/fetch-data        refreshes data/*.csv from the free sources
 src/
@@ -103,8 +115,19 @@ Rules that hold the design together:
 3. **Market data only through `MarketDataProvider`** (quote, price history,
    analyst consensus and targets, company fundamentals such as market value).
    The mock provider is seeded by ticker, so the same input always gives the
-   same output and tests are stable. Real providers are added later as further
-   implementations, chosen by an environment variable.
+   same output and tests are stable. `MARKET_PROVIDER=alphavantage` uses Alpha
+   Vantage (`market/alphavantage.ts`): pages read a JSON cache on disk only; a
+   background refresher spends the daily budget (25 calls on a free key) on the
+   stalest entries, weekly prices daily and the overview (market value, analyst
+   ratings, mean target) weekly. Covered: US listings, Xetra, Shanghai,
+   Shenzhen, India (BSE). Others show "No data". Alpha Vantage has no target
+   range and no 2030 projections, so the "2030 ≥60%" label is not used with it.
+   Capacity, pipeline, storage and fund holdings come from `data/` for real
+   providers (`sourcedCapacity` in `market/index.ts`, rules in
+   `domain/capacity.ts`: which figure counts as "built" per group, null = no
+   sourced figure, 0 = does not apply). The mock provider keeps generating them
+   (`capacityMock`). Plans (goal against done) are not sourced yet and are hidden
+   with real providers.
 4. **Privacy by construction.**
    - Signed-out portfolios live in the browser (`localStorage`) and are never
      sent to the server; look-through is computed client-side with the domain
@@ -239,6 +262,10 @@ Environment (declared in `src/env.ts`, read from `$app/env/private`):
 | `ORIGIN` | public URL, e.g. `https://leyden.example.org`. Sign-in links are always built from it (adapter-node also uses it for CSRF checks). Only the Vite dev server and `NODE_ENV=test` fall back to the request's own origin; any other server without `ORIGIN` refuses to send links. Compose defaults it to `http://localhost:3000` so a local `docker compose up` works; the server logs a warning once when ORIGIN is a loopback address but a request arrives under another host name |
 | `SMTP_URL` | sending sign-in emails, e.g. `smtps://user:pass@host:465`. Unset in dev (`npm run dev`) or with `NODE_ENV=test`: the link is printed to the server log instead. Unset anywhere else: no email is sent and an error is logged |
 | `MAIL_FROM` | sender address |
+| `MARKET_PROVIDER` | `mock` (default) or `alphavantage` |
+| `ALPHAVANTAGE_API_KEY` | key for `alphavantage`; set by the instance's maintainer in `.env`, never in the UI. Free key at alphavantage.co |
+| `ALPHAVANTAGE_DAILY_CALLS` | calls a day (default 25, the free limit; 0 reads the cache only, used by the e2e server) |
+| `MARKET_CACHE_FILE` | market data cache, default `.cache/market.json`; the `marketcache` volume in compose. A fresh cache fills within minutes for prices and within a day or two for overviews |
 | `ADDRESS_HEADER`, `XFF_DEPTH` | behind a reverse proxy: `X-Forwarded-For` and the number of proxies, so rate limits see the client's address instead of the proxy's (adapter-node options; commented out in `compose.yaml`). Set them only when the app is reachable through the proxy alone |
 | `POSTGRES_PASSWORD` | compose only; defaults to `leyden`. Set it (e.g. in `.env`, URL-safe characters) before the first start on a real server |
 
@@ -256,7 +283,8 @@ on "not production"; `npm start` and the Docker image set `NODE_ENV=production`.
   Uses the preinstalled browser; `@playwright/test` is pinned to match it.
   Starts three servers: one on `PW_PORT` (default 4173) with `NODE_ENV=test` and
   `DATABASE_URL=$TEST_DATABASE_URL`, one on `PW_PORT + 1` without a database,
-  and one on `PW_PORT + 2` whose database is unreachable (closed port).
+  one on `PW_PORT + 2` whose database is unreachable (closed port), and one on
+  `PW_PORT + 3` with the Alpha Vantage provider reading `tests/fixtures/alphavantage-cache.json` (made-up figures, no calls).
   Without `TEST_DATABASE_URL` the account specs are skipped. A throwaway database:
   `docker run -d --rm --name leyden-test-db -p 55432:5432 -e POSTGRES_PASSWORD=leyden postgres:17-alpine`,
   then `TEST_DATABASE_URL=postgres://postgres:leyden@localhost:55432/postgres npx playwright test`.
@@ -264,7 +292,9 @@ on "not production"; `npm start` and the Docker image set `NODE_ENV=production`.
   last sign-in link (404 otherwise); the specs use it instead of reading mail.
 - `npm run seed:dev`: dev only. Adds 24 `dev_seed_*` accounts (needs `DATABASE_URL`,
   refuses `NODE_ENV=production`); `npm run seed:dev -- --remove` deletes them.
-- `npm run fetch-data`: refreshes `data/*.csv` from IRENA and Ember. Review the diff before committing.
+- `npm run fetch-data`: refreshes `data/*.csv` from IRENA, Ember, ECB, World Bank and the fund issuers. Review the diff before committing.
+- `npm run fetch-funds`: refreshes only the fund holdings and country files (iShares CSV, Invesco JSON). It prints each matched holding for review.
+- `data/company-capacity.csv` is edited by hand: quote the figure from the company's own report, add the document to `sources.csv`, and say in `note` what the figure includes.
 - `docker compose up`: builds and serves the app on port 3000 (`PORT` to change)
   with Postgres (named volume `pgdata`). No mail server: to sign in locally run
   `docker compose -f compose.yaml -f compose.mail.yaml up` and open the email in

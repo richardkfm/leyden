@@ -5,7 +5,7 @@ import { activeIn, changePct, consensusLabel, lastDays, upsidePct, yearChangePct
 
 const snap = (over: Partial<CompanySnapshot> = {}): CompanySnapshot => ({
 	ticker: 'A', currency: 'USD', price: 100, priceYearAgo: 80, asOf: '2026-12-03', marketCapUsdBn: 10, builtGw: 20, pipelineGw: 40, storageGwhPerYear: 0, plan: null,
-	consensus: { analysts: 10, buy: 5, hold: 4, sell: 1, targetLow: 80, targetMean: 120, targetHigh: 130 }, gain2030Pct: 30, fund: null, ...over
+	consensus: { analysts: 10, buy: 5, hold: 4, sell: 1, targetLow: 80, targetMean: 120, targetHigh: 130 }, gain2030Pct: 30, fund: null, capacitySourceIds: [], ...over
 });
 const co = (ticker: string, countries: string[]): Company => ({ ticker, name: ticker, exchange: 'X', currency: 'USD', group: 'own', role: '', countries, sourceId: 's' });
 
@@ -21,7 +21,15 @@ describe('company figures', () => {
 		const s = [1, 2, 3, 4].map((close, i) => ({ date: `2026-01-0${i + 1}`, close }));
 		expect(changePct(s)).toBeCloseTo(300);
 		expect(changePct(s.slice(0, 1))).toBe(0);
-		expect(lastDays(s, 2).map((p) => p.close)).toEqual([3, 4]);
+		// Two trading days are about three calendar days.
+		expect(lastDays(s, 2).map((p) => p.close)).toEqual([2, 3, 4]);
+		expect(lastDays([], 5)).toEqual([]);
+	});
+	it('slices daily and weekly series to the same span', () => {
+		const daily = Array.from({ length: 60 }, (_, i) => ({ date: new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10), close: i }));
+		const weekly = daily.filter((_, i) => i % 7 === 3);
+		expect(lastDays(daily, 21)[0].date).toBe('2026-02-01');
+		expect(lastDays(weekly, 21).every((p) => p.date >= '2026-02-01')).toBe(true);
 	});
 });
 

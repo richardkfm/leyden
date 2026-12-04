@@ -14,8 +14,9 @@
 	const offsets = $derived(parts.map((_, i) => parts.slice(0, i).reduce((s, p) => s + p.n, 0) / k.analysts));
 
 	// Target range scale: from a little below the lowest to a little above the highest of the targets and the price.
-	const lo = $derived(Math.min(k.targetLow, price) * 0.95);
-	const hi = $derived(Math.max(k.targetHigh, price) * 1.05);
+	const lo = $derived(Math.min(k.targetLow ?? k.targetMean, price) * 0.95);
+	const hi = $derived(Math.max(k.targetHigh ?? k.targetMean, price) * 1.05);
+	const range = $derived(k.targetLow !== null && k.targetHigh !== null ? { low: k.targetLow, high: k.targetHigh } : null);
 	const pos = (v: number) => ((v - lo) / (hi - lo)) * 100;
 </script>
 
@@ -34,14 +35,14 @@
 
 <div data-testid="targets">
 	<p class="kicker">12-month price targets</p>
-	<svg class="range" width="100%" height="34" role="img" aria-label="12-month price targets: low {money(k.targetLow, currency)}, mean {money(k.targetMean, currency)}, high {money(k.targetHigh, currency)}; price now {money(price, currency)}.">
+	<svg class="range" width="100%" height="34" role="img" aria-label="12-month price targets: {range ? `low ${money(range.low, currency)}, ` : ''}mean {money(k.targetMean, currency)}{range ? `, high ${money(range.high, currency)}` : ''}; price now {money(price, currency)}.">
 		<rect x="0" width="100%" y="15" height="4" fill={C.grid} />
-		<rect x="{pos(k.targetLow)}%" width="{pos(k.targetHigh) - pos(k.targetLow)}%" y="13" height="8" fill={C.blue} />
+		{#if range}<rect x="{pos(range.low)}%" width="{pos(range.high) - pos(range.low)}%" y="13" height="8" fill={C.blue} />{/if}
 		<rect x="{pos(k.targetMean)}%" width="2" y="6" height="22" fill={C.navy} />
 		<circle cx="{pos(price)}%" cy="17" r="6" fill="#FBFAF7" stroke="#121212" stroke-width="2" />
 	</svg>
 	<p class="meta">
-		Low {money(k.targetLow, currency)} · mean {money(k.targetMean, currency)} · high {money(k.targetHigh, currency)} · ring = price now
+		{#if range}Low {money(range.low, currency)} · mean {money(k.targetMean, currency)} · high {money(range.high, currency)}{:else}Mean {money(k.targetMean, currency)}{/if} · ring = price now
 	</p>
 </div>
 

@@ -7,11 +7,19 @@ import type { Horizon } from './lookthrough.ts';
 export const HORIZON_LABELS: Record<Horizon, string> = { quick: 'Analyst target ≥15% above price', long: '2030 projection ≥60%', steady: 'Neither' };
 /** Short forms for narrow screens. */
 export const HORIZON_SHORT: Record<Horizon, string> = { quick: 'Target ≥15%', long: '2030 ≥60%', steady: 'Neither' };
-/** What the labels mean, shown next to their first use on each page. */
-export const HORIZON_DEFINITION =
-	'Analyst target ≥15% above price: the mean 12-month analyst target is at least 15% above today’s price. ' +
-	'2030 projection ≥60%: otherwise, a projected gain of 60% or more by 2030. Neither: the rest. ' +
-	'These describe projections, which are often wrong; they are not advice.';
+/**
+ * What the labels mean, shown next to their first use on each page. `with2030` is false when the market data
+ * provider has no 2030 projections, so the "2030 projection ≥60%" label is never given.
+ */
+export function horizonDefinition(with2030: boolean): string {
+	return (
+		'Analyst target ≥15% above price: the mean 12-month analyst target is at least 15% above today’s price. ' +
+		(with2030
+			? '2030 projection ≥60%: otherwise, a projected gain of 60% or more by 2030. Neither: the rest. '
+			: 'Neither: the rest, including companies without analyst cover. The 2030 projection label is not used: the market data provider has no 2030 projections. ') +
+		'These describe projections, which are often wrong; they are not advice.'
+	);
+}
 
 export const GROUP_LABELS: Record<Group, string> = {
 	own: 'Builders and owners',
@@ -47,9 +55,15 @@ export function changePct(series: PricePoint[]): number {
 	return (series[series.length - 1].close / series[0].close - 1) * 100;
 }
 
-/** The last `days` closes of a series (oldest first). */
+/**
+ * The closes within the last `days` trading days of a series (oldest first), counted as calendar time
+ * (5 trading days a week) so daily and weekly series give the same range.
+ */
 export function lastDays(series: PricePoint[], days: number): PricePoint[] {
-	return series.slice(-days);
+	if (!series.length) return [];
+	const last = Date.parse(series[series.length - 1].date + 'T00:00:00Z');
+	const from = new Date(last - Math.round((days * 7) / 5) * 86_400_000).toISOString().slice(0, 10);
+	return series.filter((p) => p.date > from);
 }
 
 /** Summary of buy, hold and sell ratings, as financial sites word it. */
