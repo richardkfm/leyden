@@ -43,7 +43,16 @@
 	box-sizing: border-box;
 }
 
+/* The full-bleed hero measures 100vw, which includes a classic scrollbar. */
+html {
+	overflow-x: clip;
+}
+
+/* Short pages keep the footer at the bottom of the window (SvelteKit's wrapper is display: contents). */
 body {
+	min-height: 100dvh;
+	display: flex;
+	flex-direction: column;
 	margin: 0;
 	background: var(--paper);
 	color: var(--ink);
@@ -60,6 +69,10 @@ strong,
 .num,
 .tnum {
 	font-variant-numeric: tabular-nums;
+}
+
+main {
+	flex: 1 0 auto;
 }
 
 h1,
@@ -109,6 +122,8 @@ a:hover {
 /* The width every page shares. */
 .page,
 .shell {
+	/* Full width as a flex item of body too, where auto margins would shrink it to its content. */
+	width: 100%;
 	max-width: 1200px;
 	margin: 0 auto;
 	padding: 0 24px;

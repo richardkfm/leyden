@@ -39,7 +39,7 @@
 	let hy: number | null = $state(null);
 	const valueAt = (yr: number) => (yr <= base.year ? history.find((p) => p.year === yr)?.value : proj.find((p) => p.year === yr)?.value);
 	const readout = $derived.by(() => {
-		if (hy === null) return 'Hover the chart, or focus it and use the arrow keys, for yearly values.';
+		if (hy === null) return null;
 		if (hy <= base.year) return `${hy}: built ${fmt(valueAt(hy)!)}`;
 		return `${hy}: your scenario ${fmt(valueAt(hy)!)} · path to target ${fmt(need.find((p) => p.year === hy)!.value)}`;
 	});
@@ -74,7 +74,9 @@
 	);
 </script>
 
-<p class="readout js-only" aria-live="polite" data-testid="scenario-readout"><strong>{readout}</strong></p>
+<p class="readout js-only" aria-live="polite" data-testid="scenario-readout"><strong
+		>{#if readout}{readout}{:else}<span class="label-long">Hover the chart, or focus it and use the arrow keys, for yearly values.</span><span class="label-short">Tap the chart for yearly values.</span>{/if}</strong
+	></p>
 <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions (a focusable group the keyboard can explore, with a live readout above) -->
 <div
 	class="frame"

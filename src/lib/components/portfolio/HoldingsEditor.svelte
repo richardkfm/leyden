@@ -125,7 +125,7 @@
 				<li class="row">
 					<span class="who">
 						<span class="serif name">{h.name}</span>
-						<span class="badge" style:color={h.badgeCol}><span class="label-long">{h.badge}</span><span class="label-short">{h.badgeShort}</span></span><span class="fine nowrap">{h.share ? ` · ${h.share}` : ''}</span>
+						<span class="badge" style:color={h.badgeCol}><span class="label-long">{h.badge}</span><span class="label-short">{h.badgeShort}</span></span>{#if h.share}<span class="fine share">{h.share}</span>{/if}
 					</span>
 					<input
 						type="text"
@@ -334,7 +334,13 @@
 		outline: 2px solid var(--focus);
 		outline-offset: 2px;
 	}
-	.nowrap {
-		white-space: nowrap;
+	.share {
+		display: block;
+	}
+	/* Phones: the stock or fund select takes a row of its own so names are not cut off. */
+	@media (max-width: 480px) {
+		.grow2 {
+			flex-basis: 100%;
+		}
 	}
 </style>

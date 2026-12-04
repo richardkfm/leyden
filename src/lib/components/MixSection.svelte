@@ -100,7 +100,7 @@
 				<p class="meta">No data.</p>
 			{/if}
 			{#if spare}
-				<p class="serif note">
+				<p class="note">
 					{spare.value >= 0
 						? `Clean power covered ${spare.year}'s new demand with ${num(spare.value, 1)} ${spare.unit} to spare.`
 						: `Clean power fell ${num(-spare.value, 1)} ${spare.unit} short of ${spare.year}'s new demand.`}
@@ -114,7 +114,7 @@
 
 		<div class="col" data-testid="chart-batteries">
 			<h3 class="serif">Battery storage</h3>
-			<p class="serif note">
+			<p class="note">
 				We have found no free, openly licensed dataset of battery storage added by country yet. Rather than show figures we
 				cannot source, this chart is left out until one is available.
 			</p>

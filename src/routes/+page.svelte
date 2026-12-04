@@ -204,7 +204,7 @@
 		background: var(--night);
 		color: var(--night-ink);
 		margin: 0 calc(50% - 50vw);
-		padding: 40px max(24px, calc(50vw - 600px)) 40px;
+		padding: 40px max(24px, calc(50vw - 576px)) 40px;
 	}
 	#map .meta,
 	#map .fine {
@@ -374,7 +374,7 @@
 		align-items: center;
 	}
 	.chips .kicker {
-		margin-right: 8px;
+		flex-basis: 100%;
 	}
 	#map a.chip {
 		color: var(--night-link);

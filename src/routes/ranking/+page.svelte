@@ -90,7 +90,7 @@
 				</svg>
 				<div class="ticks" aria-hidden="true">
 					{#each ticks as t, i (t)}
-						<span class:first={i === 0} class:last={i === ticks.length - 1} style:left="{pct(t)}%">{fmt(t)}{t === data.hist.max ? '+ W' : ' W'}</span>
+						<span class:first={i === 0} class:last={i === ticks.length - 1} class:minor={i % 2 === 1} style:left="{pct(t)}%">{fmt(t)}{t === data.hist.max ? '+ W' : ' W'}</span>
 					{/each}
 				</div>
 				<SourceNote sources={data.sources} ids={data.sourceIds} market={data.marketInfo} lead="Built watts per €1,000 of each public portfolio." />
@@ -176,6 +176,11 @@
 	}
 	.ticks .last {
 		transform: translateX(-100%);
+	}
+	@media (max-width: 480px) {
+		.ticks .minor {
+			display: none;
+		}
 	}
 	.you-label {
 		top: -16px;

@@ -70,6 +70,9 @@ test('one type scale: only the shared sizes and weights 400 and 600', async ({ p
 test('the dark footer carries the site menu with 44px targets', async ({ page }) => {
 	await page.goto('/companies');
 	await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Sources' })).toHaveCount(0);
+	// Header, page and footer share one width.
+	const pageW = (await page.locator('main .page').first().boundingBox())!.width;
+	expect((await page.getByRole('banner').boundingBox())!.width).toBeCloseTo(pageW - (page.viewportSize()!.width <= 480 ? 32 : 48), 0);
 	const footer = page.getByRole('contentinfo');
 	await expect(footer).toHaveCSS('background-color', 'rgb(14, 22, 33)');
 	const menu = footer.getByRole('navigation', { name: 'Footer' });
@@ -160,8 +163,9 @@ test('a source note link opens /sources with its entry highlighted', async ({ pa
 	const link = page.getByTestId('source-note').first().getByRole('link').first();
 	const href = (await link.getAttribute('href'))!;
 	await link.click();
-	await expect(page).toHaveURL(new RegExp(`${href.replace('#', '\\#')}$`));
-	const entry = page.locator(href.slice('/sources'.length));
+	const anchor = href.slice(href.indexOf('#'));
+	await expect(page).toHaveURL(new RegExp(`/sources${anchor}$`));
+	const entry = page.locator(anchor);
 	await expect(entry).toHaveCSS('background-color', 'rgb(243, 235, 221)');
 	await expect(page.locator('#sources li.hit')).toHaveCount(1);
 });

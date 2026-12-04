@@ -70,7 +70,7 @@
 						{#if s.pipelineGw}<div><dt>Pipeline or backlog</dt><dd>{num(s.pipelineGw, 1)} GW</dd></div>{/if}
 						{#if s.storageGwhPerYear}<div><dt>Storage a year</dt><dd>{num(s.storageGwhPerYear, 1)} GWh</dd></div>{/if}
 					{/if}
-					{#if co.group !== 'fund'}<div><dt>Projection label</dt><dd>{HORIZON_LABELS[hz]}</dd></div>{/if}
+					{#if co.group !== 'fund'}<div><dt>Projection label</dt><dd class="label">{HORIZON_LABELS[hz]}</dd></div>{/if}
 				</dl>
 				{#if co.group !== 'fund'}<p class="meta" data-testid="horizon-definition">{HORIZON_DEFINITION}</p>{/if}
 			</div>
@@ -206,6 +206,11 @@
 		margin: 0;
 		font: 600 var(--t-lg) / 1.3 var(--serif);
 	}
+	/* A label, not a figure: sans, sitting on the figures' baseline. */
+	.facts dd.label {
+		font: 600 var(--t-sm) / 1.3 var(--sans);
+		padding-top: 4px;
+	}
 	ul {
 		list-style: none;
 		margin: 8px 0 0;
@@ -236,6 +241,10 @@
 		.main,
 		.side {
 			flex-basis: 100%;
+		}
+		.facts {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 	}
 </style>

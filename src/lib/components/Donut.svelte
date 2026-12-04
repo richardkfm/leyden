@@ -74,9 +74,9 @@
 		font-size: var(--t-sm);
 		fill: var(--muted);
 	}
-	/* In the chart's own units (it scales with its width), so the total fits the hole. */
+	/* Chart units: the SVG scales with its width, so this stays inside the hole on phones. */
 	.val {
-		font-size: 24px;
+		font-size: var(--t-lg);
 		font-weight: 600;
 		fill: var(--ink);
 		font-family: var(--serif);
@@ -85,10 +85,10 @@
 		list-style: none;
 		margin: 0;
 		padding: 0;
-		display: flex;
-		flex-wrap: wrap;
+		display: grid;
+		grid-template-columns: repeat(2, max-content);
 		justify-content: center;
-		gap: 0 8px;
+		gap: 0 16px;
 	}
 	.legend button {
 		all: unset;

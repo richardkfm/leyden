@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import Ref from '#lib/components/Ref.svelte';
 	import { marketSourceNumber } from '#lib/data.ts';
 
 	let { data } = $props();
@@ -45,7 +46,7 @@
 				<li id="src-{marketN}" class:hit={hit(marketN)} data-testid="src-market">
 					<span class="n">[{marketN}]</span>
 					<div>
-						<p>Market data: {data.marketInfo.provider}</p>
+						<p class="title">Market data: {data.marketInfo.provider}</p>
 						<p class="meta">
 							Prices, analyst ratings and targets, market values, company plans, fund holdings and 2030 projections.
 							{#if data.marketInfo.mock}These figures are generated so the pages can be tried out. They are not real and are labelled as mock wherever they appear.{/if}
@@ -67,8 +68,7 @@
 					dataset yet and show no data.
 				</p>
 				<p class="meta">
-					Which companies are listed and where they are active comes from their annual reports [{companiesN}]. The data is
-					refreshed with <code>npm run fetch-data</code>.
+					Which companies are listed and where they are active comes from their annual reports.<Ref n={[companiesN]} />
 				</p>
 			</div>
 		</div>
@@ -108,7 +108,7 @@
 		gap: 8px;
 		padding: 12px 0;
 		border-top: 1px solid var(--hair);
-		scroll-margin-top: 16px;
+		scroll-margin-top: 24px;
 	}
 	.list li:first-child {
 		border-top: 0;
@@ -122,7 +122,8 @@
 	.n {
 		color: var(--muted);
 	}
-	.list li > div > a {
+	.list li > div > a,
+	.title {
 		font-weight: 600;
 	}
 	.methods {
@@ -132,9 +133,6 @@
 	}
 	.methods h2 {
 		font-size: var(--t-lg);
-	}
-	code {
-		font-size: var(--t-xs);
 	}
 	@media (max-width: 800px) {
 		.cols {

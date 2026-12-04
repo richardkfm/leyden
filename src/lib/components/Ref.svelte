@@ -6,9 +6,9 @@
 	const nums = $derived([...new Set(n.filter((x): x is number => !!x))]);
 </script>
 
-<!-- A footnote mark: [1] or [1, 3], each number linking to its entry on the Sources page. -->
+<!-- A footnote mark: [1] or [1] [3], each number linking to its entry on the Sources page. -->
 <!-- eslint-disable svelte/no-navigation-without-resolve -- resolved -->
-{#if nums.length}<sup class="ref" class:multi={nums.length > 1}>[{#each nums as x, i (x)}{i ? ', ' : ''}<a href="{resolve('/sources')}#src-{x}" aria-label="Source {x}">{x}</a>{/each}]</sup>{/if}
+{#if nums.length}<sup class="ref">{#each nums as x, i (x)}{i ? ' ' : ''}[<a href="{resolve('/sources')}#src-{x}" aria-label="Source {x}">{x}</a>]{/each}</sup>{/if}
 <!-- eslint-enable svelte/no-navigation-without-resolve -->
 
 <style>
@@ -19,6 +19,7 @@
 		line-height: 0;
 		letter-spacing: 0;
 		white-space: nowrap;
+		word-spacing: 8px;
 		color: var(--muted);
 		padding-left: 2px;
 	}
@@ -39,9 +40,5 @@
 		content: '';
 		position: absolute;
 		inset: -8px -9px;
-	}
-	/* Side by side, the areas must not cover each other's number. */
-	.multi a::after {
-		inset: -8px -4px;
 	}
 </style>

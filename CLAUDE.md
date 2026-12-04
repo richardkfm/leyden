@@ -161,7 +161,8 @@ than invented numbers.
 ### Design reference
 
 **Type scale** (custom properties in `src/app.css`): 12, 14, 16, 20, 28 px, a
-page-title clamp (32–44 px) and 48 px for the one key figure; weights 400 and
+page-title clamp (32–44 px) and 48 px for the one key figure (the masthead
+wordmark, 40–56 px, is the logo and sits outside the scale); weights 400 and
 600 only; serif for headings and key figures, sans for everything else; labels
 in sentence case. Shared `.btn`, `.seg`, `.chip`, `.field`, `.kicker`, `.lede`,
 `.meta` and `.fine` (footnote) classes live there too. The footer is dark
