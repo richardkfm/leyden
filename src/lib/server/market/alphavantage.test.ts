@@ -1,0 +1,115 @@
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import type { Company } from '#lib/data.ts';
+import { AlphaVantageProvider, parseOverview, parseWeekly, symbolFor, toConsensus } from './alphavantage.ts';
+
+const co = (ticker: string, exchange: string, over: Partial<Company> = {}): Company => ({ ticker, name: ticker, exchange, currency: 'USD', group: 'sol', role: '', countries: ['840'], sourceId: 's', ...over });
+
+const weeklyJson = (closes: Record<string, number>) => ({
+	'Meta Data': { '2. Symbol': 'X' },
+	'Weekly Time Series': Object.fromEntries(Object.entries(closes).map(([d, c]) => [d, { '1. open': '1', '4. close': String(c) }]))
+});
+const overviewJson = {
+	Symbol: 'FSLR', Currency: 'USD', MarketCapitalization: '20000000000', AnalystTargetPrice: '260.31',
+	AnalystRatingStrongBuy: '3', AnalystRatingBuy: '10', AnalystRatingHold: '11', AnalystRatingSell: '1', AnalystRatingStrongSell: '1'
+};
+
+describe('Alpha Vantage parsing', () => {
+	it('maps exchanges to symbols and leaves uncovered ones out', () => {
+		expect(symbolFor(co('FSLR', 'Nasdaq'))).toBe('FSLR');
+		expect(symbolFor(co('ENR', 'Xetra'))).toBe('ENR.DEX');
+		expect(symbolFor(co('300750', 'Shenzhen'))).toBe('300750.SHZ');
+		expect(symbolFor(co('VWS', 'Copenhagen'))).toBeNull();
+	});
+	it('reads weekly closes oldest first and drops bad rows', () => {
+		const p = parseWeekly(weeklyJson({ '2026-12-03': 274.67, '2026-11-27': 248.08, bad: 1, '2026-11-20': 0 }));
+		expect(p).toEqual([{ date: '2026-11-27', close: 248.08 }, { date: '2026-12-03', close: 274.67 }]);
+		expect(parseWeekly({ 'Error Message': 'Invalid API call' })).toBeNull();
+	});
+	it('tells the daily limit from other notices', () => {
+		expect(() => parseWeekly({ Information: 'We have detected your API key and our standard API rate limit is 25 requests per day.' })).toThrow(/rate limit/);
+		expect(() => parseOverview({ Information: 'This is a premium endpoint.' })).toThrow(/premium/);
+	});
+	it('reads market value and groups ratings into buy, hold and sell', () => {
+		const ov = parseOverview(overviewJson)!;
+		expect(ov.marketCap).toBe(2e10);
+		expect(toConsensus(ov, 'USD')).toEqual({ analysts: 26, buy: 13, hold: 11, sell: 2, targetLow: null, targetMean: 260.31, targetHigh: null });
+		// A target in another currency than the price (e.g. a listing abroad) is not compared.
+		expect(toConsensus(ov, 'EUR')).toBeNull();
+		expect(parseOverview({})).toBeNull();
+		const none = parseOverview({ ...overviewJson, AnalystTargetPrice: 'None', MarketCapitalization: 'None' })!;
+		expect(none.marketCap).toBeNull();
+		expect(toConsensus(none, 'USD')).toBeNull();
+	});
+});
+
+describe('AlphaVantageProvider', () => {
+	const companies = [co('FSLR', 'Nasdaq'), co('ENR', 'Xetra', { currency: 'EUR' }), co('VWS', 'Copenhagen', { currency: 'DKK' })];
+	const perEur = { EUR: 1, USD: 1.1, DKK: 7.5 };
+
+	function setup(respond: (url: URL) => unknown) {
+		const calls: string[] = [];
+		let now = new Date('2026-12-04T10:00:00Z');
+		const cacheFile = join(mkdtempSync(join(tmpdir(), 'leyden-av-')), 'market.json');
+		const opts = {
+			apiKey: 'KEY',
+			cacheFile,
+			perEur,
+			dailyCalls: 3,
+			now: () => now,
+			log: () => {},
+			fetch: (async (input: string | URL | Request) => {
+				const url = new URL(String(input));
+				calls.push(`${url.searchParams.get('function')} ${url.searchParams.get('symbol')}`);
+				return new Response(JSON.stringify(respond(url)));
+			}) as typeof fetch
+		};
+		const p = new AlphaVantageProvider(companies, opts);
+		return { p, calls, cacheFile, opts, advance: (h: number) => (now = new Date(now.getTime() + h * 3_600_000)) };
+	}
+
+	const closes = { '2025-11-28': 100, '2025-12-05': 110, '2026-11-27': 120, '2026-12-03': 150 };
+	const respond = (url: URL) => (url.searchParams.get('function') === 'OVERVIEW' ? (url.searchParams.get('symbol') === 'FSLR' ? overviewJson : {}) : weeklyJson(closes));
+
+	it('shows no data before the first fetch and never calls for uncovered exchanges', async () => {
+		const { p, calls } = setup(respond);
+		expect(await p.snapshot(companies[0])).toBeNull();
+		expect(await p.history(companies[0], 253)).toEqual([]);
+		while (await p.refreshOne());
+		expect(calls).toHaveLength(3);
+		expect(calls.every((c) => !c.includes('VWS'))).toBe(true);
+		expect(await p.snapshot(companies[2])).toBeNull();
+	});
+
+	it('keeps to the daily budget, fetches prices first, and resets the next day', async () => {
+		const { p, calls, advance } = setup(respond);
+		while (await p.refreshOne());
+		expect(calls).toEqual(['TIME_SERIES_WEEKLY FSLR', 'TIME_SERIES_WEEKLY ENR.DEX', 'OVERVIEW FSLR']);
+		advance(16);
+		while (await p.refreshOne());
+		// Next UTC day: the last overview, then nothing is due until the prices are 20 hours old.
+		expect(calls.slice(3)).toEqual(['OVERVIEW ENR.DEX']);
+	});
+
+	it('builds a snapshot from cached prices and overview, and persists the cache', async () => {
+		const { p, cacheFile, opts } = setup(respond);
+		while (await p.refreshOne());
+		const s = (await p.snapshot(companies[0]))!;
+		expect(s).toMatchObject({ price: 150, priceYearAgo: 100, asOf: '2026-12-03', marketCapUsdBn: 20, gain2030Pct: null });
+		expect(s.consensus?.targetMean).toBe(260.31);
+		expect((await p.history(companies[0], 21)).map((x) => x.close)).toEqual([120, 150]);
+		expect(readFileSync(cacheFile, 'utf8')).not.toContain('KEY');
+		// A restarted server reads the same cache without calling.
+		const again = new AlphaVantageProvider(companies, { ...opts, dailyCalls: 0 });
+		expect(await again.snapshot(companies[0])).toEqual(s);
+	});
+
+	it('stops for the day when the API reports its limit', async () => {
+		const { p, calls } = setup(() => ({ Information: 'Our standard API rate limit is 25 requests per day.' }));
+		while (await p.refreshOne());
+		expect(calls).toHaveLength(1);
+		expect(await p.snapshot(companies[0])).toBeNull();
+	});
+});
