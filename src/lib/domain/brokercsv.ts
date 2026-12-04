@@ -1,0 +1,367 @@
+// Broker CSV import. Runs in the browser only: the file never leaves the user's device.
+// Accepts a ticker or a name plus an amount, with ';', ',' or tab separators, an optional
+// header row, quoted fields, European ("1.234,56") or US ("1,234.56") numbers and currency symbols.
+import { MAX_AMOUNT, MAX_HOLDINGS } from '../portfolio.ts';
+import { parseCsv } from './csv.ts';
+import { OTHER, type Currency, type Holding } from './lookthrough.ts';
+
+export type DecimalStyle = 'eu' | 'us';
+
+export interface BrokerImport {
+	holdings: Holding[];
+	/** Holdings matched to a listed company or fund. */
+	recognised: number;
+	/** Holdings with an unknown name, imported as holdings outside the transition. */
+	notRecognised: number;
+	/** Rows for a company already imported; their amounts were added to it. */
+	merged: number;
+	/** Holdings whose added-up amount reached MAX_AMOUNT and was capped. */
+	capped: number;
+	/** Rows with an amount of zero or less, left out. */
+	notPositive: number;
+	/** Rows with an amount above MAX_AMOUNT, left out. */
+	overCap: number;
+	/** Rows beyond MAX_HOLDINGS, left out. */
+	overLimit: number;
+	/** Total lines, left out. */
+	totals: number;
+	/** Rows without a usable name and amount (header and blank lines not counted). */
+	skipped: number;
+	/** Currencies converted into the portfolio currency, with the number of rows each. */
+	converted: Record<string, number>;
+	/** Rows in a currency there is no exchange rate for, left out. */
+	noRate: Record<string, number>;
+}
+
+export interface ImportOptions {
+	/** The portfolio currency; amounts in another currency are converted into it. */
+	currency: Currency;
+	/** ECB reference rates, units per euro. */
+	perEur: Record<string, number>;
+}
+
+/** Earlier imports appended this to unknown names. Saved portfolios may still carry it; it is not shown. */
+export const LEGACY_NOT_RECOGNISED = ' (not recognised)';
+
+/** The name shown for a holding outside Leyden's list. */
+export function otherLabel(label: string | undefined): string {
+	const l = label?.endsWith(LEGACY_NOT_RECOGNISED) ? label.slice(0, -LEGACY_NOT_RECOGNISED.length) : label;
+	return l?.trim() || 'Other holding';
+}
+
+/** The badge of a holding outside Leyden's list, long and short. */
+export const NOT_IN_LIST = ["Not in Leyden's list: counted as 0 W", 'Not in list: 0 W'] as const;
+
+const CURRENCY = /€|\$|£|¥|₹|₩|\b(?:eur|usd|gbp|chf|dkk|sek|nok|jpy|cny|hkd|inr|krw)\b/gi;
+const SYMBOLS: Record<string, string> = { '€': 'EUR', $: 'USD', '£': 'GBP', '₹': 'INR', '₩': 'KRW' };
+
+/** The currency an amount cell names, if it names one ("$1,800.00", "1.500 DKK"). ¥ is left out: yen or yuan. */
+export function cellCurrency(raw: string): string | null {
+	const m = raw.match(/€|\$|£|₹|₩|\b(?:eur|usd|gbp|chf|dkk|sek|nok|jpy|cny|hkd|inr|krw)\b/i);
+	return m ? (SYMBOLS[m[0]] ?? m[0].toUpperCase()) : null;
+}
+
+/** Parses one amount cell, or returns null. `style` settles "1,234" and "1.234", which read differently in Europe and the US. */
+export function parseAmount(raw: string, style: DecimalStyle): number | null {
+	let s = raw.replace(CURRENCY, '').replace(/[\s\u00a0\u202f']/g, '');
+	let neg = false;
+	if (/^\(.*\)$/.test(s)) [neg, s] = [true, s.slice(1, -1)];
+	if (s.startsWith('-')) [neg, s] = [true, s.slice(1)];
+	else if (s.startsWith('+')) s = s.slice(1);
+	if (!/^[\d.,]+$/.test(s) || !/\d/.test(s) || /^,/.test(s)) return null;
+
+	const dots = s.split('.').length - 1, commas = s.split(',').length - 1;
+	let dec: '.' | ',' | null;
+	if (dots && commas) dec = s.lastIndexOf('.') > s.lastIndexOf(',') ? '.' : ',';
+	else if (!dots && !commas) dec = null;
+	else {
+		const ch = dots ? '.' : ',';
+		// A leading 0 never starts a thousands group: "0,001" is a decimal.
+		const grouped = new RegExp(`^[1-9]\\d{0,2}(\\${ch}\\d{3})+$`).test(s);
+		if (dots + commas > 1) {
+			if (!grouped) return null;
+			dec = null;
+		} else if (!grouped) dec = ch;
+		else dec = (style === 'eu') === (ch === ',') ? ch : null;
+	}
+	let int = s, frac = '';
+	if (dec) {
+		const i = s.lastIndexOf(dec);
+		[int, frac] = [s.slice(0, i), s.slice(i + 1)];
+		if (!/^\d*$/.test(frac)) return null;
+	}
+	const thousands = dec === '.' ? ',' : dec === ',' ? '.' : s.includes('.') ? '.' : ',';
+	if (int.includes(thousands) && !new RegExp(`^\\d{1,3}(\\${thousands}\\d{3})+$`).test(int)) return null;
+	if (!/^[\d.,]*\d$/.test(int) && int !== '') return null;
+	const n = Number(int.replaceAll(thousands, '') + (frac ? '.' + frac : ''));
+	if (!Number.isFinite(n)) return null;
+	return neg ? -n : n;
+}
+
+/**
+ * Parses an amount typed into a form: "12,5", "12.5", "1.234,56" and "1,234.56" all work.
+ * Money has no third decimal, so one separator followed by exactly three digits ("1,234", "1.234") groups thousands.
+ * Returns null for text that is not a number.
+ */
+export function parseMoneyInput(raw: string): number | null {
+	const s = raw.trim();
+	if (!s) return null;
+	return parseAmount(s, s.includes(',') ? 'us' : 'eu');
+}
+
+/** The decimal style an amount shows unambiguously, if any. */
+function styleOf(raw: string): DecimalStyle | null {
+	const s = raw.replace(CURRENCY, '').replace(/[\s\u00a0\u202f'()+-]/g, '');
+	if (!/^\d[\d.,]*$/.test(s)) return null;
+	const lastDot = s.lastIndexOf('.'), lastComma = s.lastIndexOf(',');
+	if (lastDot >= 0 && lastComma >= 0) return lastDot > lastComma ? 'us' : 'eu';
+	if (lastDot < 0 && lastComma < 0) return null;
+	const ch = lastDot >= 0 ? '.' : ',';
+	if (s.split(ch).length > 2) return ch === '.' ? 'eu' : 'us';
+	if (/^\d{1,3}[.,]\d{3}$/.test(s)) return null;
+	return ch === '.' ? 'us' : 'eu';
+}
+
+function countOutsideQuotes(line: string, ch: string): number {
+	let n = 0, quoted = false;
+	for (const c of line) {
+		if (c === '"') quoted = !quoted;
+		else if (c === ch && !quoted) n++;
+	}
+	return n;
+}
+
+export function detectSeparator(text: string): '\t' | ';' | ',' {
+	const lines = text.split(/\r?\n/).filter((l) => l.trim()).slice(0, 50);
+	for (const sep of ['\t', ';'] as const) if (lines.some((l) => countOutsideQuotes(l, sep) > 0)) return sep;
+	return ',';
+}
+
+const fold = (s: string) =>
+	s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ø/gi, 'o').replace(/æ/gi, 'ae').toLowerCase().replace(/[^a-z0-9.]+/g, ' ').trim();
+
+export interface Named {
+	ticker: string;
+	name: string;
+}
+
+type MatchKind = 'ticker' | 'name';
+
+function matchWith<T extends Named>(cell: string, companies: T[]): { c: T; by: MatchKind } | null {
+	const k = fold(cell);
+	if (!k) return null;
+	const base = /^([a-z0-9]+)\.[a-z]{1,4}$/.exec(k)?.[1];
+	const list = companies.map((c) => ({ c, t: fold(c.ticker), n: fold(c.name) }));
+	const byTicker = list.find((x) => x.t === k || x.t === base);
+	if (byTicker) return { c: byTicker.c, by: 'ticker' };
+	const byName =
+		list.find((x) => x.n === k) ??
+		list.find((x) => (' ' + k + ' ').includes(' ' + x.n + ' ')) ??
+		list.find((x) => k.length >= 4 && x.n.startsWith(k));
+	if (byName) return { c: byName.c, by: 'name' };
+	const tickerAndMore = list.find((x) => k.startsWith(x.t + ' '));
+	return tickerAndMore ? { c: tickerAndMore.c, by: 'ticker' } : null;
+}
+
+/** Finds the company a cell names: by ticker (optionally with an exchange suffix such as ".DE"), full name, or a name inside a longer one. */
+export function matchCompany<T extends Named>(cell: string, companies: T[]): T | null {
+	return matchWith(cell, companies)?.c ?? null;
+}
+
+const ISIN = /^[A-Z]{2}[A-Z0-9]{9}\d$/;
+/** A cell that reads as a company name rather than a code: words with letters. */
+const isNameCell = (cell: string) => /[a-z]/i.test(cell) && /\s/.test(cell.trim()) && !ISIN.test(cell);
+
+/**
+ * Finds the company a row's key cells (ticker, name, ISIN...) point to. A name match wins. A ticker match counts only
+ * when no other cell names something else: "ENR, ENERGIZER HOLDINGS INC" is not Siemens Energy (ENR).
+ */
+function matchRow<T extends Named>(keys: string[], companies: T[]): T | null {
+	const hits = keys.filter((k) => !ISIN.test(k)).map((k) => ({ k, m: matchWith(k, companies) }));
+	const byName = hits.find((h) => h.m?.by === 'name');
+	if (byName) return byName.m!.c;
+	const byTicker = hits.find((h) => h.m?.by === 'ticker');
+	if (!byTicker) return null;
+	return hits.some((h) => h !== byTicker && isNameCell(h.k)) ? null : byTicker.m!.c;
+}
+
+const CURRENCY_HEADER = /^(currency|currencyprimary|ccy|w(ä|ae)hrung|devise|valuta|moneda)$/i;
+const KEY_HEADER = /^(ticker|symbol|name|instrument|security|product|description|holding|isin|wertpapier|bezeichnung|titel|produkt)/i;
+const TOTAL_ROW = /^(total|sum|summe|gesamt|totaal|totale)\b/i;
+const NOT_AMOUNT_HEADER = /(date|datum|currency|ccy|price|kurs|quantity|qty|shares|units|anzahl|stuck|stück)/i;
+/** Columns that hold money but not the position's value. */
+const NOT_VALUE_HEADER = /(cost|basis|gain|loss|p\s*[/&]\s*l|%|percent|einstand|gewinn|verlust|kosten)/i;
+const AMOUNT_HEADERS: RegExp[] = [
+	/(market|current)\s*value|marktwert|kurswert|valeur\s*(de\s*)?march|valor\s*(de\s*)?mercado|marktwaarde|valore\s*di\s*mercato/i,
+	/(value|wert|valeur|waarde|valor)\s*(in|en)\s*[a-z]{3}\b/i,
+	/(amount|value|total|betrag|wert|bedrag|valeur|importe)/i
+];
+
+/** How well a header names the position's value: 0 is best, null if it does not. */
+export function amountHeaderRank(header: string): number | null {
+	if (NOT_VALUE_HEADER.test(header)) return null;
+	const i = AMOUNT_HEADERS.findIndex((re) => re.test(header));
+	// "Kurswert" (market value) contains "Kurs" (price), so the best match is checked before the price words.
+	if (i < 0 || (i > 0 && NOT_AMOUNT_HEADER.test(header))) return null;
+	return i;
+}
+
+/** Text of a broker file: UTF-16 with a byte order mark, else UTF-8, else Windows-1252 (older Excel exports). */
+export function decodeFile(bytes: Uint8Array): string {
+	if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+	if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
+	try {
+		return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+	} catch {
+		return new TextDecoder('windows-1252').decode(bytes);
+	}
+}
+
+/**
+ * Interactive Brokers activity statements hold many sections, each row starting with the section name and
+ * "Header", "Data", "SubTotal" or "Total". Only the open positions are holdings.
+ */
+function ibkrOpenPositions(rows: string[][]): string[][] | null {
+	if (!rows.some((r) => r[1] === 'Header' && r[0] === 'Statement')) return null;
+	const header = rows.find((r) => r[0] === 'Open Positions' && r[1] === 'Header');
+	if (!header) return [];
+	const cols = header.slice(2);
+	// With lot detail on, each position has a Summary row plus Lot rows for the same shares: keep the summary.
+	const kind = cols.indexOf('DataDiscriminator'), category = cols.indexOf('Asset Category');
+	const data = rows
+		.filter((r) => r[0] === 'Open Positions' && r[1] === 'Data')
+		.map((r) => r.slice(2))
+		.filter((r) => (kind < 0 || r[kind] === 'Summary') && (category < 0 || r[category] !== 'Forex'));
+	return [cols, ...data];
+}
+
+export function parseBrokerCsv<T extends Named>(text: string, companies: T[], opts?: ImportOptions): BrokerImport {
+	const sep = detectSeparator(text);
+	const parsed = parseCsv(text, sep)
+		.map((r) => r.map((c) => c.trim()))
+		.filter((r) => r.some(Boolean));
+	const rows = ibkrOpenPositions(parsed) ?? parsed;
+
+	const votes = { eu: 0, us: 0 };
+	for (const r of rows) for (const c of r) {
+		const st = styleOf(c);
+		if (st) votes[st]++;
+	}
+	const style: DecimalStyle = votes.eu === votes.us ? (sep === ';' ? 'eu' : 'us') : votes.eu > votes.us ? 'eu' : 'us';
+	const num = (c: string) => parseAmount(c, style);
+
+	let keyCols: number[] | null = null, amountCol: number | null = null, currencyCol = -1;
+	let headerCurrency: string | null = null;
+	if (rows.length && rows[0].every((c) => num(c) === null)) {
+		const header = rows.shift()!;
+		currencyCol = header.findIndex((h) => CURRENCY_HEADER.test(h));
+		const keys = header.flatMap((h, i) => (KEY_HEADER.test(h) ? [i] : []));
+		let best = -1, bestRank = Infinity;
+		header.forEach((h, i) => {
+			const rank = amountHeaderRank(h);
+			// Among equally good headers the last wins, as brokers tend to put the total value last.
+			if (rank !== null && rank <= bestRank) [best, bestRank] = [i, rank];
+		});
+		if (keys.length && best >= 0) {
+			[keyCols, amountCol] = [keys, best];
+			// "Market Value (EUR)", "Wert in EUR": the header settles the currency, whatever a currency column says.
+			headerCurrency = cellCurrency(header[best].replace(/^[^(]*?\b(value|wert|valeur|waarde|valor)\b/i, ''));
+		}
+	}
+
+	const res: BrokerImport = {
+		holdings: [], recognised: 0, notRecognised: 0, merged: 0, capped: 0, notPositive: 0, overCap: 0, overLimit: 0, totals: 0, skipped: 0,
+		converted: {}, noRate: {}
+	};
+	const byTicker = new Map<string, Holding>();
+	for (const r of rows) {
+		let amount: number | null = null, keys: string[], amountCell = '';
+		if (keyCols && amountCol !== null) {
+			amountCell = r[amountCol] ?? '';
+			amount = num(amountCell);
+			keys = keyCols.map((i) => r[i] ?? '').filter(Boolean);
+		} else {
+			let at = -1;
+			for (let i = r.length - 1; i > 0 && at < 0; i--) if (num(r[i]) !== null) at = i;
+			if (at > 0) [amountCell, amount] = [r[at], num(r[at])];
+			// Without a header only text can name a holding; numbers before the amount are quantities or prices.
+			keys = r.slice(0, Math.max(at, 0)).filter((c) => c && num(c) === null);
+		}
+		if (keys.length && TOTAL_ROW.test(keys[0])) {
+			res.totals++;
+			continue;
+		}
+		if (amount === null || !keys.length) {
+			res.skipped++;
+			continue;
+		}
+		// A currency named in its own column or in the amount cell: convert it, or leave the row out without a rate.
+		const ccy = headerCurrency ?? (currencyCol >= 0 && /^[a-z]{3}$/i.test(r[currencyCol] ?? '') ? r[currencyCol].toUpperCase() : null) ?? cellCurrency(amountCell);
+		if (opts && ccy && ccy !== opts.currency) {
+			const from = opts.perEur[ccy], to = opts.perEur[opts.currency];
+			if (!from || !to) {
+				res.noRate[ccy] = (res.noRate[ccy] ?? 0) + 1;
+				continue;
+			}
+			amount = (amount / from) * to;
+			res.converted[ccy] = (res.converted[ccy] ?? 0) + 1;
+		}
+		amount = Math.round(amount * 100) / 100;
+		if (!(amount > 0)) {
+			res.notPositive++;
+			continue;
+		}
+		if (amount > MAX_AMOUNT) {
+			res.overCap++;
+			continue;
+		}
+		const company = matchRow(keys, companies);
+		const seen = company && byTicker.get(company.ticker);
+		if (seen) {
+			res.merged++;
+			const sum = Math.round((seen.amount + amount) * 100) / 100;
+			if (sum > MAX_AMOUNT && seen.amount < MAX_AMOUNT) res.capped++;
+			seen.amount = Math.min(MAX_AMOUNT, sum);
+			continue;
+		}
+		if (res.holdings.length >= MAX_HOLDINGS) {
+			res.overLimit++;
+			continue;
+		}
+		const label = keys.find(isNameCell) ?? keys[0];
+		const h: Holding = company
+			? { ticker: company.ticker, amount }
+			: { ticker: OTHER, amount, label: label.replace(/\s+/g, ' ').slice(0, 40).trim() };
+		if (company) {
+			byTicker.set(company.ticker, h);
+			res.recognised++;
+		} else res.notRecognised++;
+		res.holdings.push(h);
+	}
+	return res;
+}
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** What an import did, in words that add up: holdings = recognised + not recognised, and every other row is accounted for. */
+export function importSummary(r: BrokerImport, cap: string): string {
+	const out: string[] = [];
+	if (r.holdings.length) {
+		const parts = [`${r.recognised} recognised`];
+		if (r.notRecognised) parts.push(`${r.notRecognised} not in Leyden's list and counted as 0 W`);
+		out.push(`Imported ${count(r.holdings.length, 'holding', 'holdings')}: ${parts.join(', ')}.`);
+	} else out.push('No rows with a name and an amount above zero were found. Nothing was changed.');
+	const conv = Object.entries(r.converted ?? {});
+	if (conv.length) out.push(`Converted at ECB reference rates: ${conv.map(([c, n]) => `${count(n, 'row', 'rows')} from ${c}`).join(', ')}.`);
+	if (r.merged) out.push(`${count(r.merged, 'row was', 'rows were')} added to a holding of the same company listed earlier.`);
+	if (r.capped) out.push(`${count(r.capped, 'holding was', 'holdings were')} capped at ${cap}.`);
+	const left: string[] = [];
+	if (r.notPositive) left.push(`${count(r.notPositive, 'row', 'rows')} with an amount of zero or less`);
+	if (r.overCap) left.push(`${count(r.overCap, 'row', 'rows')} over the limit of ${cap} per holding`);
+	if (r.overLimit) left.push(`${count(r.overLimit, 'row', 'rows')} beyond the limit of ${MAX_HOLDINGS} holdings`);
+	if (r.totals) left.push(count(r.totals, 'total line', 'total lines'));
+	if (r.skipped) left.push(`${count(r.skipped, 'line', 'lines')} without a name and an amount`);
+	for (const [ccy, n] of Object.entries(r.noRate ?? {})) left.push(`${count(n, 'row', 'rows')} in ${ccy}, which has no exchange rate here`);
+	if (left.length) out.push(`Left out: ${left.join(', ')}.`);
+	return out.join(' ');
+}

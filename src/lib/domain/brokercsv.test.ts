@@ -1,0 +1,281 @@
+import { describe, expect, it } from 'vitest';
+import { MAX_HOLDINGS } from '../portfolio.ts';
+import { amountHeaderRank, decodeFile, detectSeparator, importSummary, matchCompany, otherLabel, parseAmount, parseBrokerCsv, parseMoneyInput, type BrokerImport } from './brokercsv.ts';
+
+const companies = [
+	{ ticker: 'NEE', name: 'NextEra Energy' },
+	{ ticker: 'VWS', name: 'Vestas' },
+	{ ticker: 'ORSTED', name: 'Ørsted' },
+	{ ticker: 'ENR', name: 'Siemens Energy' },
+	{ ticker: '601012', name: 'LONGi Green Energy' },
+	{ ticker: 'ICLN', name: 'iShares Global Clean Energy' },
+	{ ticker: 'BYD', name: 'BYD' }
+];
+
+describe('parseAmount', () => {
+	it.each([
+		['1500', 'us', 1500],
+		['1.234,56', 'us', 1234.56],
+		['1,234.56', 'eu', 1234.56],
+		['1234,56', 'us', 1234.56],
+		['12.5', 'eu', 12.5],
+		['1.234.567', 'us', 1234567],
+		['1,234,567.89', 'eu', 1234567.89],
+		['€ 1.234,56', 'eu', 1234.56],
+		['$1,234.56', 'us', 1234.56],
+		['1 234,56 EUR', 'eu', 1234.56],
+		['USD 99', 'us', 99],
+		['-250', 'us', -250],
+		['(250)', 'us', -250],
+		// Ambiguous: three digits after a single separator follow the file's style.
+		['1,234', 'us', 1234],
+		['1,234', 'eu', 1.234],
+		['1.234', 'eu', 1234],
+		['1.234', 'us', 1.234],
+		['.5', 'us', 0.5]
+	] as const)('%s (%s) is %d', (raw, style, n) => {
+		expect(parseAmount(raw, style)).toBeCloseTo(n, 6);
+	});
+	it.each(['', 'abc', 'Vestas', '1,2,3', '03.12.2026', '2026-12-03', '1.2.3,4', ',5', 'EUR'])('rejects %j', (raw) => {
+		expect(parseAmount(raw, 'us')).toBeNull();
+	});
+});
+
+describe('parseMoneyInput', () => {
+	it.each([
+		['12,5', 12.5],
+		['12.5', 12.5],
+		['1.234,56', 1234.56],
+		['1,234.56', 1234.56],
+		['1,234', 1234],
+		['1.234', 1234],
+		[' 1500 ', 1500],
+		['0,001', 0.001],
+		['-3', -3]
+	] as const)('%j is %d', (raw, n) => {
+		expect(parseMoneyInput(raw)).toBeCloseTo(n, 9);
+	});
+	it.each(['', '  ', 'abc', '1,2,3', '12..5', '1e5'])('rejects %j', (raw) => {
+		expect(parseMoneyInput(raw)).toBeNull();
+	});
+});
+
+describe('detectSeparator', () => {
+	it('prefers tab, then semicolon, then comma', () => {
+		expect(detectSeparator('VWS\t1500')).toBe('\t');
+		expect(detectSeparator('VWS;1,5\nNEE;2,5')).toBe(';');
+		expect(detectSeparator('VWS,1500')).toBe(',');
+	});
+	it('ignores separators inside quotes', () => {
+		expect(detectSeparator('"Name; Inc",1500')).toBe(',');
+	});
+});
+
+describe('matchCompany', () => {
+	it.each([
+		['VWS', 'VWS'],
+		['vws', 'VWS'],
+		['NEE.US', 'NEE'],
+		['Vestas', 'VWS'],
+		['Vestas Wind Systems A/S', 'VWS'],
+		['Orsted A/S', 'ORSTED'],
+		['ØRSTED', 'ORSTED'],
+		['Siemens Energy AG', 'ENR'],
+		['601012', '601012'],
+		['iShares Global Clean', 'ICLN'],
+		['BYD Co Ltd', 'BYD']
+	])('%s is %s', (cell, ticker) => {
+		expect(matchCompany(cell, companies)?.ticker).toBe(ticker);
+	});
+	it.each(['NEED', 'Energy', 'Apple Inc', 'Ves', ''])('does not match %j', (cell) => {
+		expect(matchCompany(cell, companies)).toBeNull();
+	});
+});
+
+describe('parseBrokerCsv', () => {
+	it('reads ticker;amount lines without a header, European decimals', () => {
+		const r = parseBrokerCsv('VWS;1.500,00\nNEE;2.000\n', companies);
+		expect(r.holdings).toEqual([{ ticker: 'VWS', amount: 1500 }, { ticker: 'NEE', amount: 2000 }]);
+		expect(r).toMatchObject({ recognised: 2, notRecognised: 0, skipped: 0 });
+	});
+	it('reads a comma file with a header, quoted fields and US numbers', () => {
+		const r = parseBrokerCsv('Name,Market value\n"Vestas Wind Systems A/S","1,500.50"\n"NextEra Energy, Inc.","$2,000"\n', companies);
+		expect(r.holdings).toEqual([{ ticker: 'VWS', amount: 1500.5 }, { ticker: 'NEE', amount: 2000 }]);
+	});
+	it('reads tab-separated files with CRLF line ends', () => {
+		const r = parseBrokerCsv('Symbol\tValue\r\nICLN\t3000\r\n601012\t800\r\n', companies);
+		expect(r.holdings).toEqual([{ ticker: 'ICLN', amount: 3000 }, { ticker: '601012', amount: 800 }]);
+	});
+	it('uses named columns when the header has them, ignoring price and quantity', () => {
+		const csv = 'ISIN;Name;Quantity;Price;Value;Currency\nDK0061539921;Vestas;100;15,00;1.500,00;EUR\n';
+		expect(parseBrokerCsv(csv, companies).holdings).toEqual([{ ticker: 'VWS', amount: 1500 }]);
+	});
+	it('without named columns takes the last number on the line as the amount', () => {
+		expect(parseBrokerCsv('Vestas;100;1500;EUR', companies).holdings).toEqual([{ ticker: 'VWS', amount: 1500 }]);
+	});
+	it('imports unknown names as holdings outside the transition', () => {
+		const r = parseBrokerCsv('Apple Inc;5000\nVWS;1000', companies);
+		expect(r.holdings).toEqual([
+			{ ticker: 'OTHER', amount: 5000, label: 'Apple Inc' },
+			{ ticker: 'VWS', amount: 1000 }
+		]);
+		expect(r).toMatchObject({ recognised: 1, notRecognised: 1, skipped: 0 });
+	});
+	it('keeps labels short enough for the portfolio format', () => {
+		const r = parseBrokerCsv('A very long fund name that goes on and on and on and on;100', companies);
+		expect(r.holdings[0].label!.length).toBeLessThanOrEqual(60);
+	});
+	it('adds up repeated holdings of the same company', () => {
+		expect(parseBrokerCsv('VWS;1000\nVestas;500', companies).holdings).toEqual([{ ticker: 'VWS', amount: 1500 }]);
+	});
+	it('skips total lines and lines without a name or a positive amount, and counts them', () => {
+		const r = parseBrokerCsv('Total;9999\n;1000\nVWS;0\nVWS;-5\nNEE;abc\nnotes only\n\nNEE;100', companies);
+		expect(r.holdings).toEqual([{ ticker: 'NEE', amount: 100 }]);
+		expect(r).toMatchObject({ totals: 1, skipped: 3, notPositive: 2 });
+	});
+	it('returns nothing for a file without data', () => {
+		for (const t of ['', '\n\n', 'hello world\nno numbers here', '\u0000\u0001binary\u0002', 'Ticker;Amount\n']) {
+			expect(parseBrokerCsv(t, companies).holdings).toEqual([]);
+		}
+	});
+	it('strips a byte order mark', () => {
+		expect(parseBrokerCsv('﻿VWS;10', companies).holdings).toEqual([{ ticker: 'VWS', amount: 10 }]);
+	});
+	it('stops at the holdings limit', () => {
+		const csv = Array.from({ length: MAX_HOLDINGS + 5 }, (_, i) => `Fund ${i};10`).join('\n');
+		const r = parseBrokerCsv(csv, companies);
+		expect(r.holdings).toHaveLength(MAX_HOLDINGS);
+		expect(r.notRecognised).toBe(MAX_HOLDINGS);
+		expect(r).toMatchObject({ overLimit: 5, skipped: 0 });
+	});
+	it('imports the current value from a Fidelity export, not gains or cost', () => {
+		const csv =
+			'Account Number,Account Name,Symbol,Description,Quantity,Last Price,Last Price Change,Current Value,Today\'s Gain/Loss Dollar,Today\'s Gain/Loss Percent,Total Gain/Loss Dollar,Total Gain/Loss Percent,Percent Of Account,Cost Basis Total,Average Cost Basis,Type\n' +
+			'Z12345678,Individual,NEE,NEXTERA ENERGY INC COM,20,$75.00,+$0.50,$1500.00,+$10.00,+0.67%,+$300.00,+25.00%,50.00%,$1200.00,$60.00,Cash\n';
+		expect(parseBrokerCsv(csv, companies).holdings).toEqual([{ ticker: 'NEE', amount: 1500 }]);
+	});
+	it.each([
+		['Market value', 0],
+		['Current Value', 0],
+		['Kurswert', 0],
+		['Value in EUR', 1],
+		['Value', 2],
+		['Total', 2],
+		['Cost Basis Total', null],
+		['Total Gain/Loss Dollar', null],
+		['P/L', null],
+		['Value %', null],
+		['Price', null]
+	])('ranks the header %j as %s', (h, rank) => {
+		expect(amountHeaderRank(h)).toBe(rank);
+	});
+	it('prefers market value over a plain total wherever the columns are', () => {
+		const csv = 'Name;Market value;Total\nVestas;1.000,00;2.000,00\n';
+		expect(parseBrokerCsv(csv, companies).holdings).toEqual([{ ticker: 'VWS', amount: 1000 }]);
+	});
+	it('without a header does not read numbers as names', () => {
+		const withByd = [...companies, { ticker: '1211', name: 'BYD Company' }];
+		const r = parseBrokerCsv('Some ETF;1211;45,20;54.772,40', withByd);
+		expect(r.holdings).toEqual([{ ticker: 'OTHER', amount: 54772.4, label: 'Some ETF' }]);
+	});
+	it('does not match on a ticker when the name in the same row says otherwise', () => {
+		const r = parseBrokerCsv('Symbol,Description,Value\nENR,ENERGIZER HOLDINGS INC,1500\nENR,SIEMENS ENERGY AG,700\nVWS,,300\n', companies);
+		expect(r.holdings).toEqual([
+			{ ticker: 'OTHER', amount: 1500, label: 'ENERGIZER HOLDINGS INC' },
+			{ ticker: 'ENR', amount: 700 },
+			{ ticker: 'VWS', amount: 300 }
+		]);
+	});
+	it('still matches a ticker next to an ISIN', () => {
+		expect(parseBrokerCsv('ISIN;Ticker;Value\nDK0061539921;VWS;100\n', companies).holdings).toEqual([{ ticker: 'VWS', amount: 100 }]);
+	});
+	it('counts rows that are zero or over the limit apart from other skipped rows', () => {
+		const r = parseBrokerCsv('VWS;0\nNEE;5000000000\nnotes only\nICLN;10\nICLN;20', companies);
+		expect(r).toMatchObject({ recognised: 1, notPositive: 1, overCap: 1, skipped: 1, merged: 1 });
+		expect(r.holdings).toEqual([{ ticker: 'ICLN', amount: 30 }]);
+	});
+});
+
+describe('decodeFile', () => {
+	const bytes = (...b: number[]) => new Uint8Array(b);
+	it('reads UTF-8, with or without a byte order mark', () => {
+		expect(decodeFile(new TextEncoder().encode('Ørsted;10'))).toBe('Ørsted;10');
+		expect(decodeFile(bytes(0xef, 0xbb, 0xbf, 0x41))).toBe('A');
+	});
+	it('reads UTF-16 with a byte order mark', () => {
+		expect(decodeFile(bytes(0xff, 0xfe, 0xd8, 0x00, 0x3b, 0x00))).toBe('Ø;');
+		expect(decodeFile(bytes(0xfe, 0xff, 0x00, 0xd8, 0x00, 0x3b))).toBe('Ø;');
+	});
+	it('falls back to Windows-1252 for bytes that are not UTF-8', () => {
+		expect(decodeFile(bytes(0xd8, 0x72, 0x73, 0x74, 0x65, 0x64, 0x3b, 0x80))).toBe('Ørsted;€');
+	});
+});
+
+describe('currencies and statements', () => {
+	const perEur = { EUR: 1, USD: 1.25, DKK: 7.5 };
+	it('converts a currency column into the portfolio currency', () => {
+		const r = parseBrokerCsv('Symbol,CurrencyPrimary,PositionValue\nVWS,DKK,12000\nNEE,USD,1250\n', companies, { currency: 'EUR', perEur });
+		expect(r.holdings).toEqual([{ ticker: 'VWS', amount: 1600 }, { ticker: 'NEE', amount: 1000 }]);
+		expect(r.converted).toEqual({ DKK: 1, USD: 1 });
+		expect(importSummary(r, '€1')).toContain('Converted at ECB reference rates: 1 row from DKK, 1 row from USD.');
+	});
+	it('converts a currency symbol in the amount cell, and leaves out a currency without a rate', () => {
+		const r = parseBrokerCsv('Name,Current Value\n"NextEra Energy","$1,250.00"\n"Vestas","£100"\n', companies, { currency: 'EUR', perEur });
+		expect(r.holdings).toEqual([{ ticker: 'NEE', amount: 1000 }]);
+		expect(importSummary(r, '€1')).toContain('1 row in GBP, which has no exchange rate here');
+	});
+	it('takes the currency a value header names over a currency column', () => {
+		const r = parseBrokerCsv('Symbol,Currency,Quantity,Market Value (EUR)\nNEE,USD,10,1847.00\n', companies, { currency: 'EUR', perEur });
+		expect(r.holdings).toEqual([{ ticker: 'NEE', amount: 1847 }]);
+		const d = parseBrokerCsv('Produkt;Wert in EUR\nVestas;1000,00\n', companies, { currency: 'USD', perEur });
+		expect(d.holdings).toEqual([{ ticker: 'VWS', amount: 1250 }]);
+	});
+	it('counts an Interactive Brokers position once when lot detail is on, and skips cash', () => {
+		const csv = [
+			'Statement,Header,Field Name,Field Value',
+			'Open Positions,Header,DataDiscriminator,Asset Category,Currency,Symbol,Quantity,Value',
+			'Open Positions,Data,Summary,Stocks,USD,NEE,20,1450',
+			'Open Positions,Data,Lot,Stocks,USD,NEE,12,870',
+			'Open Positions,Data,Lot,Stocks,USD,NEE,8,580',
+			'Open Positions,Data,Summary,Forex,EUR,EUR,500,500'
+		].join('\n');
+		expect(parseBrokerCsv(csv, companies, { currency: 'USD', perEur }).holdings).toEqual([{ ticker: 'NEE', amount: 1450 }]);
+	});
+	it('reads only the open positions of an Interactive Brokers activity statement', () => {
+		const csv = [
+			'Statement,Header,Field Name,Field Value',
+			'Statement,Data,Period,"January 1, 2026 - December 1, 2026"',
+			'Open Positions,Header,DataDiscriminator,Asset Category,Currency,Symbol,Quantity,Mult,Cost Price,Cost Basis,Close Price,Value,Unrealized P/L',
+			'Open Positions,Data,Summary,Stocks,USD,NEE,20,1,60,1200,72.5,1450,250',
+			'Open Positions,Data,Summary,Stocks,USD,VWS,10,1,160,1600,180,1800,200',
+			'Open Positions,Total,,Stocks,USD,,,,,2800,,3250,450'
+		].join('\n');
+		const r = parseBrokerCsv(csv, companies, { currency: 'USD', perEur });
+		expect(r.holdings).toEqual([{ ticker: 'NEE', amount: 1450 }, { ticker: 'VWS', amount: 1800 }]);
+	});
+});
+
+describe('importSummary', () => {
+	const base: BrokerImport = { holdings: [], recognised: 0, notRecognised: 0, merged: 0, capped: 0, notPositive: 0, overCap: 0, overLimit: 0, totals: 0, skipped: 0, converted: {}, noRate: {} };
+	const h = { ticker: 'VWS', amount: 1 };
+	it('uses the singular for one holding and adds up', () => {
+		expect(importSummary({ ...base, holdings: [h], recognised: 1 }, '€1,000,000,000')).toBe('Imported 1 holding: 1 recognised.');
+		expect(importSummary({ ...base, holdings: [h, h, h], recognised: 2, notRecognised: 1, merged: 1 }, '€1')).toBe(
+			"Imported 3 holdings: 2 recognised, 1 not in Leyden's list and counted as 0 W. 1 row was added to a holding of the same company listed earlier."
+		);
+	});
+	it('says which rows were left out and why', () => {
+		expect(importSummary({ ...base, notPositive: 2, overCap: 1, skipped: 1 }, '€1,000,000,000')).toBe(
+			'No rows with a name and an amount above zero were found. Nothing was changed. Left out: 2 rows with an amount of zero or less, 1 row over the limit of €1,000,000,000 per holding, 1 line without a name and an amount.'
+		);
+	});
+});
+
+describe('otherLabel', () => {
+	it('drops the suffix earlier imports added and falls back to a generic name', () => {
+		expect(otherLabel('Apple Inc (not recognised)')).toBe('Apple Inc');
+		expect(otherLabel('Savings account')).toBe('Savings account');
+		expect(otherLabel(undefined)).toBe('Other holding');
+		expect(otherLabel(' (not recognised)')).toBe('Other holding');
+	});
+});

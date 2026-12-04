@@ -1,0 +1,176 @@
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+
+/** Ticker, name, group and countries of each row of data/companies.csv (the first fields hold no quoted commas). */
+const COMPANIES = readFileSync(new URL('../data/companies.csv', import.meta.url), 'utf8')
+	.trim()
+	.split('\n')
+	.slice(1)
+	.map((line) => {
+		const [ticker, name] = line.split(',');
+		const tail = line.split(',').slice(-2);
+		return { ticker, name, group: line.split(',')[4], countries: tail[0].split(' ') };
+	});
+
+async function noOverflow(page: Page) {
+	const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+	expect(overflow).toBeLessThanOrEqual(0);
+}
+
+test.describe('home page sections', () => {
+	test.beforeEach(async ({ page }) => {
+		await page.goto('/');
+	});
+
+	test('pace section renders the chart, verdict and source', async ({ page }) => {
+		const pace = page.locator('#pace');
+		await expect(pace.getByRole('heading', { level: 2 })).toHaveText('How fast does capacity have to grow?');
+		await expect(pace.getByTestId('scenario-chart')).toBeVisible();
+		await expect(pace.getByTestId('verdict')).toContainText(/On track|Off track/);
+		await expect(pace.getByTestId('source-note')).toContainText('IRENA [1]');
+		await expect(pace.getByTestId('source-note').locator('a').first()).toHaveAttribute('href', '#src-1');
+	});
+
+	test('the slider changes the verdict', async ({ page }) => {
+		const verdict = page.getByTestId('verdict');
+		const slider = page.getByLabel(/Annual growth/);
+		// A fill before hydration is lost, so retry until the page reacts.
+		await expect(async () => {
+			await slider.fill('25');
+			await expect(page.getByTestId('rate-value')).toHaveText('25.0%', { timeout: 500 });
+		}).toPass();
+		await expect(verdict).toContainText('On track');
+		await expect(verdict).toContainText('2029');
+		await slider.fill('10');
+		await expect(verdict).toContainText('Off track');
+		await expect(verdict).toContainText('short');
+	});
+
+	test('scenario chart reads out yearly values from the keyboard', async ({ page }) => {
+		const readout = page.getByTestId('scenario-readout');
+		// Keys pressed before hydration are lost, so retry until the chart reacts.
+		await expect(async () => {
+			await page.getByRole('group', { name: /Scenario chart/ }).focus();
+			await page.keyboard.press('ArrowLeft');
+			await expect(readout).toContainText(/^2024: built \d\.\d\d TW$/, { timeout: 500 });
+		}).toPass();
+		await page.keyboard.press('End');
+		await expect(readout).toContainText(/^2030: your scenario .* path to target 11\.20 TW$/);
+	});
+
+	test('supply and demand charts render with sources', async ({ page }) => {
+		const mix = page.locator('#mix');
+		for (const id of ['chart-mix', 'chart-added', 'chart-race']) await expect(mix.getByTestId(id).getByTestId('source-note')).toBeVisible();
+		await expect(mix.getByTestId('chart-mix').getByTestId('source-note')).toContainText('IRENA [1]');
+		await expect(mix.getByTestId('chart-race').getByTestId('source-note')).toContainText('Ember [2]');
+		await expect(mix.getByTestId('chart-race')).toContainText('paid report');
+		await expect(mix.getByTestId('donut')).toHaveAttribute('role', 'img');
+		// The battery note shows no figures.
+		await expect(mix.getByTestId('chart-batteries')).not.toContainText(/\d/);
+	});
+
+	test('additions switch between GW and share', async ({ page }) => {
+		const bars = page.getByTestId('added-bars');
+		await expect(bars).toContainText('GW');
+		await page.getByRole('button', { name: 'Share' }).click();
+		await expect(bars).not.toContainText('GW');
+		await expect(bars).toContainText('%');
+	});
+
+	test('country panel lists companies active there, linking to their pages', async ({ page }) => {
+		const chips = page.getByTestId('active-here').getByRole('link');
+		const expected = COMPANIES.filter((c) => c.group !== 'fund' && c.countries.includes('156'));
+		await expect(chips).toHaveCount(expected.length);
+		await chips.first().click();
+		await expect(page).toHaveURL(/\/companies\/[^/]+$/);
+		await expect(page.getByTestId('disclaimer')).toBeVisible();
+	});
+
+	test('?country= selects a country on the globe', async ({ page }) => {
+		await page.goto('/?country=276');
+		await expect(page.getByTestId('selected-name')).toHaveText('Germany');
+	});
+
+	test('market data is the last numbered entry in the sources', async ({ page }) => {
+		const last = page.locator('#sources ol > li').last();
+		await expect(last).toContainText('Market data');
+		const id = await last.getAttribute('id');
+		expect(id).toBe(`src-${await page.locator('#sources ol > li').count()}`);
+		await noOverflow(page);
+	});
+});
+
+test.describe('companies list', () => {
+	test('scatter, watchlist, mock badge, disclaimer and sources', async ({ page }) => {
+		await page.goto('/companies');
+		await expect(page.getByTestId('scatter')).toBeVisible();
+		await expect(page.getByTestId('watchlist').getByRole('link')).toHaveCount(COMPANIES.length);
+		await expect(page.getByTestId('mock-banner')).toBeVisible();
+		await expect(page.getByTestId('disclaimer')).toBeVisible();
+		await expect(page.getByTestId('source-note').first()).toContainText('mock market data');
+		await expect(page.getByTestId('source-note').first().locator('a').first()).toHaveAttribute('href', /\/#src-\d+$/);
+		await noOverflow(page);
+		for (const a of await page.getByTestId('watchlist').getByRole('link').all()) expect((await a.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+	});
+
+	test('filters by country from the URL and from the select', async ({ page }) => {
+		await page.goto('/companies?country=156');
+		const inChina = COMPANIES.filter((c) => c.countries.includes('156'));
+		await expect(page.getByTestId('watchlist').getByRole('link')).toHaveCount(inChina.length);
+		await expect(page.getByTestId('filter-note')).toContainText('China');
+
+		await page.getByLabel('Country where companies are active').selectOption({ label: 'India' });
+		await expect(page).toHaveURL(/country=356/);
+		await expect(page.getByTestId('watchlist').getByRole('link')).toHaveCount(COMPANIES.filter((c) => c.countries.includes('356')).length);
+
+		await page.getByLabel('Country where companies are active').selectOption({ label: 'All countries' });
+		await expect(page.getByTestId('watchlist').getByRole('link')).toHaveCount(COMPANIES.length);
+	});
+});
+
+test.describe('company pages', () => {
+	for (const c of COMPANIES) {
+		test(`${c.ticker} loads`, async ({ page }) => {
+			const res = await page.goto(`/companies/${c.ticker}`);
+			expect(res?.status()).toBe(200);
+			await expect(page.getByRole('heading', { level: 1 })).toHaveText(c.name);
+			await expect(page.getByTestId('price-chart')).toBeVisible();
+			await expect(page.getByTestId('mock-banner')).toBeVisible();
+			await expect(page.getByTestId('disclaimer')).toBeVisible();
+			await expect(page.getByTestId(c.group === 'fund' ? 'fund-holdings' : 'ratings')).toBeVisible();
+			if (c.group === 'fund') await expect(page.getByTestId('ratings')).toHaveCount(0);
+			await expect(page.getByTestId('countries').getByRole('link').first()).toHaveAttribute('href', /\/\?country=\d{3}#map$/);
+		});
+	}
+
+	test('range buttons change the chart, hover reads a price', async ({ page }) => {
+		await page.goto('/companies/VWS');
+		const line = page.getByTestId('price-line');
+		const readout = page.getByTestId('price-readout');
+		const before = await line.getAttribute('d');
+		const since = await readout.textContent();
+		await page.getByRole('button', { name: '1M' }).click();
+		await expect(page.getByRole('button', { name: '1M' })).toHaveAttribute('aria-pressed', 'true');
+		await expect(line).not.toHaveAttribute('d', before!);
+		await expect(readout).not.toHaveText(since!);
+		await page.getByRole('button', { name: '5Y' }).click();
+		await expect(line).not.toHaveAttribute('d', before!);
+
+		await expect(readout).toContainText('latest');
+		const box = (await page.getByTestId('price-chart').boundingBox())!;
+		await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2);
+		await expect(readout).not.toContainText('latest');
+		await noOverflow(page);
+	});
+
+	test('countries link back to the globe', async ({ page }) => {
+		await page.goto('/companies/VWS');
+		await page.getByTestId('countries').getByRole('link', { name: 'Germany' }).click();
+		await expect(page.getByTestId('selected-name')).toHaveText('Germany');
+	});
+
+	test('unknown ticker is a 404', async ({ page }) => {
+		const res = await page.goto('/companies/NOPE');
+		expect(res?.status()).toBe(404);
+	});
+});

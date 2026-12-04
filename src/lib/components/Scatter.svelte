@@ -1,0 +1,108 @@
+<script lang="ts" module>
+	export interface Dot {
+		key: string;
+		name: string;
+		/** Project pipeline or order backlog, GW. */
+		x: number;
+		/** Upside to the mean analyst target, %. */
+		y: number;
+		/** Market value, USD bn; sets the circle area. */
+		size: number;
+		color: string;
+		href: string;
+	}
+</script>
+
+<script lang="ts">
+	import { linear, niceTicks } from '#lib/chart.ts';
+	import { signedPct } from '#lib/format.ts';
+
+	let { dots }: { dots: Dot[] } = $props();
+
+	let width = $state(640);
+	const w = $derived(Math.max(300, width));
+	const h = $derived(w < 480 ? 300 : 340);
+	const m = { l: 50, r: 16, t: 26, b: 40 };
+
+	const xTicks = $derived(niceTicks(0, Math.max(1, ...dots.map((d) => d.x)), 5));
+	const yTicks = $derived(niceTicks(Math.min(0, ...dots.map((d) => d.y)), Math.max(1, ...dots.map((d) => d.y)), 5));
+	const x = $derived(linear([xTicks[0], xTicks[xTicks.length - 1]], [m.l, w - m.r]));
+	const y = $derived(linear([yTicks[0], yTicks[yTicks.length - 1]], [h - m.b, m.t]));
+	const maxR = $derived(w < 480 ? 18 : 26);
+	const k = $derived(maxR / Math.sqrt(Math.max(1e-9, ...dots.map((d) => d.size))));
+	const radius = (d: Dot) => Math.max(5, Math.sqrt(d.size) * k);
+	const bySize = $derived([...dots].sort((a, b) => b.size - a.size));
+	const byX = $derived([...dots].sort((a, b) => a.x - b.x || b.y - a.y));
+
+	let hover: Dot | null = $state(null);
+	let focused: string | null = $state(null);
+	const line = (d: Dot) => `${d.name}: ${d.x.toFixed(1)} GW pipeline, ${signedPct(d.y, 0)} to mean target, $${d.size.toFixed(1)} bn market value`;
+</script>
+
+<p class="readout" aria-live="polite"><strong>{hover ? line(hover) : 'Hover or focus a circle; select it to open the company.'}</strong></p>
+<div class="frame" bind:clientWidth={width}>
+	<svg viewBox="0 0 {w} {h}" role="group" aria-label="Scatter chart of companies by project pipeline and upside to the mean analyst target, circle size by market value. Each circle links to its company." data-testid="scatter">
+		{#each yTicks as t (t)}
+			<line x1={m.l} x2={w - m.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#8A8A8A' : '#E4E1DA'} />
+			<text x={m.l - 6} y={y(t) + 4} class="tick" text-anchor="end">{t > 0 ? '+' : ''}{t}%</text>
+		{/each}
+		{#each xTicks as t (t)}
+			<text x={x(t)} y={h - m.b + 16} class="tick" text-anchor="middle">{t}</text>
+		{/each}
+		<text x={(m.l + w - m.r) / 2} y={h - 6} class="axis" text-anchor="middle">Project pipeline or order backlog, GW</text>
+		<text x={m.l} y="12" class="axis">Upside to mean analyst target</text>
+		<!-- Drawn largest first, so small circles stay visible on top. -->
+		<g aria-hidden="true" class="dots">
+			{#each bySize as d (d.key)}
+				<circle cx={x(d.x)} cy={y(d.y)} r={radius(d)} fill={d.color} fill-opacity={hover?.key === d.key ? 0.95 : 0.6} stroke={hover?.key === d.key ? (focused === d.key ? 'var(--focus)' : '#121212') : '#FBFAF7'} stroke-width={focused === d.key ? 3 : 2} />
+			{/each}
+		</g>
+		<!-- Links in order of position, so Tab moves left to right; each has a tap area of at least 24px. -->
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- the page passes resolved hrefs -->
+		{#each byX as d (d.key)}
+			<a
+				href={d.href}
+				aria-label={line(d)}
+				onpointerenter={() => (hover = d)}
+				onpointerleave={() => (hover = null)}
+				onfocus={() => ((hover = d), (focused = d.key))}
+				onblur={() => ((hover = null), (focused = null))}
+			>
+				<circle class="hit" cx={x(d.x)} cy={y(d.y)} r={Math.max(12, radius(d))} />
+			</a>
+		{/each}
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+	</svg>
+</div>
+
+<style>
+	.readout {
+		font-size: 13px;
+		min-height: 40px;
+	}
+	svg {
+		display: block;
+		width: 100%;
+		height: auto;
+		font-family: var(--sans);
+	}
+	.tick {
+		font-size: 11px;
+		fill: var(--muted);
+	}
+	.axis {
+		font-size: 11px;
+		font-weight: 600;
+		fill: var(--ink);
+	}
+	a:focus-visible {
+		outline: none;
+	}
+	.dots {
+		pointer-events: none;
+	}
+	.hit {
+		fill: transparent;
+		pointer-events: all;
+	}
+</style>

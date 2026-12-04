@@ -1,1 +1,36 @@
-# leyden
+# Leyden
+
+Where the world builds renewable power and battery storage, how far it is from
+11.2 TW by 2030, and which listed companies and funds do the building.
+Informational only: no investment advice.
+
+## Run it
+
+```sh
+docker compose up                                        # http://localhost:3000, with Postgres
+docker compose -f compose.yaml -f compose.mail.yaml up   # also Mailpit at http://localhost:8025, to sign in locally
+```
+
+Accounts are optional and private by default: sign in with an email link, save
+your portfolio, and choose whether you appear in the ranking (handle and watts
+per EUR 1,000 only; amounts, holdings and email are never shown). For a real
+server set `ORIGIN` (your public URL), `SMTP_URL`, `MAIL_FROM` and
+`POSTGRES_PASSWORD` in `.env`; see [CLAUDE.md](CLAUDE.md#accounts-phase-4).
+
+Behind a reverse proxy, also set `ADDRESS_HEADER=X-Forwarded-For` and
+`XFF_DEPTH` (the number of proxies in front of the app; usually `1`), and keep
+the app port reachable only through the proxy (e.g. `PORT=127.0.0.1:3000`).
+Otherwise every visitor seems to come from the proxy's address and all share
+one sign-in rate limit.
+
+Development: `npm install`, then `npm run dev`. See [CLAUDE.md](CLAUDE.md) for
+architecture, commands and the roadmap.
+
+## Data
+
+Country figures come from IRENA and Ember and live in [`data/`](data/), each row
+with its source. Refresh them with `npm run fetch-data`.
+
+## Licence
+
+GNU Affero General Public License v3.0 or later. See [LICENSE](LICENSE).

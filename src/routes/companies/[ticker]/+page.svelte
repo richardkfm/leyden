@@ -1,0 +1,264 @@
+<script lang="ts">
+	import { resolve } from '$app/paths';
+	import AnalystPanel from '#lib/components/AnalystPanel.svelte';
+	import BarList from '#lib/components/BarList.svelte';
+	import Disclaimer from '#lib/components/Disclaimer.svelte';
+	import MockBanner from '#lib/components/MockBanner.svelte';
+	import PriceChart from '#lib/components/PriceChart.svelte';
+	import SourceNote from '#lib/components/SourceNote.svelte';
+	import { C, GROUP_COLORS } from '#lib/components/palette.ts';
+	import { GROUP_LABELS, HORIZON_DEFINITION, HORIZON_LABELS, lastDays, RANGES, type RangeKey } from '#lib/domain/companies.ts';
+	import { AREAS, fundCoverage, horizon, REGIONS } from '#lib/domain/lookthrough.ts';
+	import { num } from '#lib/format.ts';
+	import type { RegionKey } from '#lib/market.ts';
+
+	let { data } = $props();
+
+	const co = $derived(data.company);
+	const s = $derived(data.snapshot);
+	let range: RangeKey = $state('1Y');
+	const series = $derived(lastDays(data.history, RANGES.find((r) => r.key === range)!.days));
+	const hz = $derived(horizon(s));
+	const pct = (v: number) => Math.round(v * 100) + '%';
+	// Look-through counts only the holdings among the companies Leyden lists.
+	const coverage = $derived(s.fund ? fundCoverage(s.fund, Object.fromEntries(data.holdings.filter((h) => h.listed).map((h) => [h.ticker, true]))) : 0);
+	const REGION_LABELS: Record<RegionKey, string> = { '156': 'China', '840': 'United States', EU: 'European Union', '356': 'India', R: 'Rest of world' };
+	const plan = $derived(
+		s.plan && {
+			title: s.plan.kind === 'production' ? 'Production plan' : 'Build-out plan',
+			note: s.plan.kind === 'production' ? 'Stated yearly output goal against current yearly output.' : 'Stated capacity goal against capacity delivered so far.',
+			rows: [
+				{ label: s.plan.kind === 'production' ? 'Goal, GW a year' : 'Goal, GW', value: s.plan.goalGw, text: num(s.plan.goalGw) + ' GW', color: C.pale },
+				{ label: s.plan.kind === 'production' ? 'Current, GW a year' : 'Delivered, GW', value: s.plan.doneGw, text: num(s.plan.doneGw) + ' GW', color: C.navy }
+			]
+		}
+	);
+</script>
+
+<svelte:head>
+	<title>{co.name} ({co.ticker}) · Leyden</title>
+</svelte:head>
+
+<div class="page">
+	<p class="back"><a href={resolve('/companies')}>← All companies</a></p>
+	<article aria-labelledby="co-title">
+		<div class="head">
+			<div>
+				<p class="kicker">{co.ticker} · {co.exchange} · {GROUP_LABELS[co.group]}</p>
+				<h1 id="co-title" class="serif">{co.name}</h1>
+				<p class="meta">{co.role}</p>
+			</div>
+		</div>
+		<MockBanner show={data.marketInfo.mock} />
+
+		<div class="cols">
+			<div class="main">
+				<noscript><p class="no-js">Showing one year. The other ranges and reading single prices need JavaScript.</p></noscript>
+				<div class="ranges js-only" role="group" aria-label="Price range">
+					{#each RANGES as r (r.key)}
+						<button class="btn" class:on={r.key === range} aria-pressed={r.key === range} onclick={() => (range = r.key)}>{r.key}</button>
+					{/each}
+				</div>
+				<PriceChart {series} currency={s.currency} label="{co.name}, {range}" />
+				<SourceNote sources={data.sources} ids={[]} market={data.marketInfo} lead="Daily closing prices in {s.currency}." />
+
+				<dl class="facts">
+					<div><dt>Market value</dt><dd>${num(s.marketCapUsdBn, 1)} bn</dd></div>
+					{#if co.group !== 'fund'}
+						<!-- Zero means the figure does not apply (a storage maker builds no capacity of its own), so it is left out. -->
+						{#if s.builtGw}<div><dt>Clean capacity</dt><dd>{num(s.builtGw, 1)} GW</dd></div>{/if}
+						{#if s.pipelineGw}<div><dt>Pipeline or backlog</dt><dd>{num(s.pipelineGw, 1)} GW</dd></div>{/if}
+						{#if s.storageGwhPerYear}<div><dt>Storage a year</dt><dd>{num(s.storageGwhPerYear, 1)} GWh</dd></div>{/if}
+					{/if}
+					{#if co.group !== 'fund'}<div><dt>Projection label</dt><dd>{HORIZON_LABELS[hz]}</dd></div>{/if}
+				</dl>
+				{#if co.group !== 'fund'}<p class="meta" data-testid="horizon-definition">{HORIZON_DEFINITION}</p>{/if}
+			</div>
+
+			<aside class="side">
+				{#if s.fund}
+					<div data-testid="fund-holdings">
+						<p class="kicker">Look-through holdings</p>
+						<p class="meta">Funds have no analyst ratings. These are the fund's holdings among the companies Leyden lists, by weight.</p>
+						<ul class="holdings">
+							{#each data.holdings as h (h.ticker)}
+								<li>
+									{#if h.listed}<a href={resolve('/companies/[ticker]', { ticker: h.ticker })}>{h.name}</a>{:else}{h.name}{/if}
+									<strong>{pct(h.weight)}</strong>
+								</li>
+							{/each}
+						</ul>
+						<p class="meta" data-testid="fund-coverage">Looked through: {pct(coverage)} of {co.ticker}'s weight; the rest is not counted.</p>
+					</div>
+					<div>
+						<p class="kicker">By area, whole fund</p>
+						<BarList rows={AREAS.filter((a) => s.fund!.mix[a]).map((a) => ({ label: GROUP_LABELS[a], value: s.fund!.mix[a]!, text: pct(s.fund!.mix[a]!), color: GROUP_COLORS[a] }))} max={1} height={12} track={C.track} />
+					</div>
+					<div>
+						<p class="kicker">By region, whole fund</p>
+						<BarList
+							rows={REGIONS.filter((r) => s.fund!.regions[r]).map((r) => ({ label: REGION_LABELS[r], value: s.fund!.regions[r]!, text: pct(s.fund!.regions[r]!), color: C.blue }))}
+							max={1}
+							height={12}
+							track={C.track}
+						/>
+					</div>
+				{:else if s.consensus}
+					<AnalystPanel consensus={s.consensus} price={s.price} currency={s.currency} />
+				{:else}
+					<p class="meta">No analyst cover.</p>
+				{/if}
+
+				{#if plan}
+					<div data-testid="plan">
+						<p class="kicker">{plan.title}</p>
+						<BarList rows={plan.rows} max={plan.rows[0].value} height={12} track={C.track} />
+						<p class="meta">{plan.note}</p>
+					</div>
+				{/if}
+
+				<div data-testid="countries">
+					<p class="kicker">Countries active</p>
+					<ul class="chips">
+						{#each data.countries as c (c.iso)}
+							<li>
+								{#if c.hasData}
+									<a href={resolve(`/?country=${c.iso}#map`)}>{c.name}</a>
+								{:else}
+									<span>{c.name}</span>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+				</div>
+				<SourceNote sources={data.sources} ids={[co.sourceId]} market={data.marketInfo} lead="Role and countries from the company's annual report; all other figures in this panel from the market data provider." />
+			</aside>
+		</div>
+		<Disclaimer />
+	</article>
+</div>
+
+<style>
+	.page {
+		max-width: 1200px;
+		margin: 0 auto;
+		padding: 0 24px;
+	}
+	.back {
+		padding-top: 12px;
+		font-size: 13px;
+	}
+	.back a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+	}
+	article {
+		padding: 8px 0 32px;
+		display: flex;
+		flex-direction: column;
+		gap: 20px;
+	}
+	.head {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: flex-end;
+		gap: 8px 16px;
+	}
+	h1 {
+		font-size: 32px;
+		font-weight: 600;
+		line-height: 1.1;
+	}
+	.cols {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 28px 40px;
+	}
+	.main {
+		flex: 2 1 520px;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+	}
+	.side {
+		flex: 1 1 300px;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 18px;
+	}
+	.ranges {
+		display: flex;
+		gap: 4px;
+	}
+	.ranges .btn {
+		min-width: 44px;
+		background: #fff;
+		color: var(--ink);
+		padding: 10px 12px;
+	}
+	.ranges .btn.on {
+		background: var(--ink);
+		color: #fff;
+	}
+	.facts {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 12px 28px;
+		margin: 12px 0 0;
+		padding-top: 12px;
+		border-top: 1px solid var(--hair);
+	}
+	.facts dt {
+		font-size: 12px;
+		color: var(--muted);
+	}
+	.facts dd {
+		margin: 0;
+		font: 600 20px var(--serif);
+	}
+	ul {
+		list-style: none;
+		margin: 6px 0 0;
+		padding: 0;
+	}
+	.holdings li {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		min-height: 44px;
+		border-top: 1px solid var(--hair);
+		font-size: 14px;
+	}
+	.holdings a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+	}
+	.chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.chips a,
+	.chips span {
+		font-size: 13px;
+		font-weight: 600;
+		padding: 0 10px;
+		min-height: 44px;
+		display: inline-flex;
+		align-items: center;
+		border: 1px solid var(--hair);
+		border-radius: 3px;
+		text-decoration: none;
+	}
+	@media (max-width: 600px) {
+		.main,
+		.side {
+			flex-basis: 100%;
+		}
+	}
+</style>

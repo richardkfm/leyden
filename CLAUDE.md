@@ -6,8 +6,15 @@ from its 2030 goal (11.2 TW), and which listed companies and funds do the
 building. Users can enter a portfolio and see their "look-through watts": their
 stake in the clean capacity those companies build.
 
-Status: planning. No application code yet. Items marked **(open)** await the
-owner's decision; do not settle them yourself.
+Status: Phases 1–4 built and reviewed (reports in `docs/reviews/`), awaiting the
+owner's OK. Items marked **(open)** await the owner's decision; do not settle
+them yourself:
+- **(open)** Look-through counts a maker's yearly shipments as capacity built,
+  which double-counts with owners and favours makers in the ranking.
+- **(open)** Broad ETFs (MSCI World, All-World) and UCITS clean-energy ETFs are
+  not looked through: no free, sourced holdings files found yet.
+- **(open)** `sources.csv` links IRENA's general publications page; the specific
+  2030 tripling report URL is unconfirmed.
 
 ## Hard constraints
 
@@ -25,15 +32,14 @@ owner's decision; do not settle them yourself.
   source.
 - **Market data** (prices, analyst targets) sits behind a provider interface. A
   deterministic mock provider ships first; mock data is labelled as mock in the UI.
-- **Ask the owner first** before choosing a licence (leaning AGPL) or adding any
-  paid service.
+- **Licence:** AGPL-3.0-or-later (decided). Ask the owner before adding any paid service.
 
 ## Stack
 
-- **SvelteKit** (Svelte 5, TypeScript strict, `adapter-node`), server-rendered.
+- **SvelteKit 3** (Svelte 5, TypeScript strict, `adapter-node`), server-rendered.
 - **PostgreSQL + Drizzle ORM** (drizzle-kit migrations) for accounts, sessions
-  and saved portfolios. **(open)** whether Postgres enters the compose file in
-  Phase 1 or only in Phase 4, when something first needs it.
+  and saved portfolios (`postgres` driver). Optional: without `DATABASE_URL`
+  the app runs and accounts and ranking say they are not set up.
 - **Globe:** Canvas 2D with `d3-geo` (orthographic) and Natural Earth 1:110m
   borders, vendored in the repo. No WebGL, no map tiles.
 - **Charts:** hand-written SVG Svelte components (`d3-scale`/`d3-shape` for
@@ -42,7 +48,7 @@ owner's decision; do not settle them yourself.
   Franklin) are self-hosted; the app makes no third-party requests at runtime.
 - **Auth (Phase 4):** email magic link written in-house (hashed single-use
   token, 15-minute expiry, HttpOnly session cookie), mail via any SMTP server
-  (`nodemailer`); Mailpit in the dev compose profile.
+  (`nodemailer`); Mailpit via the `compose.mail.yaml` override for local use.
 - **Tests:** Vitest (unit), Playwright (end-to-end, desktop and phone viewport).
 
 ## Architecture
@@ -56,19 +62,27 @@ docs/prototype/           design prototype (reference only)
 scripts/fetch-data        refreshes data/*.csv from the free sources
 src/
   lib/domain/             pure TypeScript, no I/O, runs on server and client
-    scenario.ts           growth path, year the target is reached
+    scenario.ts           growth path, required rate, verdict, year the target is reached
+    companies.ts          upside to analyst target, price change, consensus label, country filter
     lookthrough.ts        stake -> watts built, pipeline, storage; fund look-through
-    horizon.ts            quick winner / long play / steady labels
+    horizon.ts            projection labels (keys quick / long / steady)
     targetmix.ts          current mix against target mix
     ranking.ts            watts per EUR 1,000
     brokercsv.ts          broker CSV parsing
   lib/server/
     data/                 CSV loader + validation (fails the build on bad rows)
     market/               MarketDataProvider interface, mock provider
-    db/                   Drizzle schema and queries (Phase 4)
-    auth/                 magic link, sessions (Phase 4)
-  lib/components/         Globe, charts, SourceNote, Disclaimer, MockBadge
+    db/                   Drizzle schema, connection, migrator (migrations in /drizzle)
+    auth/                 magic link, sessions, rate limits, mail
+    account.ts            owner-only account and portfolio queries
+    ranking.ts            public ranking from public accounts' saved portfolios
+  lib/chart.ts            scales, ticks and SVG paths for the hand-written charts
+  lib/format.ts           prices, percentages, dates
+  lib/components/         Globe, charts, SourceNote, Disclaimer, MockBanner
   routes/                 pages and endpoints
+    /                     hero globe (?country=ISO numeric selects a country), #pace, #mix, #sources
+    /companies            scatter and watchlist, ?country= filter
+    /companies/[ticker]   price chart, analyst figures or fund look-through, plan, countries; 404 if unknown
 tests/                    Playwright specs
 compose.yaml  Dockerfile
 ```
@@ -112,9 +126,12 @@ Rules that hold the design together:
   stake x attributable capacity; likewise for project pipeline and battery
   storage. Funds are looked through to their holdings by weight. Benchmark:
   11.2 TW / 8.2 billion people, about 1.4 kW each.
-- **Horizon labels:** quick winner = mean 12-month analyst target at least 15%
-  above the price; long play = projected gain to 2030 of 60% or more; otherwise
-  steady. Labels describe projections, not advice, and say so.
+- **Projection labels** (internal keys quick / long / steady): "Analyst target
+  ≥15% above price" = mean 12-month analyst target at least 15% above the price;
+  otherwise "2030 projection ≥60%" = projected gain to 2030 of 60% or more;
+  otherwise "Neither". Phones may use "Target ≥15%", "2030 ≥60%", "Neither".
+  Neutral wording and colours, so no label reads as a buy signal. Labels describe
+  projections, not advice, say so, and are defined next to their first use.
 - **Target mix:** five areas (solar, wind, batteries and storage, grid, builders
   and owners). Shows current share against target and the euro amount by area
   (never by stock) needed to match.
@@ -129,10 +146,10 @@ Rules that hold the design together:
 | View / need | Source | Access |
 | --- | --- | --- |
 | Built, Added | IRENA IRENASTAT, table `Country_ELECSTAT_2026_H2` (capacity in MW by country, technology, year to 2025) | PxWeb JSON API at `pxweb.irena.org/api/v1/en/IRENASTAT`, no key |
-| Demand | Ember, yearly electricity demand by country (CC BY 4.0) | REST API at `api.ember-energy.org/v1`, free key |
+| Demand | Ember, yearly electricity data by country (CC BY 4.0) | public CSV download, no key (`files.ember-energy.org`); REST API needs a free key |
 | Planned | Global Energy Monitor solar and wind trackers (CC BY 4.0) | no API; spreadsheet download, aggregated by script |
-| Batteries | no free country-level API found yet | open |
-| Gap (national 2030 targets) | no free API found yet | open |
+| Batteries | no free country-level dataset found yet: layer shows "No data" | open |
+| Gap (national 2030 targets) | no free dataset found yet: layer shows "No data" | open |
 | EUR/USD and other rates | ECB reference rates | `api.frankfurter.dev`, or the ECB daily XML; no key |
 | Population | World Bank `SP.POP.TOTL` | `api.worldbank.org/v2`, no key |
 
@@ -156,8 +173,8 @@ headlines, Libre Franklin for text.
   selected-country panel. Country data from a CSV in `/data` with a source
   column.
 - **Phase 2:** scenario chart, supply/demand charts, company pages.
-- **Phase 3:** portfolio (manual entry and broker CSV import, target mix, quick
-  winners vs. long plays, look-through watts).
+- **Phase 3:** portfolio (manual entry and broker CSV import, target mix, projection
+  labels, look-through watts).
 - **Phase 4:** accounts with email magic link, public/private switch, ranking by
   watts per EUR 1,000.
 
@@ -180,7 +197,69 @@ Work one phase at a time. Stop at the end of each phase for the owner's OK.
   and say so.
 - No code comments that restate the code; explain only what is not obvious.
 
+## Accounts (Phase 4)
+
+- Sign-in: `POST /auth/request` (form) emails `/auth/verify?token=…`; GET only
+  shows a confirm button (mail scanners prefetch links), the POST consumes the
+  token and sets the `leyden_session` cookie. Tokens and session ids are stored
+  as SHA-256 hashes only. Rate limits, in memory: 30 requests per client
+  address per 15 minutes; per email one link a minute and at most 10 an hour
+  (only sent links count, so nobody can lock an address out for long). Sign-out is `POST /auth/signout`; signing in
+  again ends the browser's previous session, and "Sign out everywhere" on
+  `/account` deletes all of the user's sessions.
+- Database down: `/ranking` shows "Ranking unavailable" (503), `/api/ranking`
+  answers 503, sign-in shows a friendly error; the rest of the site works.
+- `hooks.server.ts` puts `{ id, handle }` in `event.locals.user`; pages only get
+  the handle. Migrations in `drizzle/` run at server start (and are retried on
+  the next request if the database was not up yet).
+- `/account`: handle, Private/Public, show mix, save the browser portfolio,
+  sign out everywhere, delete account. `/api/portfolio` (GET/PUT): owner only, same origin, JSON up
+  to 64 KiB, validated by `parsePortfolio`; `src/lib/portfolio-sync.ts` is the
+  browser client. `/api/ranking`: public JSON of `PublicRankingEntry` only. The ranking
+  is cached in memory for 60 s and cleared whenever a portfolio, handle or
+  visibility changes through the app (direct database edits show within a minute).
+- Changing the schema: edit `src/lib/server/db/schema.ts`, then
+  `npx drizzle-kit generate --name <what>` and commit the new file in `drizzle/`.
+
+Environment (declared in `src/env.ts`, read from `$app/env/private`):
+
+| Variable | Needed for |
+| --- | --- |
+| `DATABASE_URL` | accounts, saved portfolios, ranking. Unset: those features are off |
+| `ORIGIN` | public URL, e.g. `https://leyden.example.org`. Sign-in links are always built from it (adapter-node also uses it for CSRF checks). Only the Vite dev server and `NODE_ENV=test` fall back to the request's own origin; any other server without `ORIGIN` refuses to send links. Compose defaults it to `http://localhost:3000` so a local `docker compose up` works; the server logs a warning once when ORIGIN is a loopback address but a request arrives under another host name |
+| `SMTP_URL` | sending sign-in emails, e.g. `smtps://user:pass@host:465`. Unset in dev (`npm run dev`) or with `NODE_ENV=test`: the link is printed to the server log instead. Unset anywhere else: no email is sent and an error is logged |
+| `MAIL_FROM` | sender address |
+| `ADDRESS_HEADER`, `XFF_DEPTH` | behind a reverse proxy: `X-Forwarded-For` and the number of proxies, so rate limits see the client's address instead of the proxy's (adapter-node options; commented out in `compose.yaml`). Set them only when the app is reachable through the proxy alone |
+| `POSTGRES_PASSWORD` | compose only; defaults to `leyden`. Set it (e.g. in `.env`, URL-safe characters) before the first start on a real server |
+
+The session cookie is `Secure` except in dev or with `NODE_ENV=test`, so serve
+production over HTTPS; browsers accept it on `http://localhost` too. These
+relaxations hinge on dev/test explicitly (`src/lib/server/auth/mode.ts`), never
+on "not production"; `npm start` and the Docker image set `NODE_ENV=production`.
+
 ## Commands
 
-To be filled in when the scaffold lands (Phase 1): dev server, unit tests,
-end-to-end tests, lint/type check, `docker compose up`.
+- `npm run dev`: dev server. `npm run build && npm start`: production server on port 3000.
+- `npm run lint`: ESLint and svelte-check (fails on warnings).
+- `npm test`: Vitest unit tests (`src/**/*.test.ts`).
+- `npx playwright test`: end-to-end tests in `tests/`, desktop and phone (Pixel 7).
+  Uses the preinstalled browser; `@playwright/test` is pinned to match it.
+  Starts three servers: one on `PW_PORT` (default 4173) with `NODE_ENV=test` and
+  `DATABASE_URL=$TEST_DATABASE_URL`, one on `PW_PORT + 1` without a database,
+  and one on `PW_PORT + 2` whose database is unreachable (closed port).
+  Without `TEST_DATABASE_URL` the account specs are skipped. A throwaway database:
+  `docker run -d --rm --name leyden-test-db -p 55432:5432 -e POSTGRES_PASSWORD=leyden postgres:17-alpine`,
+  then `TEST_DATABASE_URL=postgres://postgres:leyden@localhost:55432/postgres npx playwright test`.
+  With `NODE_ENV=test` the server answers `GET /auth/test-link?email=` with the
+  last sign-in link (404 otherwise); the specs use it instead of reading mail.
+- `npm run seed:dev`: dev only. Adds 24 `dev_seed_*` accounts (needs `DATABASE_URL`,
+  refuses `NODE_ENV=production`); `npm run seed:dev -- --remove` deletes them.
+- `npm run fetch-data`: refreshes `data/*.csv` from IRENA and Ember. Review the diff before committing.
+- `docker compose up`: builds and serves the app on port 3000 (`PORT` to change)
+  with Postgres (named volume `pgdata`). No mail server: to sign in locally run
+  `docker compose -f compose.yaml -f compose.mail.yaml up` and open the email in
+  Mailpit at http://localhost:8025 (bound to 127.0.0.1; `MAILPIT_PORT` to
+  change), or set `SMTP_URL`. Outside localhost set `ORIGIN`.
+
+SvelteKit 3 notes: config lives in `vite.config.ts` (no `svelte.config.js`);
+`$lib` is gone, import with `#lib/...` and the file extension (`#lib/data.ts`).

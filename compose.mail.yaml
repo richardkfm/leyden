@@ -1,0 +1,17 @@
+# Local mail catcher, for signing in without a real SMTP server:
+#   docker compose -f compose.yaml -f compose.mail.yaml up
+# then open sign-in emails at http://localhost:8025 (MAILPIT_PORT to change). Mailpit listens on
+# 127.0.0.1 only. Not for a real server: there, set SMTP_URL to your own mail server.
+services:
+  app:
+    environment:
+      SMTP_URL: smtp://mailpit:1025
+    depends_on:
+      mailpit:
+        condition: service_started
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+    restart: unless-stopped

@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import { describeLens, domain, formatValue, legendEnds, LENSES, mix, scale } from './lenses.ts';
+
+describe('scale', () => {
+	it('maps the ends to 0 and 1', () => {
+		expect(scale(1, 1, 1000, true)).toBe(0);
+		expect(scale(1000, 1, 1000, true)).toBe(1);
+		expect(scale(10, 1, 1000, true)).toBeCloseTo(1 / 3);
+		expect(scale(5, 0, 10, false)).toBe(0.5);
+	});
+	it('clamps out-of-range and non-positive log values', () => {
+		expect(scale(-5, 1, 1000, true)).toBe(0);
+		expect(scale(50, 0, 10, false)).toBe(1);
+	});
+	it('handles a flat domain', () => {
+		expect(scale(3, 3, 3, false)).toBe(1);
+	});
+});
+
+describe('domain', () => {
+	it('uses min and max for log lenses', () => {
+		expect(domain([5, 1, 300], true)).toEqual([1, 300]);
+	});
+	it('trims outliers for linear lenses', () => {
+		const v = Array.from({ length: 101 }, (_, i) => i);
+		v.push(10_000);
+		const [lo, hi] = domain(v, false);
+		expect(lo).toBeGreaterThanOrEqual(1);
+		expect(hi).toBeLessThan(10_000);
+	});
+	it('returns a safe default when empty', () => {
+		expect(domain([], true)).toEqual([0, 1]);
+	});
+});
+
+describe('formatValue and mix', () => {
+	it('formats GW by size', () => {
+		expect(formatValue(2258.016, 'GW')).toBe('2,258 GW');
+		expect(formatValue(21.47, 'GW')).toBe('21.5 GW');
+		expect(formatValue(-0.25, 'GW')).toBe('-0.250 GW');
+	});
+	it('signs growth', () => {
+		expect(formatValue(4.78, '% a year')).toBe('+4.8% a year');
+		expect(formatValue(-0.3, '% a year')).toBe('-0.3% a year');
+	});
+	it('interpolates colours', () => {
+		expect(mix([0, 0, 0], [100, 200, 255], 0.5)).toBe('rgb(50,100,128)');
+	});
+});
+
+describe('scale edges', () => {
+	it('clamps below the domain on linear lenses', () => {
+		expect(scale(-20, -5, 5, false)).toBe(0);
+		expect(scale(0, -5, 5, false)).toBe(0.5);
+	});
+	it('treats log values at or below 0.1 as the floor', () => {
+		expect(scale(0, 0.1, 100, true)).toBe(0);
+		expect(scale(-0.01, 0.01, 100, true)).toBe(0);
+	});
+});
+
+describe('domain edges', () => {
+	it('keeps negative ends on linear lenses (Demand)', () => {
+		const v = Array.from({ length: 50 }, (_, i) => i - 10);
+		const [lo, hi] = domain(v, false);
+		expect(lo).toBeLessThan(0);
+		expect(hi).toBeGreaterThan(0);
+	});
+	it('keeps the true minimum on log domains, so the legend shows a real value (Added)', () => {
+		expect(domain([-0.01, 0, 5], true)).toEqual([-0.01, 5]);
+	});
+	it('handles a single value and does not mutate its input', () => {
+		const v = [3, 1, 2];
+		expect(domain([7], false)).toEqual([7, 7]);
+		domain(v, false);
+		expect(v).toEqual([3, 1, 2]);
+	});
+});
+
+describe('formatValue edges', () => {
+	it('switches GW precision at 1, 10 and 100', () => {
+		expect(formatValue(0.999, 'GW')).toBe('0.999 GW');
+		expect(formatValue(1, 'GW')).toBe('1.00 GW');
+		expect(formatValue(10, 'GW')).toBe('10.0 GW');
+		expect(formatValue(100, 'GW')).toBe('100 GW');
+		expect(formatValue(-150.4, 'GW')).toBe('-150 GW');
+	});
+	it('formats percentages without a sign', () => {
+		expect(formatValue(42.6, '%')).toBe('43%');
+		expect(formatValue(0, '% a year')).toBe('0.00% a year');
+	});
+	it('shows small growth with two decimals instead of -0.0', () => {
+		// Committed data: Cyprus demand -0.03, South Korea 0.01.
+		expect(formatValue(-0.03, '% a year')).toBe('-0.03% a year');
+		expect(formatValue(0.01, '% a year')).toBe('+0.01% a year');
+		expect(formatValue(-0.001, 'GW')).toBe('-0.001 GW');
+		expect(formatValue(-0.0001, 'GW')).toBe('0.000 GW');
+	});
+});
+
+describe('mix ends', () => {
+	it('returns the low and high colours at 0 and 1', () => {
+		expect(mix([1, 2, 3], [4, 5, 6], 0)).toBe('rgb(1,2,3)');
+		expect(mix([1, 2, 3], [4, 5, 6], 1)).toBe('rgb(4,5,6)');
+	});
+});
+
+describe('LENSES', () => {
+	it('has six layers with unique keys in display order', () => {
+		expect(LENSES.map((l) => l.key)).toEqual(['built', 'added', 'planned', 'batteries', 'demand', 'gap']);
+	});
+});
+
+describe('legend text', () => {
+	const built = LENSES[0], demand = LENSES[4];
+	it('fills in the data year', () => {
+		expect(describeLens(built, 2025)).toBe('Installed renewable capacity, end of 2025, GW');
+		expect(describeLens(demand, 2025)).toBe('Electricity demand growth, 2025 against 2024, % a year');
+	});
+	it('drops the year when a layer has no data', () => {
+		expect(describeLens(LENSES[3], undefined)).toBe('Battery storage installed, GW');
+	});
+	it('marks clipped ends on linear lenses only', () => {
+		expect(legendEnds([-6, 12.8], demand)).toEqual(['≤ -6.0% a year', '≥ +12.8% a year']);
+		expect(legendEnds([0, 2258], built)).toEqual(['0 GW', '2,258 GW']);
+	});
+});

@@ -1,0 +1,42 @@
+services:
+  app:
+    build: .
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      # Public address of the site; sign-in links in emails point here. The default only suits
+      # http://localhost; the server logs a warning when it is reached under another host name.
+      ORIGIN: "${ORIGIN:-http://localhost:3000}"
+      DATABASE_URL: "postgres://leyden:${POSTGRES_PASSWORD:-leyden}@db:5432/leyden"
+      # Your SMTP server. For local sign-in without one, add compose.mail.yaml (Mailpit).
+      SMTP_URL: "${SMTP_URL:-}"
+      MAIL_FROM: "${MAIL_FROM:-Leyden <no-reply@localhost>}"
+      # Behind a reverse proxy (Caddy, nginx, Traefik) every request seems to come from the proxy,
+      # so all visitors would share one sign-in rate limit. Uncomment to read the client address
+      # from the header the proxy appends; XFF_DEPTH is the number of proxies in front of the app.
+      # Only do this when the app port is reachable through the proxy alone, or clients can forge it.
+      # ADDRESS_HEADER: X-Forwarded-For
+      # XFF_DEPTH: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: leyden
+      POSTGRES_DB: leyden
+      # Dev default. Set POSTGRES_PASSWORD (e.g. in .env) before the first start on a real server.
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-leyden}"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U leyden -d leyden"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  pgdata:
