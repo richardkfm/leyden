@@ -90,12 +90,13 @@ src/
     ranking.ts            public ranking from public accounts' saved portfolios
   lib/chart.ts            scales, ticks and SVG paths for the hand-written charts
   lib/format.ts           prices, percentages, dates
-  lib/components/         Globe, charts, SourceNote, Ref, Disclaimer, MockBanner
+  lib/components/         Globe, charts, SourceNote, Ref, Disclaimer, MockBanner, Wordmark
   routes/                 pages and endpoints
     /                     hero globe (?country=ISO numeric selects a country), #pace, #mix
     /sources              numbered list of sources (#src-n) and methods; every footnote links here
     /companies            scatter and watchlist, ?country= filter
     /companies/[ticker]   price chart, analyst figures or fund look-through, plan, countries; 404 if unknown
+static/                   favicon.svg, apple-touch-icon.png, og.png
 tests/                    Playwright specs
 compose.yaml  Dockerfile
 ```
@@ -190,6 +191,13 @@ wordmark, 40–56 px, is the logo and sits outside the scale); weights 400 and
 in sentence case. Shared `.btn`, `.seg`, `.chip`, `.field`, `.kicker`, `.lede`,
 `.meta` and `.fine` (footnote) classes live there too. The footer is dark
 (`--night`) and carries the site menu.
+
+**Logo:** the lowercase wordmark "leyden" in Gloock (SIL Open Font Licence) at
+-0.03em tracking, outlined to an SVG path in `lib/components/Wordmark.svelte`,
+so no extra font ships. It takes its colour from `currentColor` and its size
+from `font-size`. No symbol. `static/` holds the favicon ("le" on `--night`),
+the 180 px Apple touch icon and the 1200x630 social image (`og.png`), all drawn
+from the same outlines: redo them if the wordmark changes.
 
 `docs/prototype/leyden-prototype.dc.html` is a clickable prototype with mock
 data in a custom template syntax
