@@ -51,6 +51,14 @@
 
 <svelte:head>
 	<title>Leyden: who builds the power shift</title>
+	<meta property="og:type" content="website" />
+	<meta property="og:site_name" content="Leyden" />
+	<meta property="og:title" content="Leyden: who builds the power shift" />
+	<meta property="og:image" content={new URL('/og.png', page.url.origin).href} />
+	<meta property="og:image:width" content="1200" />
+	<meta property="og:image:height" content="630" />
+	<meta property="og:image:alt" content="leyden: who builds the power shift" />
+	<meta name="twitter:card" content="summary_large_image" />
 </svelte:head>
 
 <a class="skip" href="#main">Skip to content</a>
