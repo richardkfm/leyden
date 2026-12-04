@@ -13,8 +13,10 @@
 	let { data } = $props();
 
 	let lensKey: LensKey = $state('built');
+	// After a shallow replaceState, page.url keeps the address the page was loaded with and the
+	// address bar is in page.shallow.url; Back from another page restores it the same way.
 	// A string, so it only changes when the search parameter does, not on hash changes such as #pace.
-	const urlCountry = $derived(page.url.searchParams.get('country'));
+	const urlCountry = $derived((page.shallow?.url ?? page.url).searchParams.get('country'));
 	let selected = $state(untrack(() => (own(data.countries, urlCountry) ? urlCountry! : '156')));
 	// Links such as /?country=276#map (from a company page) select that country.
 	$effect(() => {
@@ -24,13 +26,13 @@
 		else if (c !== null)
 			// The path comes from resolve(); only the in-page anchor (#pace) is kept from the current address.
 			// eslint-disable-next-line svelte/no-navigation-without-resolve
-			untrack(() => replaceState(resolve('/') + page.url.hash, page.state));
+			untrack(() => replaceState(resolve('/') + location.hash, page.state));
 	});
 	/** Selects a country and records it in the URL (replacing the entry), so a reload or shared link keeps it. */
 	function choose(id: string) {
 		if (!own(data.countries, id)) return;
 		selected = id;
-		if (urlCountry !== id) replaceState(resolve(`/?country=${id}${page.url.hash}`), page.state);
+		if (urlCountry !== id) replaceState(resolve(`/?country=${id}${location.hash}`), page.state);
 	}
 
 	const lens = $derived(LENSES.find((l) => l.key === lensKey)!);

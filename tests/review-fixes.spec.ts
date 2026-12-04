@@ -8,6 +8,20 @@ test.describe('home page country parameter', () => {
 			await expect(page.getByTestId('selected-name')).toHaveText('China');
 		});
 	}
+
+	test('Back after leaving the page restores the country chosen last', async ({ page }) => {
+		await page.goto('/?country=276#map');
+		await expect(page.getByTestId('selected-name')).toHaveText('Germany');
+		await page.getByRole('combobox', { name: 'Choose a country' }).selectOption('250');
+		await expect(page.getByTestId('selected-name')).toHaveText('France');
+		await expect(page).toHaveURL(/\/\?country=250#map$/);
+		await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Companies' }).click();
+		await expect(page).toHaveURL(/\/companies$/);
+		await page.goBack();
+		await expect(page).toHaveURL(/\/\?country=250#map$/);
+		await expect(page.getByTestId('selected-name')).toHaveText('France');
+		await expect(page.getByRole('combobox', { name: 'Choose a country' })).toHaveValue('250');
+	});
 });
 
 test.describe('portfolio storage', () => {
