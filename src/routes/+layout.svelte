@@ -7,6 +7,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { LICENCE_URL, SOURCE_CODE_URL } from '#lib/site.ts';
+	import Wordmark from '#lib/components/Wordmark.svelte';
 
 	let { data, children } = $props();
 
@@ -68,7 +69,7 @@
 			{/if}
 		</div>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
-		<a class="serif title" href={resolve('/')}>Leyden</a>
+		<a class="title" href={resolve('/')}><Wordmark /></a>
 		<nav class="rule" aria-label="Sections">
 			{#each links as l (l.label)}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
@@ -87,7 +88,7 @@
 		<div class="cols">
 			<div class="about">
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
-				<a class="serif mark" href={resolve('/')}>Leyden</a>
+				<a class="mark" href={resolve('/')}><Wordmark /></a>
 				<p>Where renewable capacity is built, how far the world is from its 2030 goal, and which listed companies build it.</p>
 			</div>
 			<nav class="menu" aria-label="Footer">
@@ -166,14 +167,11 @@
 		outline: 2px solid var(--focus);
 	}
 	.title {
-		display: block;
+		display: flex;
+		justify-content: center;
 		font-size: clamp(40px, 5vw, 56px);
-		font-weight: 600;
-		letter-spacing: -0.02em;
-		line-height: 1.1;
 		padding: 8px 0 12px;
 		color: var(--ink);
-		text-decoration: none;
 	}
 	header nav {
 		border-bottom: 3px double var(--ink);
@@ -231,10 +229,7 @@
 		align-items: center;
 		min-height: 44px;
 		font-size: var(--t-xl);
-		font-weight: 600;
-		line-height: 1.15;
 		color: var(--night-ink);
-		text-decoration: none;
 		margin-bottom: 8px;
 	}
 	.about p {
@@ -264,8 +259,10 @@
 		color: var(--night-ink-2);
 		text-decoration: none;
 	}
-	.menu a:hover,
 	.mark:hover {
+		color: #fff;
+	}
+	.menu a:hover {
 		color: #fff;
 		text-decoration: underline;
 		text-underline-offset: 4px;

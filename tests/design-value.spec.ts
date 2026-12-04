@@ -60,8 +60,8 @@ test('one type scale: only the shared sizes and weights 400 and 600', async ({ p
 			}
 			return out;
 		});
-		// Page titles scale with the viewport between 32 and 44px; the masthead between 40 and 56px.
-		const off = used.filter((u) => !SIZES.has(u.size) && !(u.tag === 'H1' || u.text === 'Leyden'));
+		// Page titles scale with the viewport between 32 and 44px. The masthead is an SVG, not text.
+		const off = used.filter((u) => !SIZES.has(u.size) && u.tag !== 'H1');
 		expect(off, path).toEqual([]);
 		expect(used.filter((u) => u.weight !== '400' && u.weight !== '600'), path).toEqual([]);
 	}
