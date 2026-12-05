@@ -22,7 +22,7 @@
 </script>
 
 <div data-testid="ratings">
-	<p class="kicker">Analyst ratings · {k.analysts} analysts</p>
+	<h2 class="kicker">Analyst ratings · {k.analysts} analysts</h2>
 	<svg class="bar" width="100%" height="22" role="img" aria-label="Analyst ratings: {k.buy} buy, {k.hold} hold, {k.sell} sell.">
 		{#each parts as p, i (p.label)}
 			{#if p.n}
@@ -35,7 +35,7 @@
 </div>
 
 <div data-testid="targets">
-	<p class="kicker">12-month price targets</p>
+	<h2 class="kicker">12-month price targets</h2>
 	<svg class="range" width="100%" height="34" role="img" aria-label="12-month price targets: {range ? `low ${money(range.low, currency)}, ` : ''}mean {money(k.targetMean, currency)}{range ? `, high ${money(range.high, currency)}` : ''}; price now {money(price, currency)}.">
 		<rect x="0" width="100%" y="15" height="4" fill={C.grid} />
 		{#if range}<rect x="{pos(range.low)}%" width="{pos(range.high) - pos(range.low)}%" y="13" height="8" fill={C.blue} />{/if}

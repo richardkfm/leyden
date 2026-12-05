@@ -68,6 +68,7 @@
 
 		<div class="grid">
 			<div class="scatter">
+				<h2 class="kicker">Pipeline against analyst targets</h2>
 				{#if dots.length}
 					<Scatter {dots} />
 					<div class="swatches">
@@ -83,7 +84,7 @@
 			</div>
 
 			<div class="watch">
-				<p class="kicker">Watchlist</p>
+				<h2 class="kicker">Watchlist</h2>
 				<p class="fine" data-testid="horizon-definition">{horizonDefinition(data.marketInfo.projection2030)}</p>
 				<ul data-testid="watchlist">
 					{#each data.companies as c (c.ticker)}
