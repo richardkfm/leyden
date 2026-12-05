@@ -66,14 +66,12 @@ export function lastDays(series: PricePoint[], days: number): PricePoint[] {
 	return series.filter((p) => p.date > from);
 }
 
-/** Summary of buy, hold and sell ratings, as financial sites word it. */
-export function consensusLabel(c: Consensus): 'Buy' | 'Moderate buy' | 'Hold' | 'Moderate sell' | 'Sell' {
-	const buy = c.buy / c.analysts, sell = c.sell / c.analysts;
-	if (buy > 0.6) return 'Buy';
-	if (buy > 0.4) return 'Moderate buy';
-	if (sell > 0.6) return 'Sell';
-	if (sell > 0.25) return 'Moderate sell';
-	return 'Hold';
+/**
+ * The analysts' ratings as plain counts, e.g. "20 of 28 analysts rate it buy, 6 hold, 2 sell." There is no summary
+ * verdict: a bold "Buy" would read as Leyden's own call.
+ */
+export function ratingCounts(c: Consensus): string {
+	return `${c.buy} of ${c.analysts} ${c.analysts === 1 ? 'analyst rates' : 'analysts rate'} it buy, ${c.hold} hold, ${c.sell} sell.`;
 }
 
 /** Every country a company is active in: its main countries, then those its report gives a figure for. */
