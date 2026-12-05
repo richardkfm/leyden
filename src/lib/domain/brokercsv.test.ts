@@ -191,6 +191,14 @@ describe('parseBrokerCsv', () => {
 		expect(r.holdings).toEqual([{ ticker: 'NEE', amount: 100 }]);
 		expect(r).toMatchObject({ totals: 1, skipped: 3, notPositive: 2 });
 	});
+	it('names the accepted separators for lines separated by spaces', () => {
+		const r = parseBrokerCsv('VWS 1500\nNEE;100\nnotes only\n', companies);
+		expect(r.holdings).toEqual([{ ticker: 'NEE', amount: 100 }]);
+		expect(r).toMatchObject({ skipped: 1, unseparated: 1 });
+		expect(importSummary(r, '€1,000,000,000')).toContain('Left out: 1 line without a name and an amount, 1 line without a column separator (put ; , or a tab between name and amount).');
+		expect(parseBrokerCsv('Name Value\nVestas 1 500\n', companies)).toMatchObject({ holdings: [], unseparated: 1 });
+		expect(parseBrokerCsv('VWS 1500\nNEE 2000\n', companies)).toMatchObject({ holdings: [], unseparated: 2 });
+	});
 	it('returns nothing for a file without data', () => {
 		for (const t of ['', '\n\n', 'hello world\nno numbers here', '\u0000\u0001binary\u0002', 'Ticker;Amount\n']) {
 			expect(parseBrokerCsv(t, companies).holdings).toEqual([]);
@@ -314,7 +322,7 @@ describe('currencies and statements', () => {
 });
 
 describe('importSummary', () => {
-	const base: BrokerImport = { holdings: [], recognised: 0, notRecognised: 0, merged: 0, capped: 0, notPositive: 0, overCap: 0, overLimit: 0, totals: 0, skipped: 0, converted: {}, noRate: {} };
+	const base: BrokerImport = { holdings: [], recognised: 0, notRecognised: 0, merged: 0, capped: 0, notPositive: 0, overCap: 0, overLimit: 0, totals: 0, skipped: 0, unseparated: 0, converted: {}, noRate: {} };
 	const h = { ticker: 'VWS', amount: 1 };
 	it('uses the singular for one holding and adds up', () => {
 		expect(importSummary({ ...base, holdings: [h], recognised: 1 }, '€1,000,000,000')).toBe('Imported 1 holding: 1 recognised.');
