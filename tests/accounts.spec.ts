@@ -590,4 +590,25 @@ test.describe('accounts', () => {
 		await page.getByRole('button', { name: 'Change name' }).click();
 		await expect(page.getByRole('alert')).toContainText('3 to 24 lower-case letters');
 	});
+
+	test('a taken name keeps what was typed, the focus and the scroll position', async ({ page, browser }) => {
+		const other = await browser.newPage({ extraHTTPHeaders: { 'x-forwarded-for': randomIp() } });
+		await signIn(other);
+		const taken = `taken_${uid()}`;
+		await rename(other, taken);
+		await other.close();
+
+		await signIn(page);
+		const field = page.getByLabel('Name', { exact: true });
+		await field.scrollIntoViewIfNeeded();
+		const y = await page.evaluate(() => scrollY);
+		await field.fill(taken);
+		await page.getByRole('button', { name: 'Change name' }).click();
+		await expect(page.getByRole('alert')).toHaveText('That name is taken.');
+		await expect(field).toHaveValue(taken);
+		await expect(field).toBeFocused();
+		await expect(field).toHaveAttribute('aria-describedby', 'handle-error handle-hint');
+		await expect(page).toHaveURL(/\/account$/);
+		expect(await page.evaluate(() => scrollY)).toBe(y);
+	});
 });
