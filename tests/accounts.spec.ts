@@ -162,7 +162,7 @@ test.describe('accounts', () => {
 		await expect(page).toHaveURL(/\/account$/);
 	});
 
-	test('a link works only once', async ({ page, browser }) => {
+	test('a link works only once', async ({ page }) => {
 		const email = `once.${uid()}@example.org`;
 		await requestLink(page, email);
 		const link = await linkFor(page.request, email);
@@ -170,12 +170,41 @@ test.describe('accounts', () => {
 		await page.getByRole('button', { name: 'Sign in to Leyden' }).click();
 		await expect(page).toHaveURL(/\/account$/);
 
-		const other = await browser.newPage();
-		await other.goto(link);
-		await other.getByRole('button', { name: 'Sign in to Leyden' }).click();
-		await expect(other.getByRole('alert')).toContainText('invalid, already used or expired');
-		expect((await other.context().cookies()).find((c) => c.name === 'leyden_session')).toBeUndefined();
-		await other.close();
+		await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click();
+		await page.goto(link);
+		await expect(page.getByRole('alert')).toContainText('invalid, already used or expired');
+		await expect(page.getByRole('button', { name: 'Sign in to Leyden' })).toHaveCount(0);
+		expect((await page.context().cookies()).find((c) => c.name === 'leyden_session')).toBeUndefined();
+	});
+
+	test('a link works only in the browser that asked for it, and names the address', async ({ page, browser }) => {
+		// Mallory asks for a link to her own account and sends it to a victim.
+		const email = `mallory.${uid()}@example.org`;
+		await requestLink(page, email);
+		const nonce = (await page.context().cookies()).find((c) => c.name === 'leyden_signin')!;
+		expect(nonce.httpOnly).toBe(true);
+		expect(nonce.sameSite).toBe('Lax');
+		expect(nonce.path).toBe('/auth');
+		const link = await linkFor(page.request, email);
+
+		const victim = await browser.newPage({ extraHTTPHeaders: { 'x-forwarded-for': randomIp() } });
+		await victim.goto(link);
+		await expect(victim.getByRole('alert')).toContainText('asked for in another browser or on another device');
+		await expect(victim.getByRole('button', { name: 'Sign in to Leyden' })).toHaveCount(0);
+		await expect(victim.getByText(email.slice(1))).toHaveCount(0);
+		// Posting the form by hand does not work either.
+		const token = new URL(link).searchParams.get('token')!;
+		const forged = await victim.request.post(link, { form: { token }, headers: { origin: BASE }, maxRedirects: 0 });
+		expect(forged.headers()['set-cookie'] ?? '').not.toContain('leyden_session');
+		expect((await victim.context().cookies()).find((c) => c.name === 'leyden_session')).toBeUndefined();
+		await victim.close();
+
+		// The link was not used up: it still works where it was asked for, and shows the address masked.
+		await page.goto(link);
+		await expect(page.getByTestId('verify-email')).toHaveText(`m${'•'.repeat(email.indexOf('@') - 2)}${email.slice(email.indexOf('@') - 1)}`);
+		await page.getByRole('button', { name: 'Sign in to Leyden' }).click();
+		await expect(page).toHaveURL(/\/account$/);
+		expect((await page.context().cookies()).find((c) => c.name === 'leyden_signin')).toBeUndefined();
 	});
 
 	test('an expired link is refused', async ({ page }) => {
@@ -186,8 +215,8 @@ test.describe('accounts', () => {
 		await sql`update login_tokens set expires_at = now() - interval '1 second' where email = ${email}`;
 		await sql.end();
 		await page.goto(link);
-		await page.getByRole('button', { name: 'Sign in to Leyden' }).click();
 		await expect(page.getByRole('alert')).toContainText('expired');
+		await expect(page.getByRole('button', { name: 'Sign in to Leyden' })).toHaveCount(0);
 	});
 
 	test('only hashes are stored', async ({ page }) => {
@@ -195,11 +224,13 @@ test.describe('accounts', () => {
 		await requestLink(page, email);
 		const token = new URL(await linkFor(page.request, email)).searchParams.get('token')!;
 		const sql = postgres(DB!, { max: 1 });
-		const rows = await sql`select token_hash from login_tokens where email = ${email}`;
+		const rows = await sql`select token_hash, browser_hash from login_tokens where email = ${email}`;
 		await sql.end();
 		expect(rows).toHaveLength(1);
 		expect(rows[0].token_hash).toMatch(/^[0-9a-f]{64}$/);
 		expect(rows[0].token_hash).not.toBe(token);
+		const nonce = (await page.context().cookies()).find((c) => c.name === 'leyden_signin')!.value;
+		expect(rows[0].browser_hash).toBe(createHash('sha256').update(nonce).digest('hex'));
 	});
 
 	test('the inbox step repeats the address; a second request within a minute says a link was just sent', async ({ page }) => {

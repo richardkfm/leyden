@@ -1,5 +1,6 @@
 import { fail } from '@sveltejs/kit';
 import { linkOrigin, requestLogin, type RequestResult } from '#lib/server/auth/index.ts';
+import { signInNonce } from '#lib/server/auth/cookie.ts';
 import { accountsEnabled } from '#lib/server/db/index.ts';
 import { logError } from '#lib/server/errorlog.ts';
 
@@ -15,7 +16,7 @@ const REFUSED: Record<Exclude<RequestResult, 'sent'>, [number, string]> = {
 };
 
 export const actions = {
-	default: async ({ request, url, getClientAddress }) => {
+	default: async ({ request, url, cookies, getClientAddress }) => {
 		const form = await request.formData();
 		// Echoed back into the field, so an error never costs the user what they typed.
 		const email = String(form.get('email') ?? '').slice(0, 254);
@@ -27,7 +28,7 @@ export const actions = {
 		}
 		let result;
 		try {
-			result = await requestLogin(email, getClientAddress(), origin);
+			result = await requestLogin(email, getClientAddress(), origin, signInNonce(cookies));
 		} catch (e) {
 			logError('[auth] sign-in request failed', e);
 			return fail(503, { email, error: 'Sign-in is unavailable right now. Try again in a few minutes.' });

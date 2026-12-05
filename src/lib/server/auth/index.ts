@@ -14,7 +14,8 @@ import {
 	isWellFormedSecret,
 	newSecret,
 	normalizeEmail,
-	rateLimitKey
+	rateLimitKey,
+	sameBrowser
 } from './token.ts';
 
 /** The signed-in user as pages see it. Nothing else about the account goes into locals. */
@@ -39,7 +40,7 @@ export { linkOrigin } from './mode.ts';
  * reveal who has one. The token itself is never stored, only its hash. Throws when the link could
  * not be stored or sent; it then does not count against the address.
  */
-export async function requestLogin(input: unknown, ip: string, origin: string): Promise<RequestResult> {
+export async function requestLogin(input: unknown, ip: string, origin: string, browserNonce: string): Promise<RequestResult> {
 	const email = normalizeEmail(input);
 	if (!email) return 'invalid';
 	// The address limiter only sees requests the client-address limiter let through.
@@ -54,7 +55,12 @@ export async function requestLogin(input: unknown, ip: string, origin: string): 
 		const token = newSecret();
 		const now = new Date();
 		await d.delete(loginTokens).where(lt(loginTokens.expiresAt, new Date(now.getTime() - 24 * 3600 * 1000)));
-		await d.insert(loginTokens).values({ tokenHash: hashSecret(token), email, expiresAt: expiresAt(now, LOGIN_TOKEN_TTL_MS) });
+		await d.insert(loginTokens).values({
+			tokenHash: hashSecret(token),
+			email,
+			expiresAt: expiresAt(now, LOGIN_TOKEN_TTL_MS),
+			browserHash: hashSecret(browserNonce)
+		});
 		const link = new URL('/auth/verify', origin);
 		link.searchParams.set('token', token);
 		await sendLoginLink(email, link.href);
@@ -65,20 +71,53 @@ export async function requestLogin(input: unknown, ip: string, origin: string): 
 	return 'sent';
 }
 
-/**
- * Consumes a sign-in token (single use, unexpired) and opens a session. Creates the account on the
- * first sign-in, with a random handle. Returns the session secret for the cookie, or null.
- */
-export async function consumeLoginToken(token: unknown): Promise<string | null> {
-	if (!isWellFormedSecret(token)) return null;
+export type TokenRefusal = 'invalid' | 'other-browser';
+
+/** An unused, unexpired token; null if there is none. */
+async function pendingToken(token: string, now: Date) {
 	const d = await db();
+	const row = await d.query.loginTokens.findFirst({
+		where: and(eq(loginTokens.tokenHash, hashSecret(token)), isNull(loginTokens.usedAt), gt(loginTokens.expiresAt, now)),
+		columns: { email: true, browserHash: true }
+	});
+	return row ?? null;
+}
+
+/**
+ * Checks a sign-in token without using it, for the confirm page. Returns the address it signs in to only to the
+ * browser that asked for the link.
+ */
+export async function checkLoginToken(token: unknown, browserNonce: string | undefined): Promise<{ email: string } | TokenRefusal> {
+	if (!isWellFormedSecret(token)) return 'invalid';
+	const row = await pendingToken(token, new Date());
+	if (!row) return 'invalid';
+	return sameBrowser(row.browserHash, browserNonce) ? { email: row.email } : 'other-browser';
+}
+
+/**
+ * Consumes a sign-in token (single use, unexpired, and only in the browser that asked for it) and opens a session.
+ * Creates the account on the first sign-in, with a random handle. Returns the session secret for the cookie.
+ * A link opened in another browser is refused and left unused: whoever sent it cannot sign someone else in to
+ * their account, and the owner can still use it where they asked for it.
+ */
+export async function consumeLoginToken(token: unknown, browserNonce: string | undefined): Promise<{ secret: string } | TokenRefusal> {
+	if (!isWellFormedSecret(token)) return 'invalid';
 	const now = new Date();
+	if (!isWellFormedSecret(browserNonce)) return (await pendingToken(token, now)) ? 'other-browser' : 'invalid';
+	const d = await db();
 	const [row] = await d
 		.update(loginTokens)
 		.set({ usedAt: now })
-		.where(and(eq(loginTokens.tokenHash, hashSecret(token)), isNull(loginTokens.usedAt), gt(loginTokens.expiresAt, now)))
+		.where(
+			and(
+				eq(loginTokens.tokenHash, hashSecret(token)),
+				isNull(loginTokens.usedAt),
+				gt(loginTokens.expiresAt, now),
+				eq(loginTokens.browserHash, hashSecret(browserNonce))
+			)
+		)
 		.returning({ email: loginTokens.email });
-	if (!row) return null;
+	if (!row) return (await pendingToken(token, now)) ? 'other-browser' : 'invalid';
 
 	let user = await d.query.users.findFirst({ where: eq(users.email, row.email), columns: { id: true } });
 	for (let attempt = 0; !user && attempt < 5; attempt++) {
@@ -93,12 +132,12 @@ export async function consumeLoginToken(token: unknown): Promise<string | null> 
 			if (!isUniqueViolation(e)) throw e; // handle taken: try another
 		}
 	}
-	if (!user) return null;
+	if (!user) return 'invalid';
 
 	const secret = newSecret();
 	await d.delete(sessions).where(lt(sessions.expiresAt, now));
 	await d.insert(sessions).values({ idHash: hashSecret(secret), userId: user.id, expiresAt: expiresAt(now, SESSION_TTL_MS) });
-	return secret;
+	return { secret };
 }
 
 export async function sessionUser(secret: string | undefined): Promise<SessionUser | null> {
