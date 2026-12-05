@@ -32,9 +32,26 @@ export function num(v: number, digits = 0): string {
 	return v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
-/** A sourced GW or GWh figure: one decimal from 1 up, more below so that a small figure never reads as 0. */
-export function capacity(v: number): string {
-	return num(v, v >= 1 || v === 0 ? 1 : v >= 0.1 ? 2 : 3);
+/**
+ * A sourced capacity figure with its unit: from 1 GW (GWh) up in GW with one decimal, below that in whole MW (MWh),
+ * so a small figure reads "32 MW" rather than "0.032 GW" and every figure of a unit has the same precision.
+ */
+export function capacity(v: number, unit: 'GW' | 'GWh' = 'GW'): string {
+	const mw = Math.round(v * 1000);
+	if (v === 0 || Math.abs(mw) >= 1000) return `${num(v, 1)} ${unit}`;
+	const small = unit === 'GW' ? 'MW' : 'MWh';
+	return mw === 0 ? `< 1 ${small}` : `${num(mw)} ${small}`;
+}
+
+/** Shares (0..1) of one list as percentages with one precision: whole percent, or one decimal for all when a share would read as 0%. */
+export function percents(shares: number[]): string[] {
+	const d = shares.some((s) => s > 0 && s < 0.005) ? 1 : 0;
+	return shares.map((s) => num(s * 100, d) + '%');
+}
+
+/** A market value in billions of US dollars, e.g. "$15.9 bn". */
+export function usdBn(v: number): string {
+	return `$${num(v, 1)} bn`;
 }
 
 /** "3 Dec 2026" from an ISO date. */

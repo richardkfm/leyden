@@ -10,7 +10,7 @@
 	import { GROUP_LABELS, HORIZON_LABELS, horizonDefinition, lastDays, RANGES, type RangeKey } from '#lib/domain/companies.ts';
 	import { AREAS, fundCoverage, horizon, REGIONS } from '#lib/domain/lookthrough.ts';
 	import { CAPACITY_METRICS } from '#lib/data.ts';
-	import { capacity, day, num } from '#lib/format.ts';
+	import { capacity, day, num, percents } from '#lib/format.ts';
 	import type { RegionKey } from '#lib/market.ts';
 
 	let { data } = $props();
@@ -42,7 +42,12 @@
 	let range: RangeKey = $state('1Y');
 	const series = $derived(lastDays(data.history, RANGES.find((r) => r.key === range)!.days));
 	const hz = $derived(s && horizon(s));
-	const pct = (v: number) => (v < 0.1 ? (Math.round(v * 1000) / 10).toFixed(1) : Math.round(v * 100)) + '%';
+	/** Bar rows for shares of a whole, with one precision per list. */
+	function shareRows(items: { label: string; value: number; color: string }[]) {
+		const text = percents(items.map((it) => it.value));
+		return items.map((it, i) => ({ ...it, text: text[i] }));
+	}
+	const holdingText = $derived(percents(data.holdings.map((h) => h.weight)));
 	// Look-through counts only the holdings among the companies Leyden lists.
 	const coverage = $derived(fund ? fundCoverage(fund, Object.fromEntries(data.holdings.filter((h) => h.listed).map((h) => [h.ticker, true]))) : 0);
 	const countryName = (iso: string) => data.countries.find((c) => c.iso === iso)!;
@@ -61,11 +66,11 @@
 		const unit = CAPACITY_METRICS[sp.metric];
 		const rows = sp.rows.map((r) => {
 			const c = countryName(r.iso);
-			return { label: c.name, value: r.value, text: `${capacity(r.value)} ${unit}`, color: C.navy, href: c.hasData ? resolve(`/?country=${r.iso}#map`) : undefined };
+			return { label: c.name, value: r.value, text: capacity(r.value, unit), color: C.navy, href: c.hasData ? resolve(`/?country=${r.iso}#map`) : undefined };
 		});
 		const n = sp.others.isos.length;
-		if (n) rows.push({ label: `${n} other countries`, value: sp.others.value, text: `${capacity(sp.others.value)} ${unit}`, color: C.blue, href: undefined });
-		if (sp.rest) rows.push({ label: 'Not split by country', value: sp.rest, text: `${capacity(sp.rest)} ${unit}`, color: C.pale, href: undefined });
+		if (n) rows.push({ label: `${n} other countries`, value: sp.others.value, text: capacity(sp.others.value, unit), color: C.blue, href: undefined });
+		if (sp.rest) rows.push({ label: 'Not split by country', value: sp.rest, text: capacity(sp.rest, unit), color: C.pale, href: undefined });
 		return rows;
 	};
 	const REGION_LABELS: Record<RegionKey, string> = { '156': 'China', '840': 'United States', EU: 'European Union', '356': 'India', R: 'Rest of world' };
@@ -117,7 +122,7 @@
 					{#if cap && co.group !== 'fund'}
 						{#each CAP_ROWS as r (r.key)}
 							<!-- Zero means the figure does not apply (a storage maker builds no capacity of its own), so it is left out. -->
-							{#if cap[r.key] !== 0}<div><dt>{r.label}</dt><dd>{cap[r.key] === null ? 'No data' : `${num(cap[r.key]!, 1)} ${r.unit}`}</dd></div>{/if}
+							{#if cap[r.key] !== 0}<div><dt>{r.label}</dt><dd>{cap[r.key] === null ? 'No data' : capacity(cap[r.key]!, r.unit)}</dd></div>{/if}
 						{/each}
 					{/if}
 					{#if co.group !== 'fund' && hz}<div><dt>Projection label</dt><dd class="label">{HORIZON_LABELS[hz]}</dd></div>{/if}
@@ -134,24 +139,24 @@
 						<p class="kicker">Look-through holdings</p>
 						<p class="meta">Funds have no analyst ratings. These are the fund's holdings among the companies Leyden lists, by weight.</p>
 						<ul class="holdings">
-							{#each data.holdings as h (h.ticker)}
+							{#each data.holdings as h, i (h.ticker)}
 								<li>
 									{#if h.listed}<a href={resolve('/companies/[ticker]', { ticker: h.ticker })}>{h.name}</a>{:else}{h.name}{/if}
-									<strong>{pct(h.weight)}</strong>
+									<strong>{holdingText[i]}</strong>
 								</li>
 							{/each}
 						</ul>
-						<p class="meta" data-testid="fund-coverage">Looked through: {pct(coverage)} of {co.ticker}'s weight; the rest is not counted.</p>
+						<p class="meta" data-testid="fund-coverage">Looked through: {percents([coverage])[0]} of {co.ticker}'s weight; the rest is not counted.</p>
 					</div>
 					<div>
 						<!-- Sourced holdings cover only the companies Leyden lists, so the area split cannot speak for the whole fund. -->
 						<p class="kicker">{fund.sourceId ? 'By area, holdings Leyden lists' : 'By area, whole fund'}</p>
-						<BarList rows={AREAS.filter((a) => fund!.mix[a]).map((a) => ({ label: GROUP_LABELS[a], value: fund!.mix[a]!, text: pct(fund!.mix[a]!), color: GROUP_COLORS[a] }))} max={1} height={12} track={C.track} />
+						<BarList rows={shareRows(AREAS.filter((a) => fund!.mix[a]).map((a) => ({ label: GROUP_LABELS[a], value: fund!.mix[a]!, color: GROUP_COLORS[a] })))} max={1} height={12} track={C.track} />
 					</div>
 					<div>
 						<p class="kicker">By region, whole fund</p>
 						<BarList
-							rows={REGIONS.filter((r) => fund!.regions[r]).map((r) => ({ label: REGION_LABELS[r], value: fund!.regions[r]!, text: pct(fund!.regions[r]!), color: C.blue }))}
+							rows={shareRows(REGIONS.filter((r) => fund!.regions[r]).map((r) => ({ label: REGION_LABELS[r], value: fund!.regions[r]!, color: C.blue })))}
 							max={1}
 							height={12}
 							track={C.track}
@@ -185,7 +190,7 @@
 							<SourceNote
 								sources={data.sources}
 								ids={sp.sourceIds}
-								lead="From the company's own report{data.marketInfo.capacityMock ? ', not mock data' : ''}. Total {capacity(sp.total.value)} {CAPACITY_METRICS[sp.metric]}, as reported: {sp.total.note}."
+								lead="From the company's own report{data.marketInfo.capacityMock ? ', not mock data' : ''}. Total {capacity(sp.total.value, CAPACITY_METRICS[sp.metric])}, as reported: {sp.total.note}."
 							/>
 						</div>
 					{/each}
