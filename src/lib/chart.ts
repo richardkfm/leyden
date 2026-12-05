@@ -73,3 +73,27 @@ export function thin<T>(values: T[], max: number): T[] {
 export function nearestIndex(fraction: number, n: number): number {
 	return Math.round(Math.min(1, Math.max(0, fraction)) * (n - 1));
 }
+
+/** Maps [0, max] onto [r0, r1] by square root, so a few large values do not squeeze the rest into one corner. */
+export function sqrtScale(max: number, [r0, r1]: [number, number]): Scale {
+	return (v) => r0 + (max > 0 ? Math.sqrt(Math.max(0, v) / max) : 0) * (r1 - r0);
+}
+
+/**
+ * Ticks for a square-root axis from 0 to `max`: 0, then round values (1, 2 or 5 times a power of ten) and `max`,
+ * leaving out any that would sit closer than `minGap` (in range units) to the one before.
+ */
+export function sqrtTicks(max: number, scale: Scale, minGap: number): number[] {
+	const out = [0];
+	const round: number[] = [];
+	for (let p = 1e-3; p < max; p *= 10) for (const m of [1, 2, 5]) if (m * p < max) round.push(Number((m * p).toPrecision(6)));
+	for (const t of [...round, max]) {
+		if (scale(t) - scale(out[out.length - 1]) < minGap) {
+			// The end of the axis always shows; it replaces a round value too close to it.
+			if (t === max && out.length > 1) out[out.length - 1] = max;
+			continue;
+		}
+		out.push(t);
+	}
+	return out;
+}
