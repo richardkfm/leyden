@@ -1,6 +1,7 @@
 <script lang="ts">
+	import { AREA_COLOUR, AREA_LABEL } from '#lib/area-style.ts';
 	import type { Area, Currency } from '#lib/domain/lookthrough.ts';
-	import { AREA_LABELS, type MixRow } from '#lib/domain/targetmix.ts';
+	import type { MixRow } from '#lib/domain/targetmix.ts';
 	import { formatMoney } from '#lib/domain/units.ts';
 
 	let {
@@ -8,22 +9,28 @@
 		sum,
 		currency,
 		empty = false,
-		onstep
+		own,
+		onstep,
+		onreset
 	}: {
 		rows: MixRow[];
 		sum: number;
 		currency: Currency;
 		/** True when nothing is held in the transition yet: then only the targets are shown, not a gap to them. */
 		empty?: boolean;
+		/** True when the user has set targets of their own; until then the targets are neutral starting values. */
+		own: boolean;
 		onstep: (area: Area, dir: 1 | -1) => void;
+		/** Goes back to the starting values. */
+		onreset: () => void;
 	} = $props();
 
-	const COLOURS: Record<Area, string> = { own: '#12324F', sol: '#B86E00', win: '#2A7F8E', sto: '#4E7A1F', grid: '#7A4E8C' };
-
+	// No gap or amount against starting values: they are not the user's choice, so a gap would read as advice.
 	function delta(r: MixRow): string {
 		const now = 'Now ' + Math.round(r.currentPct) + '%';
-		if (r.status === 'on') return now + ' · on target';
-		const pts = Math.round(Math.abs(r.deltaPts)) + ' pts';
+		if (!own) return now;
+		if (r.status === 'on') return now + ' · on your target';
+		const pts = Math.round(Math.abs(r.deltaPts)) + ' percentage points';
 		return r.status === 'over'
 			? `${now} · ${pts} over, ${formatMoney(-r.toMatch, currency)} above your own target`
 			: `${now} · ${pts} under, ${formatMoney(r.toMatch, currency)} below your own target`;
@@ -32,27 +39,37 @@
 
 <div class="panel" data-testid="targetmix">
 	<div class="head">
-		<h2 class="serif">Your mix against your own target</h2>
-		<span class="sum" class:ok={sum === 100} data-testid="target-sum" role="status">
-			{sum === 100 ? 'Targets add up to 100%' : `Targets add up to ${sum}%. Adjust to 100%`}
-		</span>
+		<h2 class="serif">{own ? 'Your mix against your own targets' : 'Your mix by area'}</h2>
+		{#if own}
+			<span class="sum" class:ok={sum === 100} data-testid="target-sum" role="status">
+				{sum === 100 ? 'Targets add up to 100%' : `Targets add up to ${sum}%. Adjust to 100%`}
+			</span>
+		{:else}
+			<span class="sum start" data-testid="target-sum" role="status">Starting values, not a recommendation</span>
+		{/if}
 	</div>
 	<p class="meta">
-		Set the split you want across the transition. Bars show where you are; the line marks your target. Amounts compare your
-		mix with that target, <strong class="strong" data-testid="by-area">by area, not by stock</strong>. They count only the part of your portfolio in companies and funds on Leyden's list.
+		Bars show where you are. {#if own}The line marks the target you set; amounts compare your mix with it,
+			<strong class="strong" data-testid="by-area">by area, not by stock</strong>.{:else}The lines mark equal starting values
+			(20% each), not a recommendation. Set your own targets with − and + to compare your mix with them,
+			<strong class="strong" data-testid="by-area">by area, not by stock</strong>.{/if} This counts only the part of your portfolio in
+		companies and funds on Leyden's list.
 	</p>
+	{#if own}
+		<p><button type="button" class="btn" onclick={onreset} data-testid="targets-reset">Back to starting values</button></p>
+	{/if}
 	{#if empty}
 		<p class="meta strong" data-testid="targetmix-empty">Add holdings in listed companies or funds to compare your mix with these targets.</p>
 	{/if}
 	{#each rows as r (r.area)}
-		{@const label = AREA_LABELS[r.area]}
+		{@const label = AREA_LABEL[r.area]}
 		<div class="row" data-testid="target-{r.area}">
 			<div class="name">
 				<p class="label">{label}</p>
 				{#if !empty}<p class="delta {r.status}">{delta(r)}</p>{/if}
 			</div>
 			<div class="track" aria-hidden="true">
-				<div class="fill" style:width="{Math.min(100, r.currentPct)}%" style:background={COLOURS[r.area]}></div>
+				<div class="fill" style:width="{Math.min(100, r.currentPct)}%" style:background={AREA_COLOUR[r.area]}></div>
 				<div class="mark" style:left="{Math.min(100, r.targetPct)}%"></div>
 			</div>
 			<div class="step">
@@ -84,6 +101,9 @@
 	}
 	.sum.ok {
 		color: #1c6b3c;
+	}
+	.sum.start {
+		color: var(--muted);
 	}
 	.row {
 		display: grid;
