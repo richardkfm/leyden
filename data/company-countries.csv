@@ -62,3 +62,38 @@ ENEL,380,pipeline_gw,0.255,GW,2025-12-31,enel-fy2025-results,projects in executi
 600905,156,owned_gw,51.2131,GW,2025-12-31,ctgr-ar-2025,all controlled capacity: the table by region lists only Chinese provinces
 NTPCGREEN,356,owned_gw,10.076,GW,2026-03-31,ngel-ar-2026,all operating projects are in India
 NTPCGREEN,356,pipeline_gw,16.468,GW,2026-03-31,ngel-ar-2026,all contracted and awarded projects are in India
+NDX1,276,shipped_gw_per_year,1.833,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,792,shipped_gw_per_year,1.083,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,752,shipped_gw_per_year,0.748,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,724,shipped_gw_per_year,0.61,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,710,shipped_gw_per_year,0.484,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,250,shipped_gw_per_year,0.403,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,440,shipped_gw_per_year,0.39,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,076,shipped_gw_per_year,0.295,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,300,shipped_gw_per_year,0.292,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,826,shipped_gw_per_year,0.269,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,804,shipped_gw_per_year,0.226,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,124,shipped_gw_per_year,0.163,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,688,shipped_gw_per_year,0.155,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,840,shipped_gw_per_year,0.148,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,428,shipped_gw_per_year,0.118,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,152,shipped_gw_per_year,0.091,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,032,shipped_gw_per_year,0.063,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,528,shipped_gw_per_year,0.053,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,380,shipped_gw_per_year,0.051,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,040,shipped_gw_per_year,0.048,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,372,shipped_gw_per_year,0.043,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,616,shipped_gw_per_year,0.04,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,056,shipped_gw_per_year,0.028,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,499,shipped_gw_per_year,0.021,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+NDX1,170,shipped_gw_per_year,0.01,GW,2025-12-31,nordex-ar-2025,wind turbines installed in 2025
+RWE,840,owned_gw,11.579,GW,2025-12-31,rwe-capacity-2025,"pro rata: onshore 5,834 + solar 5,745 MW"
+RWE,826,owned_gw,2.827,GW,2025-12-31,rwe-capacity-2025,"pro rata: offshore 1,912 + onshore 730 + solar 185 MW"
+RWE,276,owned_gw,2.122,GW,2025-12-31,rwe-capacity-2025,"pro rata: offshore 1,198 + onshore 751 + solar 173 MW"
+RWE,724,owned_gw,0.742,GW,2025-12-31,rwe-capacity-2025,pro rata: onshore 493 + solar 249 MW
+RWE,616,owned_gw,0.703,GW,2025-12-31,rwe-capacity-2025,pro rata: onshore 541 + solar 162 MW
+RWE,380,owned_gw,0.589,GW,2025-12-31,rwe-capacity-2025,pro rata: onshore 580 + solar 9 MW
+RWE,528,owned_gw,0.427,GW,2025-12-31,rwe-capacity-2025,pro rata: onshore 400 + solar 27 MW
+RWE,036,owned_gw,0.314,GW,2025-12-31,rwe-capacity-2025,pro rata: solar 314 MW
+RWE,250,owned_gw,0.26,GW,2025-12-31,rwe-capacity-2025,pro rata: onshore 257 + solar 3 MW
+RWE,752,owned_gw,0.164,GW,2025-12-31,rwe-capacity-2025,pro rata: offshore 48 + onshore 116 MW
