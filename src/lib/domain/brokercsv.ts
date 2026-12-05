@@ -147,23 +147,39 @@ export interface Named {
 
 type MatchKind = 'ticker' | 'name';
 
+/**
+ * Words that may follow a company's name in a broker's description without naming another business: legal forms,
+ * share classes and listing words, plus the words of the listed companies' full names ("Vestas Wind Systems A/S",
+ * "Sungrow Power Supply Co Ltd"). A country or any other word means a different company: "Enel Chile", "Siemens
+ * Energy India", "BYD Electronic", "Canadian Solar Infrastructure Fund", an "iShares ... UCITS ETF".
+ */
+const NAME_TAIL = new Set(
+	('ag se sa nv spa plc inc corp corporation co company ltd limited llc lp a s as asa ab oyj holding holdings group ' +
+		'class cl b c h com common ord ordinary shares shs reg registered na inh on adr ads gdr sponsored spon etf ' +
+		'energy power supply solar wind systems science technology technologies').split(' ')
+);
+/** Exchange codes after a ticker, as in "VWS DC" or "ENEL IM Equity". */
+const TICKER_TAIL = /^([a-z]{2}|[a-z]\d)( equity)?$/;
+
+const tailOk = (rest: string) => rest.split(' ').every((w) => NAME_TAIL.has(w.replaceAll('.', '')));
+
 function matchWith<T extends Named>(cell: string, companies: T[]): { c: T; by: MatchKind } | null {
-	const k = fold(cell);
+	const k = fold(cell).replace(/^the /, '');
 	if (!k) return null;
 	const base = /^([a-z0-9]+)\.[a-z]{1,4}$/.exec(k)?.[1];
 	const list = companies.map((c) => ({ c, t: fold(c.ticker), n: fold(c.name) }));
 	const byTicker = list.find((x) => x.t === k || x.t === base);
 	if (byTicker) return { c: byTicker.c, by: 'ticker' };
-	const byName =
-		list.find((x) => x.n === k) ??
-		list.find((x) => (' ' + k + ' ').includes(' ' + x.n + ' ')) ??
-		list.find((x) => k.length >= 4 && x.n.startsWith(k));
+	// The full name, the name followed only by NAME_TAIL words, or the first two or more words of exactly one name.
+	const longer = list.filter((x) => k.startsWith(x.n + ' ') && tailOk(k.slice(x.n.length + 1)));
+	const shorter = k.includes(' ') ? list.filter((x) => x.n.startsWith(k + ' ')) : [];
+	const byName = list.find((x) => x.n === k) ?? longer.sort((a, b) => b.n.length - a.n.length)[0] ?? (shorter.length === 1 ? shorter[0] : undefined);
 	if (byName) return { c: byName.c, by: 'name' };
-	const tickerAndMore = list.find((x) => k.startsWith(x.t + ' '));
+	const tickerAndMore = list.find((x) => k.startsWith(x.t + ' ') && (tailOk(k.slice(x.t.length + 1)) || TICKER_TAIL.test(k.slice(x.t.length + 1))));
 	return tickerAndMore ? { c: tickerAndMore.c, by: 'ticker' } : null;
 }
 
-/** Finds the company a cell names: by ticker (optionally with an exchange suffix such as ".DE"), full name, or a name inside a longer one. */
+/** Finds the company a cell names: by ticker (optionally with an exchange suffix such as ".DE"), or by name (see matchWith). */
 export function matchCompany<T extends Named>(cell: string, companies: T[]): T | null {
 	return matchWith(cell, companies)?.c ?? null;
 }
