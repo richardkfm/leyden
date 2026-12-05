@@ -18,3 +18,12 @@ VWS,pipeline_gw,31.026,GW,2025-12-31,vestas-ar-2025,"wind turbine order backlog"
 300750,storage_gwh_per_year,121,GWh,2025-12-31,catl-results-2025,"energy storage batteries sold in 2025 (unaudited results)"
 FLNC,storage_gwh_per_year,3,GWh,2026-09-30,flnc-fy2026-results,"increase in cumulative storage deployed over the year to September 2026 (20.8 GWh against 17.8 GWh)"
 1211,storage_gwh_per_year,60,GWh,2025-12-31,byd-ar-2025,"energy storage systems delivered in 2025: the company reports more than 60 GWh, so this is a lower bound"
+ENEL,owned_gw,29.243,GW,2025-12-31,enel-fy2025-results,"consolidated net capacity: wind 16,184 MW and solar and other 13,059 MW (of which 6 MW other); hydro 28.3 GW, geothermal, batteries, nuclear and thermal excluded, as is capacity in joint ventures"
+ENEL,pipeline_gw,1.621,GW,2025-12-31,enel-fy2025-results,"renewable projects in execution: wind 403 MW and solar 1,218 MW, including joint ventures; batteries excluded"
+600905,owned_gw,51.2131,GW,2025-12-31,ctgr-ar-2025,controlled grid-connected capacity: wind 24.4326 GW (offshore 7.5468 GW) and solar 26.7805 GW; independent storage excluded
+600905,pipeline_gw,10.8741,GW,2025-12-31,ctgr-ar-2025,wind and solar projects under construction; pumped storage and thermal excluded
+NTPCGREEN,owned_gw,10.076,GW,2026-03-31,ngel-ar-2026,"group operating capacity, solar 9,309 MW and wind 767 MW, including the 50:50 joint venture ONGPL (2,911 MW) at 100%; batteries excluded"
+NTPCGREEN,pipeline_gw,16.468,GW,2026-03-31,ngel-ar-2026,"contracted and awarded capacity not yet operating: solar 10,240 MW and wind 6,228 MW"
+TSLA,storage_gwh_per_year,46.7,GWh,2025-12-31,tsla-10k-2025,energy storage products deployed in 2025 (Megapack and Powerwall)
+300014,storage_gwh_per_year,71.05,GWh,2025-12-31,eve-ar-2025,energy storage battery cells shipped in 2025
+ENPH,storage_gwh_per_year,0.7061,GWh,2025-12-31,enph-10k-2025,IQ Batteries shipped in 2025 (706.1 MWh)
