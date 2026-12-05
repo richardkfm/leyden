@@ -2,6 +2,8 @@
 	import { page } from '$app/state';
 	import Ref from '#lib/components/Ref.svelte';
 	import { marketSourceNumber } from '#lib/data.ts';
+	import { STARTING_TARGETS } from '#lib/domain/targetmix.ts';
+	import { formatPower } from '#lib/domain/units.ts';
 	import { capacity, num } from '#lib/format.ts';
 
 	let { data } = $props();
@@ -10,11 +12,7 @@
 	const companiesN = $derived(data.sources.find((s) => s.id === 'leyden-companies')?.n);
 	const y = $derived(data.builtYear);
 	const ex = $derived(data.example);
-	// The worked example: a hypothetical €1,000 and round, hypothetical market values, with sourced capacity figures.
-	const AMOUNT = 1000, OWNER_VALUE = 100e9, MAKER_VALUE = 20e9;
-	const ownedW = $derived(ex ? (AMOUNT / OWNER_VALUE) * ex.owner.ownedGw * 1e9 : 0);
-	const pipelineW = $derived(ex ? (AMOUNT / OWNER_VALUE) * ex.owner.pipelineGw * 1e9 : 0);
-	const shippedW = $derived(ex ? (AMOUNT / MAKER_VALUE) * ex.maker.shippedGw * 1e9 : 0);
+	const eur = (v: number, d = 0) => (v >= 1e9 ? `€${num(v / 1e9)} billion` : `€${num(v, d)}`);
 	// Footnote links arrive through the client router, which does not set :target, so the hash is read here.
 	const hit = (n: number) => page.url.hash === `#src-${n}`;
 </script>
@@ -93,48 +91,63 @@
 				<p class="meta">
 					Look-through turns money into watts. Your stake in a company is the amount you hold divided by the company’s
 					market value, in the same currency; amounts in other currencies are converted at ECB reference rates. Your
-					share of what the company built is that stake times its capacity, as its own report gives it.
+					share of a figure is that stake times the figure, as the company’s own report gives it.
 				</p>
 				{#if ex}
+					{@const r = ex.result}
 					<div class="example" data-testid="lookthrough-example">
 						<p class="meta">
-							<strong>An owner.</strong> Say you hold €1,000 of {ex.owner.name}, and its market value is €100 billion (a
-							round, hypothetical figure; Leyden uses the market data provider’s). Your stake is €1,000 ÷ €100 billion,
-							1 in 100 million. {ex.owner.name} owns {capacity(ex.owner.ownedGw)} of wind and solar,<Ref n={[ex.owner.ownedN]} />
-							so your share is {num(ownedW)} W of owned capacity. Its {capacity(ex.owner.pipelineGw)} pipeline<Ref n={[ex.owner.pipelineN]} />
-							gives {num(pipelineW)} W of pipeline, shown on its own.
+							<strong>An owner.</strong> Say you hold {eur(ex.amount)} of {ex.owner.name}, and its market value is
+							{eur(ex.values.NEE)} (a round, hypothetical figure; Leyden uses the market data provider’s). Your stake is
+							1 in {num(ex.values.NEE / ex.amount)}. {ex.owner.name} owns {capacity(ex.owner.ownedGw)} of wind and
+							solar,<Ref n={[ex.owner.ownedN]} /> so your share is {formatPower(r.owner.ownedW)} of owned capacity. Its
+							{capacity(ex.owner.pipelineGw)} pipeline<Ref n={[ex.owner.pipelineN]} /> gives {formatPower(r.owner.pipelineW)}
+							of pipeline, shown on its own.
 						</p>
 						<p class="meta">
-							<strong>A maker.</strong> Makers report what they ship in a year, not what they own. €1,000 of {ex.maker.name}
-							at a market value of €20 billion (again hypothetical) is 1 in 20 million; {ex.maker.name} sold
-							{capacity(ex.maker.shippedGw)} of modules in a year,<Ref n={[ex.maker.shippedN]} /> so your share is {num(shippedW)} W
-							shipped a year. Owned capacity and makers’ yearly shipments are shown separately and never added: the same panel
-							would otherwise count twice, once when it is made and once when it is owned.
+							<strong>A maker.</strong> Makers report what they ship in a year, not what they own. {eur(ex.amount)} of
+							{ex.maker.name} at a market value of {eur(ex.values.FSLR)} (again hypothetical) is 1 in
+							{num(ex.values.FSLR / ex.amount)}; {ex.maker.name} sold {capacity(ex.maker.shippedGw)} of modules in a
+							year,<Ref n={[ex.maker.shippedN]} /> so your share is {formatPower(r.maker.shippedWPerYear)} shipped a year. Owned
+							capacity and makers’ yearly shipments are shown separately and never added: the same panel would otherwise
+							count twice, once when it is made and once when it is owned.
 						</p>
 						<p class="meta">
-							<strong>A fund.</strong> Funds are looked through by holding weight. {ex.maker.name} is {num(ex.fund.weight * 100, 2)}% of
-							{ex.fund.ticker},<Ref n={[ex.fund.n]} /> so €1,000 in {ex.fund.ticker} counts as €{num(AMOUNT * ex.fund.weight, 2)} held in
-							{ex.maker.name}. Coverage counts only holdings with a market value: a holding Leyden does not list, or one the
-							market data provider has no market value for, adds no watts and shows as not looked through.
+							<strong>A fund.</strong> Funds are looked through by holding weight. {ex.maker.name} is
+							{num(ex.fund.weight * 100, 2)}% of {ex.fund.ticker},<Ref n={[ex.fund.n]} /> so {eur(ex.amount)} in
+							{ex.fund.ticker} counts as {eur(ex.amount * ex.fund.weight, 2)} held in {ex.maker.name}. Only holdings that
+							Leyden lists and that have a market value are looked through; each fund page says what share of the fund
+							that is.
 						</p>
 						<p class="meta">
-							<strong>The ranking</strong> compares watts of owned capacity per €1,000 of the whole portfolio entered, so the
-							size of a portfolio does not show. The two holdings above, €2,000 in all, own {num(ownedW)} W: {num(ownedW / 2)} W per
-							€1,000. <strong>The per-person benchmark</strong> also uses owned capacity: the {num(ex.perPerson.targetTw, 1)} TW
-							target<Ref n={[ex.perPerson.targetN]} /> shared among {num(ex.perPerson.population / 1e9, 1)} billion people<Ref n={[ex.perPerson.populationN]} />
-							is about {num((ex.perPerson.targetTw * 1e12) / ex.perPerson.population / 1000, 2)} kW each.
+							<strong>Holdings that add nothing.</strong> The portfolio lists what each holding adds, or why it adds 0 W:
+							it is not one of the companies Leyden lists; the market data provider does not cover its exchange, has no data
+							for it yet, or gives no market value; no sourced figure has been found; or its kind of company builds no
+							generation or storage (grid). A listed holding without a market value adds no watts but still counts in the
+							share of the portfolio in the transition, in the mix by area and in the regions, which need only the amount.
 						</p>
 						<p class="meta">
-							<strong>Regions.</strong> The split by region weights each company by the figures its report gives by country.
-							{ex.split.name} delivered {capacity(ex.split.usGw)} of its {capacity(ex.split.totalGw)} in the year to the United
-							States,<Ref n={[ex.split.n]} /> so {num((ex.split.usGw / ex.split.totalGw) * 100)}% of a {ex.split.name} holding counts there. What a
-							report does not assign to a country shows as “not split by country”.
+							<strong>The ranking</strong> compares watts of owned capacity per €1,000 of the whole portfolio entered,
+							holdings outside the transition included, so the size of a portfolio does not show. Makers’ shipments do not
+							count. The two holdings above, {eur(2 * ex.amount)} in all, own {formatPower(r.ownedW)}:
+							{formatPower(r.wattsPer1000Eur)} per €1,000. <strong>The per-person benchmark</strong> also uses owned capacity:
+							the {num(ex.perPerson.targetTw, 1)} TW target<Ref n={[ex.perPerson.targetN]} /> shared among
+							{num(ex.perPerson.population / 1e9, 1)} billion people<Ref n={[ex.perPerson.populationN]} /> is about
+							{formatPower(ex.perPerson.w)} each.
+						</p>
+						<p class="meta">
+							<strong>Regions.</strong> The split by region shares out the amount in each company by the figures its report
+							gives by country. {ex.split.name} delivered {capacity(ex.split.usGw)} of its {capacity(ex.split.totalGw)} in
+							the year to the United States,<Ref n={[ex.split.n]} /> so {num((ex.split.usGw / ex.split.totalGw) * 100)}% of a
+							{ex.split.name} holding counts there. Funds are split by their issuer’s country weights. What a report does not
+							assign to a country, and every company whose report names no country, shows as “Not split by country”.
 						</p>
 					</div>
 				{/if}
 				<p class="meta">
-					The target mix on the portfolio page starts at neutral starting values. They are not a recommendation; set your
-					own. Each company page says what its figures include, for example consolidated or pro rata, or a lower bound.
+					The target mix on the portfolio page shows equal shares, {STARTING_TARGETS.sol}% for each of the five areas,
+					until you set your own. They are neutral starting values, not a recommendation. Each company page says what its
+					figures include, for example consolidated or pro rata, or a lower bound.
 				</p>
 			</div>
 		</div>
