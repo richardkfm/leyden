@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TARGETS } from '../portfolio.ts';
-import { compareMix, stepTarget, targetSum } from './targetmix.ts';
+import { compareMix, shownTargets, STARTING_TARGETS, stepTarget, targetSum } from './targetmix.ts';
+
+const DEFAULT_TARGETS = { sol: 25, win: 20, sto: 20, grid: 15, own: 20 };
 
 const zero = { sol: 0, win: 0, sto: 0, grid: 0, own: 0 };
 
@@ -8,6 +9,18 @@ describe('targetSum', () => {
 	it('adds the five targets', () => {
 		expect(targetSum(DEFAULT_TARGETS)).toBe(100);
 		expect(targetSum({ ...DEFAULT_TARGETS, sol: 30 })).toBe(105);
+	});
+});
+
+describe('starting values', () => {
+	it('are equal shares adding up to 100, shown until the user sets their own', () => {
+		expect(STARTING_TARGETS).toEqual({ sol: 20, win: 20, sto: 20, grid: 20, own: 20 });
+		expect(shownTargets(null)).toEqual(STARTING_TARGETS);
+		expect(shownTargets(DEFAULT_TARGETS)).toBe(DEFAULT_TARGETS);
+	});
+	it('become the user\'s own with the first step', () => {
+		expect(stepTarget(null, 'sol', 1)).toEqual({ ...STARTING_TARGETS, sol: 25 });
+		expect(STARTING_TARGETS.sol).toBe(20);
 	});
 });
 

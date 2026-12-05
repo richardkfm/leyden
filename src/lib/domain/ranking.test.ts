@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { competitionRanks, histogram, mixPercent, niceCeil, sortRanking, standing, toPublicEntry } from './ranking.ts';
+import { competitionRanks, histogram, mixPercent, niceCeil, rankingRows, sortRanking, standing, toPublicEntry } from './ranking.ts';
 
 describe('toPublicEntry', () => {
 	// Everything a server might have at hand when building an entry.
@@ -14,13 +14,17 @@ describe('toPublicEntry', () => {
 	const lt = {
 		total: 123456.78,
 		transition: 100000,
-		builtW: 98765.4,
+		ownedW: 98765.4,
+		shippedWPerYear: 4321,
 		pipelineW: 5,
 		storageWhPerYear: 6,
 		byArea: { sol: 50000, win: 25000, sto: 12500, grid: 12500, own: 0 },
 		regions: { '156': 0.5, '840': 0.5, EU: 0, '356': 0, R: 0 },
 		byHorizon: { quick: 1, long: 2, steady: 3, other: 23456.78 },
-		wattsPer1000Eur: 812.6
+		wattsPer1000Eur: 812.6,
+		perHolding: [{ kind: 'company', reason: null, ownedW: 98765.4, shippedWPerYear: 4321, pipelineW: 5, storageWhPerYear: 6 }],
+		noMarketValue: { count: 1, amount: 4242.42 },
+		unsplit: 0.1
 	};
 	const portfolio = { currency: 'USD', holdings: [{ ticker: 'NEE', amount: 123456.78 }] };
 
@@ -32,7 +36,7 @@ describe('toPublicEntry', () => {
 
 	it('drops every private field', () => {
 		const json = JSON.stringify(toPublicEntry({ ...user, ...portfolio }, { ...lt, ...portfolio }));
-		for (const leak of [user.id, user.email, 'email', '"id"', '123456', '98765', '100000', '23456', 'NEE', 'USD', 'EUR', 'holdings', 'total', 'currency', 'amount', 'createdAt', 'isPublic']) {
+		for (const leak of [user.id, user.email, 'email', '"id"', '123456', '98765', '100000', '23456', 'NEE', 'USD', 'EUR', 'holdings', 'total', 'currency', 'amount', 'createdAt', 'isPublic', '4321', '4242', 'perHolding', 'noMarketValue', 'shipped', 'owned']) {
 			expect(json).not.toContain(leak);
 		}
 	});
@@ -78,11 +82,28 @@ describe('histogram', () => {
 	it('handles no values', () => expect(histogram([]).counts.every((c) => c === 0)).toBe(true));
 	it.each([
 		[0, 1],
-		[7, 10],
-		[120, 200],
-		[1200, 2000],
-		[3000, 5000]
+		[7, 7.5],
+		[9, 10],
+		[120, 150],
+		[1200, 1500],
+		[2069, 2500],
+		[3000, 3000],
+		[3100, 4000],
+		[5200, 7500]
 	])('niceCeil(%d) = %d', (v, out) => expect(niceCeil(v)).toBe(out));
+});
+
+describe('rankingRows', () => {
+	const e = (handle: string, w: number) => ({ handle, wattsPer1000Eur: w, mix: null });
+	const top = [e('a', 9), e('b', 9), e('c', 5)];
+	it('ranks the top with ties and marks the viewer', () => {
+		expect(rankingRows(top, top[2], 3).map((r) => [r.rank, r.entry.handle, r.me, r.gap])).toEqual([[1, 'a', false, false], [1, 'b', false, false], [3, 'c', true, false]]);
+	});
+	it('adds the viewer below the top, with a gap only when ranks are skipped', () => {
+		expect(rankingRows(top, e('me', 4), 4).at(-1)).toMatchObject({ rank: 4, me: true, gap: false });
+		expect(rankingRows(top, e('me', 1), 12).at(-1)).toMatchObject({ rank: 12, me: true, gap: true });
+		expect(rankingRows(top, null, null)).toHaveLength(3);
+	});
 });
 
 describe('competitionRanks and standing', () => {

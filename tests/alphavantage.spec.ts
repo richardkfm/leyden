@@ -57,3 +57,21 @@ test('a fund shows its issuer holdings with date and source', async ({ page }) =
 	await expect(page.getByTestId('fund-source')).toContainText('Holdings as of');
 	await expect(page.getByTestId('fund-source').getByRole('link', { name: /BlackRock/ })).toBeVisible();
 });
+
+test('portfolio: listings without market data stay in the transition, with the reason they add no watts', async ({ page }) => {
+	await page.goto(AV + '/portfolio');
+	const file = { name: 'b.csv', mimeType: 'text/csv', buffer: Buffer.from('Ticker;Amount\nVWS;1000\nFSLR;1000\nENR;1000\nNEE;1000\n') };
+	await page.getByLabel(/Import a broker CSV/).setInputFiles(file);
+	const row = (name: string) => page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem').filter({ hasText: name });
+	await expect(row('Vestas').getByTestId('holding-watts')).toHaveText('0 W: the market data provider does not cover Copenhagen listings');
+	await expect(row('Vestas').getByTestId('holding-badge')).toHaveText(/In Leyden’s list, no market data|No market data/);
+	await expect(row('Siemens Energy').getByTestId('holding-watts')).toHaveText('0 W: no market value from the market data provider');
+	await expect(row('NextEra').getByTestId('holding-watts')).toHaveText('0 W: no market data from the market data provider yet');
+	await expect(row('First Solar').getByTestId('holding-watts')).toHaveText(/shipped a year/);
+	await expect(page.getByTestId('transition-share')).toHaveText('100%');
+	await expect(page.getByTestId('no-market-value')).toContainText('3 holdings (€3,000) have no market value');
+	// First Solar is a maker: its shipments are shown apart and never counted as owned.
+	await expect(page.getByTestId('owned-w')).toHaveText('0 W');
+	await expect(page.getByTestId('shipped-w')).not.toHaveText('0 W a year');
+	await expect(page.getByTestId('horizon').getByRole('img')).toHaveAttribute('aria-label', /Not in Leyden’s list 0%/);
+});

@@ -1,5 +1,7 @@
 // Company figures split by country (data/company-countries.csv), for company pages and the globe's country panel.
-import type { CapacityFigure, CapacityMetric, Company, CountryFigure } from '../data.ts';
+import type { CapacityFigure, CapacityMetric, Company, CountryFigure, Group } from '../data.ts';
+import type { RegionKey } from '../market.ts';
+import { regionOf } from './areas.ts';
 import { headlineMetric } from './capacity.ts';
 import { activeCountries } from './companies.ts';
 
@@ -41,6 +43,28 @@ export function countrySplits(rows: CountryFigure[], totals: Partial<Record<Capa
 			}
 		];
 	});
+}
+
+/**
+ * A company's headline figure (headlineMetric: owned, shipped or storage) split into look-through regions by the
+ * countries its report names, as shares of the total, 0..1. What the report does not assign to a country is left
+ * out, so the shares add up to less than 1 when the split is incomplete. Null when the report names no country for
+ * that figure: then the company is not split by country at all.
+ */
+export function regionShares(group: Group, rows: CountryFigure[], totals: Partial<Record<CapacityMetric, CapacityFigure>>): Partial<Record<RegionKey, number>> | null {
+	const metric = headlineMetric(group);
+	const total = metric ? totals[metric]?.value : undefined;
+	const mine = rows.filter((r) => r.metric === metric && r.value > 0);
+	if (!total || !(total > 0) || !mine.length) return null;
+	const shares: Partial<Record<RegionKey, number>> = {};
+	for (const r of mine) {
+		const k = regionOf(r.iso);
+		shares[k] = (shares[k] ?? 0) + r.value / total;
+	}
+	// The loader keeps parts within the total, up to rounding; never let rounding push the sum past 1.
+	const sum = Object.values(shares).reduce((a, b) => a + b, 0);
+	if (sum > 1) for (const k of Object.keys(shares) as RegionKey[]) shares[k]! /= sum;
+	return shares;
 }
 
 export interface ActiveCompany {
