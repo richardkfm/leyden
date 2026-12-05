@@ -87,6 +87,18 @@ test.describe('company pages with a real provider', () => {
 	});
 });
 
+test.describe('analyst panel', () => {
+	test('ratings are plain counts in one neutral hue, with no verdict (I-8)', async ({ page }) => {
+		await page.goto(AV + '/companies/FSLR');
+		const ratings = page.getByTestId('ratings');
+		await expect(ratings.getByTestId('rating-counts')).toHaveText(/^\d+ of 28 analysts rate it buy, \d+ hold, \d+ sell\. From left: buy, hold, sell\.$/);
+		await expect(ratings).not.toContainText(/consensus/i);
+		await expect(ratings.locator('strong')).toHaveCount(0);
+		const fills = await ratings.locator('rect').evaluateAll((rs) => rs.map((r) => r.getAttribute('fill')));
+		for (const f of fills) expect(['#1C6B3C', '#A43A0C', '#B3261E']).not.toContain(f);
+	});
+});
+
 test.describe('error page', () => {
 	test('an unknown address gets a styled page with ways back (D-2)', async ({ page }) => {
 		const res = await page.goto('/no-such-page');

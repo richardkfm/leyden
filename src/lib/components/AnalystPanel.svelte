@@ -1,15 +1,16 @@
 <script lang="ts">
-	import { consensusLabel } from '#lib/domain/companies.ts';
+	import { ratingCounts } from '#lib/domain/companies.ts';
 	import { money } from '#lib/format.ts';
 	import type { Consensus } from '#lib/market.ts';
 	import { C } from './palette.ts';
 
 	let { consensus: k, price, currency }: { consensus: Consensus; price: number; currency: string } = $props();
 
+	// One neutral hue, darkest first: no green "buy" or red "sell" that would read as a signal.
 	const parts = $derived([
-		{ label: 'Buy', n: k.buy, color: C.up },
-		{ label: 'Hold', n: k.hold, color: C.grey },
-		{ label: 'Sell', n: k.sell, color: C.rust }
+		{ label: 'Buy', n: k.buy, color: C.navy, text: '#fff' },
+		{ label: 'Hold', n: k.hold, color: C.blue, text: '#fff' },
+		{ label: 'Sell', n: k.sell, color: C.pale, text: '#121212' }
 	]);
 	const offsets = $derived(parts.map((_, i) => parts.slice(0, i).reduce((s, p) => s + p.n, 0) / k.analysts));
 
@@ -26,11 +27,11 @@
 		{#each parts as p, i (p.label)}
 			{#if p.n}
 				<rect x="{offsets[i] * 100}%" width="{(p.n / k.analysts) * 100}%" height="22" fill={p.color} />
-				<text x="{offsets[i] * 100}%" dx="6" y="15" class="n">{p.n}</text>
+				<text x="{offsets[i] * 100}%" dx="6" y="15" class="n" fill={p.text}>{p.n}</text>
 			{/if}
 		{/each}
 	</svg>
-	<p class="meta">Buy, hold, sell. Consensus: <strong class="ink">{consensusLabel(k)}</strong></p>
+	<p class="meta" data-testid="rating-counts">{ratingCounts(k)} From left: buy, hold, sell.</p>
 </div>
 
 <div data-testid="targets">
@@ -54,9 +55,5 @@
 	}
 	.n {
 		font: 600 var(--t-xs) var(--sans);
-		fill: #fff;
-	}
-	.ink {
-		color: var(--ink);
 	}
 </style>
