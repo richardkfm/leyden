@@ -1,13 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TARGETS, emptyPortfolio, parsePortfolio, salvagePortfolio } from './portfolio.ts';
+import { STARTING_TARGETS } from './domain/targetmix.ts';
+import { emptyPortfolio, parsePortfolio, salvagePortfolio } from './portfolio.ts';
 
 describe('parsePortfolio', () => {
-	it('accepts a valid portfolio and fills missing targets', () => {
+	it('accepts a valid portfolio and fills missing targets with the starting values', () => {
 		expect(parsePortfolio({ currency: 'USD', holdings: [{ ticker: 'NEE', amount: 100 }], targets: { sol: 40 } })).toEqual({
 			currency: 'USD',
 			holdings: [{ ticker: 'NEE', amount: 100 }],
-			targets: { ...DEFAULT_TARGETS, sol: 40 }
+			targets: { ...STARTING_TARGETS, sol: 40 }
 		});
+	});
+	it('reads no targets as not set', () => {
+		expect(parsePortfolio({ currency: 'EUR', holdings: [] })?.targets).toBeNull();
+		expect(parsePortfolio({ currency: 'EUR', holdings: [], targets: null })?.targets).toBeNull();
+		expect(parsePortfolio({ currency: 'EUR', holdings: [], targets: {} })?.targets).toBeNull();
+		expect(emptyPortfolio().targets).toBeNull();
+	});
+	it('reads the targets earlier versions stored for everyone as not set, and any other choice as set', () => {
+		expect(parsePortfolio({ currency: 'EUR', holdings: [], targets: { sol: 25, win: 20, sto: 20, grid: 15, own: 20 } })?.targets).toBeNull();
+		expect(parsePortfolio({ currency: 'EUR', holdings: [], targets: { sol: 20, win: 20, sto: 20, grid: 20, own: 20 } })?.targets).toEqual(STARTING_TARGETS);
 	});
 	it.each([
 		['null', null],
@@ -16,7 +27,8 @@ describe('parsePortfolio', () => {
 		['string amount', { currency: 'EUR', holdings: [{ ticker: 'NEE', amount: '5' }] }],
 		['script in ticker', { currency: 'EUR', holdings: [{ ticker: '<script>', amount: 1 }] }],
 		['too many holdings', { currency: 'EUR', holdings: Array(201).fill({ ticker: 'NEE', amount: 1 }) }],
-		['fractional target', { currency: 'EUR', holdings: [], targets: { sol: 2.5 } }]
+		['fractional target', { currency: 'EUR', holdings: [], targets: { sol: 2.5 } }],
+		['targets not an object', { currency: 'EUR', holdings: [], targets: 'x' }]
 	])('rejects %s', (_n, v) => {
 		expect(parsePortfolio(v)).toBeNull();
 	});
@@ -30,7 +42,7 @@ describe('salvagePortfolio', () => {
 			targets: { sol: 40, win: 'x' }
 		});
 		expect(r).toEqual({
-			portfolio: { currency: 'EUR', holdings: [{ ticker: 'NEE', amount: 100 }, { ticker: 'VWS', amount: 5 }], targets: { ...DEFAULT_TARGETS, sol: 40 } },
+			portfolio: { currency: 'EUR', holdings: [{ ticker: 'NEE', amount: 100 }, { ticker: 'VWS', amount: 5 }], targets: { ...STARTING_TARGETS, sol: 40 } },
 			dropped: 3
 		});
 	});
