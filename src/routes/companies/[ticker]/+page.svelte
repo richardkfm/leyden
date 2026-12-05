@@ -119,11 +119,11 @@
 				{/if}
 				<dl class="facts">
 					<!-- In US dollars whatever the listing's currency, as look-through uses it. -->
-					{#if s}<div data-testid="market-value"><dt>Market value, USD</dt><dd>{s.marketCapUsdBn === null ? 'No data' : usdBn(s.marketCapUsdBn)}</dd></div>{/if}
+					{#if s}<div data-testid="market-value"><dt>Market value, USD</dt><dd class:none={s.marketCapUsdBn === null}>{s.marketCapUsdBn === null ? 'No data' : usdBn(s.marketCapUsdBn)}</dd></div>{/if}
 					{#if cap && co.group !== 'fund'}
 						{#each CAP_ROWS as r (r.key)}
 							<!-- Zero means the figure does not apply (a storage maker builds no capacity of its own), so it is left out. -->
-							{#if cap[r.key] !== 0}<div><dt>{r.label}</dt><dd>{cap[r.key] === null ? 'No data' : capacity(cap[r.key]!, r.unit)}</dd></div>{/if}
+							{#if cap[r.key] !== 0}<div><dt>{r.label}</dt><dd class:none={cap[r.key] === null}>{cap[r.key] === null ? 'No data' : capacity(cap[r.key]!, r.unit)}</dd></div>{/if}
 						{/each}
 					{/if}
 					{#if co.group !== 'fund' && hz}<div><dt>Projection label</dt><dd class="label">{HORIZON_LABELS[hz]}</dd></div>{/if}
@@ -286,6 +286,12 @@
 	/* A label, not a figure: sans, sitting on the figures' baseline. */
 	.facts dd.label {
 		font: 600 var(--t-sm) / 1.3 var(--sans);
+		padding-top: 4px;
+	}
+	/* An absent value stays quieter than the real figures beside it. */
+	.facts dd.none {
+		font: 400 var(--t-sm) / 1.3 var(--sans);
+		color: var(--muted);
 		padding-top: 4px;
 	}
 	ul {
