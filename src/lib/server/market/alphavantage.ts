@@ -3,6 +3,8 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Company } from '#lib/data.ts';
+import { shiftDays } from '#lib/domain/dates.ts';
+import { convert } from '#lib/domain/lookthrough.ts';
 import type { CompanySnapshot, Consensus, PricePoint } from '#lib/market.ts';
 import type { CapacityPart, MarketDataProvider } from './provider.ts';
 
@@ -295,22 +297,29 @@ export class AlphaVantageProvider implements MarketDataProvider {
 	async history(c: Company, tradingDays: number): Promise<PricePoint[]> {
 		const points = this.weekly(c);
 		if (!points.length) return [];
-		const last = Date.parse(points[points.length - 1].date + 'T00:00:00Z');
 		// A few extra days so the first week of the range is included.
-		const from = new Date(last - (Math.ceil((tradingDays * 7) / 5) + 7) * 24 * HOUR).toISOString().slice(0, 10);
+		const from = shiftDays(points[points.length - 1].date, -(Math.ceil((tradingDays * 7) / 5) + 7));
 		return points.filter((p) => p.date >= from);
+	}
+
+	/** In billions of US dollars, one decimal; null without an exchange rate for the currency. */
+	private usdBn(amount: number, currency: string): number | null {
+		try {
+			return Math.round(convert(amount, currency, 'USD', this.opts.perEur) / 1e8) / 10;
+		} catch {
+			return null;
+		}
 	}
 
 	async snapshot(c: Company): Promise<CompanySnapshot | null> {
 		const points = this.weekly(c);
 		if (!points.length) return null;
 		const last = points[points.length - 1];
-		const yearAgo = new Date(Date.parse(last.date + 'T00:00:00Z') - 365 * 24 * HOUR).toISOString().slice(0, 10);
+		const yearAgo = shiftDays(last.date, -365);
 		const before = points.filter((p) => p.date <= yearAgo);
 		const symbol = symbolFor(c)!;
 		const ov = this.cache.overview[symbol]?.data ?? null;
-		const rate = ov && this.opts.perEur[ov.currency] && this.opts.perEur.USD;
-		const capUsdBn = ov?.marketCap && rate ? Math.round(((ov.marketCap / this.opts.perEur[ov.currency]) * this.opts.perEur.USD) / 1e8) / 10 : null;
+		const capUsdBn = ov?.marketCap ? this.usdBn(ov.marketCap, ov.currency) : null;
 		return {
 			ticker: c.ticker,
 			currency: c.currency,

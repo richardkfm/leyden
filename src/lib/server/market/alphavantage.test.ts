@@ -109,6 +109,16 @@ describe('AlphaVantageProvider', () => {
 		expect(await again.snapshot(companies[0])).toEqual(s);
 	});
 
+	it('converts the market value to dollars, and leaves it out without an exchange rate', async () => {
+		const cap = async (currency: string) => {
+			const { p } = setup((url) => (url.searchParams.get('function') === 'OVERVIEW' ? { ...overviewJson, Currency: currency } : weeklyJson(closes)));
+			while (await p.refreshOne());
+			return (await p.snapshot(companies[0]))?.marketCapUsdBn;
+		};
+		expect(await cap('EUR')).toBe(22);
+		expect(await cap('XYZ')).toBeNull();
+	});
+
 	it('stops for the day when the API reports its limit', async () => {
 		const { p, calls } = setup(() => ({ Information: 'Our standard API rate limit is 25 requests per day.' }));
 		while (await p.refreshOne());
