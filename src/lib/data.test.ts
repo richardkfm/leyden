@@ -169,7 +169,8 @@ describe('company capacity and fund holdings', () => {
 		]);
 		expect(() => split('ORSTED,208,owned_gw,2,GW,2025-12-31,nowhere,x')).toThrow(/unknown source_id/);
 		expect(() => split('ICLN,840,owned_gw,2,GW,2025-12-31,orsted-ar-2025,x')).toThrow(/not a listed company/);
-		expect(() => split('ORSTED,356,owned_gw,2,GW,2025-12-31,orsted-ar-2025,x')).toThrow(/not among the countries/);
+		expect(split('ORSTED,356,owned_gw,2,GW,2025-12-31,orsted-ar-2025,x').companies.find((c) => c.ticker === 'ORSTED')!.countries).toContain('356');
+		expect(() => split('ORSTED,IN,owned_gw,2,GW,2025-12-31,orsted-ar-2025,x')).toThrow(/iso_num/);
 		expect(() => split('ORSTED,208,owned_gw,2,GWh,2025-12-31,orsted-ar-2025,x')).toThrow(/unit/);
 		expect(() => split('ORSTED,208,storage_gwh_per_year,2,GWh,2025-12-31,orsted-ar-2025,x')).toThrow(/no storage_gwh_per_year/);
 		expect(() => split('ORSTED,208,owned_gw,2,GW,2024-12-31,orsted-ar-2025,x')).toThrow(/as_of must match/);

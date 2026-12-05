@@ -1,18 +1,18 @@
 ticker,name,exchange,currency,group,role,countries,source_id
-NEE,NextEra Energy,NYSE,USD,own,Largest wind and solar generator in the United States,840,leyden-companies
+NEE,NextEra Energy,NYSE,USD,own,Largest wind and solar generator in the United States,840 124,leyden-companies
 IBE,Iberdrola,Madrid,EUR,own,"Utility with renewables and power grids in Europe, the US and Brazil",724 826 840 076,leyden-companies
 ORSTED,Ørsted,Copenhagen,DKK,own,Offshore wind developer,208 826 276 840,leyden-companies
 ADANIGREEN,Adani Green Energy,NSE India,INR,own,Solar and wind portfolio in India,356,leyden-companies
 FSLR,First Solar,Nasdaq,USD,sol,Thin-film solar modules,840 356,leyden-companies
-JKS,JinkoSolar,NYSE,USD,sol,Solar module maker,156 840 724,leyden-companies
-601012,LONGi Green Energy,Shanghai,CNY,sol,Solar wafers and modules,156 356 036,leyden-companies
+JKS,JinkoSolar,NYSE,USD,sol,Solar module maker,156 840 724 356 682 036,leyden-companies
+601012,LONGi Green Energy,Shanghai,CNY,sol,Solar wafers and modules,156 356 036 840,leyden-companies
 VWS,Vestas,Copenhagen,DKK,win,Onshore and offshore wind turbines,276 840 826 208 076,leyden-companies
 ENR,Siemens Energy,Xetra,EUR,win,Wind turbines and grid technology,276 826 840 156,leyden-companies
-2208,Goldwind,Hong Kong,HKD,win,"Wind turbines, mostly for China",156 036,leyden-companies
-300750,CATL,Shenzhen,CNY,sto,Battery cells for grid storage and cars,156 276,leyden-companies
-300274,Sungrow,Shenzhen,CNY,sto,Inverters and battery storage systems,156 036 356,leyden-companies
+2208,Goldwind,Hong Kong,HKD,win,"Wind turbines, mostly for China",156 036 032,leyden-companies
+300750,CATL,Shenzhen,CNY,sto,Battery cells for grid storage and cars,156 276 348 724 360,leyden-companies
+300274,Sungrow,Shenzhen,CNY,sto,Inverters and battery storage systems,156 036 356 682,leyden-companies
 FLNC,Fluence Energy,Nasdaq,USD,sto,Grid-scale battery systems,840 036 276 826,leyden-companies
-1211,BYD,Hong Kong,HKD,sto,Batteries for storage and vehicles,156 076 036,leyden-companies
+1211,BYD,Hong Kong,HKD,sto,Batteries for storage and vehicles,156 076 036 682,leyden-companies
 373220,LG Energy Solution,Seoul,KRW,sto,"Battery cells, with storage plants in the US",410 840,leyden-companies
 PRY,Prysmian,Milan,EUR,grid,Power cables and subsea links,380 826 840 276,leyden-companies
 ICLN,iShares Global Clean Energy,Nasdaq,USD,fund,Exchange-traded fund of about 100 clean energy companies worldwide,840 156 724,leyden-companies

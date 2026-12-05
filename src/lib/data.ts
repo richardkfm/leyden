@@ -42,7 +42,7 @@ export interface Company {
 	currency: string;
 	group: Group;
 	role: string;
-	/** ISO 3166 numeric codes of countries the company is active in. */
+	/** ISO 3166 numeric codes of countries the company is active in: companies.csv, then any further country in its split. */
 	countries: string[];
 	sourceId: string;
 }
@@ -70,7 +70,7 @@ export interface CapacityFigure {
 
 /** One company figure in one country, from the same kind of document as its total. */
 export interface CountryFigure {
-	/** ISO 3166 numeric code; always one of the company's countries. */
+	/** ISO 3166 numeric code; added to the company's countries if companies.csv does not list it. */
 	iso: string;
 	metric: CapacityMetric;
 	value: number;
@@ -228,7 +228,9 @@ export function buildDataset(files: {
 		const where = `company-countries.csv row ${i + 2}`;
 		const c = byTicker.get(r.ticker);
 		if (!c || c.group === 'fund') throw new Error(`${where}: "${r.ticker}" is not a listed company`);
-		if (!c.countries.includes(r.iso_num)) throw new Error(`${where}: ${r.iso_num} is not among the countries of ${r.ticker} in companies.csv`);
+		if (!/^\d{3}$/.test(r.iso_num)) throw new Error(`${where}: iso_num must be ISO numeric`);
+		// A country the report puts a figure on is one the company is active in, even if companies.csv lists only the main ones.
+		if (!c.countries.includes(r.iso_num)) c.countries.push(r.iso_num);
 		if (!(r.metric in CAPACITY_METRICS)) throw new Error(`${where}: unknown metric "${r.metric}"`);
 		const metric = r.metric as CapacityMetric;
 		if (r.unit !== CAPACITY_METRICS[metric]) throw new Error(`${where}: unit must be "${CAPACITY_METRICS[metric]}"`);

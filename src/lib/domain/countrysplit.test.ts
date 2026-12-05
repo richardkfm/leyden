@@ -18,6 +18,13 @@ describe('countrySplits', () => {
 		expect(out).toHaveLength(1);
 		expect(out[0].rest).toBe(0);
 	});
+	it('sums the smaller countries beyond the row limit', () => {
+		const rows = [5, 4, 3, 2, 1].map((v, i) => cf(String(100 + i), 'shipped_gw_per_year', v));
+		const [s] = countrySplits(rows, { shipped_gw_per_year: fig(15) }, 3);
+		expect(s.rows.map((r) => r.value)).toEqual([5, 4]);
+		expect(s.others).toEqual({ isos: ['102', '103', '104'], value: 6 });
+		expect(countrySplits(rows.slice(0, 3), { shipped_gw_per_year: fig(15) }, 3)[0].others.isos).toEqual([]);
+	});
 	it('orders splits by metric', () => {
 		const out = countrySplits([cf('826', 'pipeline_gw', 1), cf('826', 'owned_gw', 1)], { owned_gw: fig(1), pipeline_gw: fig(1) });
 		expect(out.map((s) => s.metric)).toEqual(['owned_gw', 'pipeline_gw']);

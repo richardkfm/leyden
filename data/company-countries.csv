@@ -1,1 +1,54 @@
 ticker,iso_num,metric,value,unit,as_of,source_id,note
+ORSTED,208,owned_gw,0.561,GW,2025-12-31,orsted-ar-2025,offshore wind 561 MW; financially consolidated; CHP plants excluded
+ORSTED,826,owned_gw,3.083,GW,2025-12-31,orsted-ar-2025,"offshore wind 3,005 MW + onshore wind 78 MW"
+ORSTED,276,owned_gw,0.921,GW,2025-12-31,orsted-ar-2025,offshore wind 799 MW + onshore wind 93 MW + solar 29 MWac
+ORSTED,528,owned_gw,0.376,GW,2025-12-31,orsted-ar-2025,offshore wind 376 MW
+ORSTED,158,owned_gw,0.625,GW,2025-12-31,orsted-ar-2025,offshore wind 625 MW (Taiwan)
+ORSTED,840,owned_gw,4.897,GW,2025-12-31,orsted-ar-2025,"offshore wind 96 MW + onshore wind 3,215 MW + solar 1,586 MWac"
+ORSTED,372,owned_gw,0.351,GW,2025-12-31,orsted-ar-2025,onshore wind 351 MW
+ORSTED,826,pipeline_gw,3.152,GW,2025-12-31,orsted-ar-2025,"Hornsea 3: offshore wind 2,852 MW + battery storage 300 MW"
+ORSTED,840,pipeline_gw,1.628,GW,2025-12-31,orsted-ar-2025,"Sunrise Wind 924 MW + Revolution Wind 704 MW, offshore wind"
+ORSTED,616,pipeline_gw,1.498,GW,2025-12-31,orsted-ar-2025,"Baltica 2, offshore wind"
+ORSTED,158,pipeline_gw,0.92,GW,2025-12-31,orsted-ar-2025,"Greater Changhua 2b and 4, offshore wind"
+ORSTED,276,pipeline_gw,0.913,GW,2025-12-31,orsted-ar-2025,"Borkum Riffgrund 3, offshore wind"
+ADANIGREEN,356,owned_gw,19.294,GW,2026-03-31,agel-ar-2026,all operational capacity is in India (12 states)
+2208,156,owned_gw,9.5178,GW,2025-12-31,goldwind-results-2025,"domestic wind farms, total installed capacity 951.78 (10,000 kW units)"
+VWS,840,shipped_gw_per_year,3.773,GW,2025-12-31,vestas-ar-2025,wind turbines delivered (USA)
+VWS,276,shipped_gw_per_year,2.067,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,076,shipped_gw_per_year,1.282,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,616,shipped_gw_per_year,0.992,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,036,shipped_gw_per_year,0.725,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,724,shipped_gw_per_year,0.527,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,250,shipped_gw_per_year,0.474,GW,2025-12-31,vestas-ar-2025,wind turbines delivered (France)
+VWS,380,shipped_gw_per_year,0.452,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,804,shipped_gw_per_year,0.4,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,752,shipped_gw_per_year,0.351,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,826,shipped_gw_per_year,0.346,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,124,shipped_gw_per_year,0.34,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,710,shipped_gw_per_year,0.312,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,440,shipped_gw_per_year,0.29,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,642,shipped_gw_per_year,0.269,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,484,shipped_gw_per_year,0.26,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,392,shipped_gw_per_year,0.234,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,040,shipped_gw_per_year,0.221,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,528,shipped_gw_per_year,0.171,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,410,shipped_gw_per_year,0.166,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,158,shipped_gw_per_year,0.157,GW,2025-12-31,vestas-ar-2025,wind turbines delivered (Taiwan)
+VWS,792,shipped_gw_per_year,0.156,GW,2025-12-31,vestas-ar-2025,wind turbines delivered (Türkiye)
+VWS,300,shipped_gw_per_year,0.14,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,032,shipped_gw_per_year,0.106,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,056,shipped_gw_per_year,0.078,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,214,shipped_gw_per_year,0.041,GW,2025-12-31,vestas-ar-2025,wind turbines delivered (Dominican Rep.)
+VWS,620,shipped_gw_per_year,0.041,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,152,shipped_gw_per_year,0.039,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,188,shipped_gw_per_year,0.034,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,156,shipped_gw_per_year,0.032,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,246,shipped_gw_per_year,0.028,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,203,shipped_gw_per_year,0.007,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,756,shipped_gw_per_year,0.007,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,474,shipped_gw_per_year,0.006,GW,2025-12-31,vestas-ar-2025,"wind turbines delivered (Martinique, French overseas region with its own ISO code)"
+VWS,196,shipped_gw_per_year,0.005,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,356,shipped_gw_per_year,0.003,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,372,shipped_gw_per_year,0.003,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+VWS,208,shipped_gw_per_year,0.002,GW,2025-12-31,vestas-ar-2025,wind turbines delivered
+601012,036,shipped_gw_per_year,1.3,GW,2025-12-31,longi-ar-2025,"modules shipped to Australia; only country named, rest of 86.58 GW given by region or not at all"

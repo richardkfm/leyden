@@ -7,8 +7,10 @@ export const METRIC_ORDER: CapacityMetric[] = ['owned_gw', 'shipped_gw_per_year'
 export interface CountrySplit {
 	metric: CapacityMetric;
 	total: CapacityFigure;
-	/** Countries the report names, largest first. */
+	/** Countries the report names, largest first; at most `maxRows`, the smaller ones go into `others`. */
 	rows: { iso: string; value: number }[];
+	/** Named countries beyond `maxRows`, summed. */
+	others: { isos: string[]; value: number };
 	/** Part of the total the report does not assign to a named country; 0 when the split is complete. */
 	rest: number;
 	/** Sources of the total and of the country figures. */
@@ -16,14 +18,27 @@ export interface CountrySplit {
 }
 
 /** One split per metric that has country figures and a total, in METRIC_ORDER. */
-export function countrySplits(rows: CountryFigure[], totals: Partial<Record<CapacityMetric, CapacityFigure>>): CountrySplit[] {
+export function countrySplits(rows: CountryFigure[], totals: Partial<Record<CapacityMetric, CapacityFigure>>, maxRows = 8): CountrySplit[] {
 	return METRIC_ORDER.flatMap((metric) => {
 		const total = totals[metric];
 		const mine = rows.filter((r) => r.metric === metric);
 		if (!total || !mine.length) return [];
 		const sum = mine.reduce((s, r) => s + r.value, 0);
 		const rest = total.value - sum;
-		return [{ metric, total, rows: mine.map(({ iso, value }) => ({ iso, value })).sort((a, b) => b.value - a.value), rest: rest > total.value * 0.001 ? rest : 0, sourceIds: [...new Set([total.sourceId, ...mine.map((r) => r.sourceId)])] }];
+		const sorted = mine.map(({ iso, value }) => ({ iso, value })).sort((a, b) => b.value - a.value);
+		// One bar for a single small country would be no shorter, so lump only two or more.
+		const keep = sorted.length > maxRows ? maxRows - 1 : sorted.length;
+		const tail = sorted.slice(keep);
+		return [
+			{
+				metric,
+				total,
+				rows: sorted.slice(0, keep),
+				others: { isos: tail.map((r) => r.iso), value: tail.reduce((s, r) => s + r.value, 0) },
+				rest: rest > total.value * 0.001 ? rest : 0,
+				sourceIds: [...new Set([total.sourceId, ...mine.map((r) => r.sourceId)])]
+			}
+		];
 	});
 }
 

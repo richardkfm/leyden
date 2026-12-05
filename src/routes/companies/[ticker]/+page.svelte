@@ -46,7 +46,10 @@
 			const c = countryName(r.iso);
 			return { label: c.name, value: r.value, text: `${num(r.value, 1)} ${unit}`, color: C.navy, href: c.hasData ? resolve(`/?country=${r.iso}#map`) : undefined };
 		});
-		return sp.rest ? [...rows, { label: 'Not split by country', value: sp.rest, text: `${num(sp.rest, 1)} ${unit}`, color: C.pale }] : rows;
+		const n = sp.others.isos.length;
+		if (n) rows.push({ label: `${n} other countries`, value: sp.others.value, text: `${num(sp.others.value, 1)} ${unit}`, color: C.blue, href: undefined });
+		if (sp.rest) rows.push({ label: 'Not split by country', value: sp.rest, text: `${num(sp.rest, 1)} ${unit}`, color: C.pale, href: undefined });
+		return rows;
 	};
 	const REGION_LABELS: Record<RegionKey, string> = { '156': 'China', '840': 'United States', EU: 'European Union', '356': 'India', R: 'Rest of world' };
 	const plan = $derived(
@@ -165,7 +168,7 @@
 							<SourceNote sources={data.sources} ids={sp.sourceIds} lead="As the company's report splits {num(sp.total.value, 1)} {sp.metric === 'storage_gwh_per_year' ? 'GWh' : 'GW'} by country: {sp.total.note}." />
 						</div>
 					{/each}
-					{#if data.splits.length && unsplit.length}<p class="meta">Also active in</p>{/if}
+					{#if data.splits.length && unsplit.length}<p class="meta">{data.splits.some((sp) => sp.others.isos.length) ? 'Other countries' : 'Also active in'}</p>{/if}
 					<ul class="chips">
 						{#each unsplit as c (c.iso)}
 							<li>
