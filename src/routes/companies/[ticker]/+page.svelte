@@ -10,7 +10,7 @@
 	import { GROUP_LABELS, HORIZON_LABELS, horizonDefinition, lastDays, RANGES, type RangeKey } from '#lib/domain/companies.ts';
 	import { AREAS, fundCoverage, horizon, REGIONS } from '#lib/domain/lookthrough.ts';
 	import { CAPACITY_METRICS } from '#lib/data.ts';
-	import { capacity, day, num, percents } from '#lib/format.ts';
+	import { capacity, day, num, percents, usdBn } from '#lib/format.ts';
 	import type { RegionKey } from '#lib/market.ts';
 
 	let { data } = $props();
@@ -118,7 +118,8 @@
 					<p class="meta" data-testid="no-data">No price data: {data.marketInfo.provider} has no prices for this listing yet. Data for a newly added company arrives within a day; some exchanges are not covered.</p>
 				{/if}
 				<dl class="facts">
-					{#if s}<div><dt>Market value</dt><dd>{s.marketCapUsdBn === null ? 'No data' : `$${num(s.marketCapUsdBn, 1)} bn`}</dd></div>{/if}
+					<!-- In US dollars whatever the listing's currency, as look-through uses it. -->
+					{#if s}<div data-testid="market-value"><dt>Market value, USD</dt><dd>{s.marketCapUsdBn === null ? 'No data' : usdBn(s.marketCapUsdBn)}</dd></div>{/if}
 					{#if cap && co.group !== 'fund'}
 						{#each CAP_ROWS as r (r.key)}
 							<!-- Zero means the figure does not apply (a storage maker builds no capacity of its own), so it is left out. -->
