@@ -29,6 +29,19 @@ test.describe('home hero', () => {
 	});
 });
 
+// The Alpha Vantage server reads tests/fixtures/alphavantage-cache.json; see alphavantage.spec.ts.
+const AV = `http://localhost:${Number(process.env.PW_PORT ?? 4173) + 3}`;
+
+test.describe('company pages with a real provider', () => {
+	test('no sourced figures: a reason, never "Source: ." (D-3, I-13)', async ({ page }) => {
+		await page.goto(AV + '/companies/IBE');
+		const note = page.getByTestId('capacity-source');
+		await expect(note).toContainText("No sourced capacity figures for this company yet: Leyden quotes only the company's own reports");
+		await expect(note).not.toContainText('Source');
+		for (const text of await page.getByTestId('source-note').allTextContents()) expect(text).not.toMatch(/Sources?:\s*\./);
+	});
+});
+
 test.describe('error page', () => {
 	test('an unknown address gets a styled page with ways back (D-2)', async ({ page }) => {
 		const res = await page.goto('/no-such-page');

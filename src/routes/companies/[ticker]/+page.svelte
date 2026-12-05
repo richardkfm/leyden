@@ -31,6 +31,14 @@
 			return f && cap?.[r.key] !== 0 ? [`${r.label}: ${f.note}, ${day(f.asOf)}`] : [];
 		})
 	);
+	// Why a figure is "No data": Leyden quotes only the company's own reports.
+	const missing = $derived(CAP_ROWS.filter((r) => cap?.[r.key] === null).map((r) => r.label.toLowerCase()));
+	const capacityLead = $derived.by(() => {
+		const why = "Leyden quotes only the company's own reports and has not found";
+		if (!notes.length) return `No sourced capacity figures for this company yet: ${why} them in one.`;
+		const none = missing.length ? ` No data for ${missing.join(' or ')}: ${why} ${missing.length > 1 ? 'these figures' : 'this figure'} in one.` : '';
+		return notes.join('. ') + '.' + none;
+	});
 	let range: RangeKey = $state('1Y');
 	const series = $derived(lastDays(data.history, RANGES.find((r) => r.key === range)!.days));
 	const hz = $derived(s && horizon(s));
@@ -115,7 +123,7 @@
 					{#if co.group !== 'fund' && hz}<div><dt>Projection label</dt><dd class="label">{HORIZON_LABELS[hz]}</dd></div>{/if}
 				</dl>
 				{#if cap && co.group !== 'fund' && !data.marketInfo.capacityMock}
-					<div data-testid="capacity-source"><SourceNote sources={data.sources} ids={cap.capacitySourceIds} lead={notes.length ? notes.join('. ') + '.' : 'No sourced capacity figures for this company yet.'} /></div>
+					<div data-testid="capacity-source"><SourceNote sources={data.sources} ids={cap.capacitySourceIds} lead={capacityLead} /></div>
 				{/if}
 				{#if s && co.group !== 'fund'}<p class="meta" data-testid="horizon-definition">{horizonDefinition(data.marketInfo.projection2030)}</p>{/if}
 			</div>
