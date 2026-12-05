@@ -1,6 +1,7 @@
 // Figures derived from market snapshots for the company list and company pages.
 import type { Company } from '../data.ts';
 import type { Consensus, CompanySnapshot, PricePoint } from '../market.ts';
+import { shiftDays } from './dates.ts';
 
 // Projection labels live in horizon.ts; re-exported here for the company pages.
 export { HORIZON_LABELS, HORIZON_SHORT, horizonDefinition, upsidePct } from './horizon.ts';
@@ -31,8 +32,7 @@ export function changePct(series: PricePoint[]): number {
  */
 export function lastDays(series: PricePoint[], days: number): PricePoint[] {
 	if (!series.length) return [];
-	const last = Date.parse(series[series.length - 1].date + 'T00:00:00Z');
-	const from = new Date(last - Math.round((days * 7) / 5) * 86_400_000).toISOString().slice(0, 10);
+	const from = shiftDays(series[series.length - 1].date, -Math.round((days * 7) / 5));
 	return series.filter((p) => p.date > from);
 }
 
