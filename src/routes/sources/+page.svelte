@@ -3,8 +3,7 @@
 	import Ref from '#lib/components/Ref.svelte';
 	import { marketSourceNumber } from '#lib/data.ts';
 	import { STARTING_TARGETS } from '#lib/domain/targetmix.ts';
-	import { formatPower } from '#lib/domain/units.ts';
-	import { capacity, num } from '#lib/format.ts';
+	import { capacity, num, power } from '#lib/format.ts';
 
 	let { data } = $props();
 
@@ -100,15 +99,15 @@
 							<strong>An owner.</strong> Say you hold {eur(ex.amount)} of {ex.owner.name}, and its market value is
 							{eur(ex.values.NEE)} (a round, hypothetical figure; Leyden uses the market data provider’s). Your stake is
 							1 in {num(ex.values.NEE / ex.amount)}. {ex.owner.name} owns {capacity(ex.owner.ownedGw)} of wind and
-							solar,<Ref n={[ex.owner.ownedN]} /> so your share is {formatPower(r.owner.ownedW)} of owned capacity. Its
-							{capacity(ex.owner.pipelineGw)} pipeline<Ref n={[ex.owner.pipelineN]} /> gives {formatPower(r.owner.pipelineW)}
+							solar,<Ref n={[ex.owner.ownedN]} /> so your share is {power(r.owner.ownedW)} of owned capacity. Its
+							{capacity(ex.owner.pipelineGw)} pipeline<Ref n={[ex.owner.pipelineN]} /> gives {power(r.owner.pipelineW)}
 							of pipeline, shown on its own.
 						</p>
 						<p class="meta">
 							<strong>A maker.</strong> Makers report what they ship in a year, not what they own. {eur(ex.amount)} of
 							{ex.maker.name} at a market value of {eur(ex.values.FSLR)} (again hypothetical) is 1 in
 							{num(ex.values.FSLR / ex.amount)}; {ex.maker.name} sold {capacity(ex.maker.shippedGw)} of modules in a
-							year,<Ref n={[ex.maker.shippedN]} /> so your share is {formatPower(r.maker.shippedWPerYear)} shipped a year. Owned
+							year,<Ref n={[ex.maker.shippedN]} /> so your share is {power(r.maker.shippedWPerYear)} shipped a year. Owned
 							capacity and makers’ yearly shipments are shown separately and never added: the same panel would otherwise
 							count twice, once when it is made and once when it is owned.
 						</p>
@@ -129,11 +128,11 @@
 						<p class="meta">
 							<strong>The ranking</strong> compares watts of owned capacity per €1,000 of the whole portfolio entered,
 							holdings outside the transition included, so the size of a portfolio does not show. Makers’ shipments do not
-							count. The two holdings above, {eur(2 * ex.amount)} in all, own {formatPower(r.ownedW)}:
-							{formatPower(r.wattsPer1000Eur)} per €1,000. <strong>The per-person benchmark</strong> also uses owned capacity:
+							count. The two holdings above, {eur(2 * ex.amount)} in all, own {power(r.ownedW)}:
+							{power(r.wattsPer1000Eur)} per €1,000. <strong>The per-person benchmark</strong> also uses owned capacity:
 							the {num(ex.perPerson.targetTw, 1)} TW target<Ref n={[ex.perPerson.targetN]} /> shared among
 							{num(ex.perPerson.population / 1e9, 1)} billion people<Ref n={[ex.perPerson.populationN]} /> is about
-							{formatPower(ex.perPerson.w)} each.
+							{power(ex.perPerson.w)} each.
 						</p>
 						<p class="meta">
 							<strong>Regions.</strong> The split by region shares out the amount in each company by the figures its report

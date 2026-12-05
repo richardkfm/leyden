@@ -3,7 +3,7 @@
 	import { GROUP_LABELS } from '#lib/domain/areas.ts';
 	import type { Area, Currency } from '#lib/domain/lookthrough.ts';
 	import type { MixRow } from '#lib/domain/targetmix.ts';
-	import { formatMoney } from '#lib/domain/units.ts';
+	import { money } from '#lib/format.ts';
 
 	let {
 		rows,
@@ -33,8 +33,8 @@
 		if (r.status === 'on') return now + ' · on your target';
 		const pts = Math.round(Math.abs(r.deltaPts)) + ' percentage points';
 		return r.status === 'over'
-			? `${now} · ${pts} over, ${formatMoney(-r.toMatch, currency)} above your own target`
-			: `${now} · ${pts} under, ${formatMoney(r.toMatch, currency)} below your own target`;
+			? `${now} · ${pts} over, ${money(-r.toMatch, currency, true)} above your own target`
+			: `${now} · ${pts} under, ${money(r.toMatch, currency, true)} below your own target`;
 	}
 </script>
 

@@ -2,7 +2,7 @@
 	import { C } from '#lib/components/palette.ts';
 	import { HORIZON_DEFS, HORIZON_LABELS } from '#lib/domain/horizon.ts';
 	import type { LookThrough } from '#lib/domain/lookthrough.ts';
-	import { formatShare } from '#lib/domain/units.ts';
+	import { share } from '#lib/format.ts';
 
 	let { byHorizon, total, with2030 = true }: { byHorizon: LookThrough['byHorizon']; total: number; with2030?: boolean } = $props();
 
@@ -15,7 +15,7 @@
 	] as const;
 
 	const segs = $derived(SEGMENTS.filter((s) => with2030 || s.key !== 'long').map((s) => ({ ...s, share: total ? byHorizon[s.key] / total : 0 })));
-	const aria = $derived('Portfolio split: ' + segs.map((s) => s.label + ' ' + formatShare(s.share)).join(', '));
+	const aria = $derived('Portfolio split: ' + segs.map((s) => s.label + ' ' + share(s.share)).join(', '));
 </script>
 
 <div class="panel" data-testid="horizon">
@@ -28,7 +28,7 @@
 	<ul>
 		{#each segs as s (s.key)}
 			<li>
-				<span><span class="sw" style:background={s.col}></span>{s.label}</span><strong>{formatShare(s.share)}</strong>
+				<span><span class="sw" style:background={s.col}></span>{s.label}</span><strong>{share(s.share)}</strong>
 				<span class="meta def">{s.def}</span>
 			</li>
 		{/each}

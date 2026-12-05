@@ -28,7 +28,7 @@
 	import { horizonDefinition } from '#lib/domain/horizon.ts';
 	import { amountText, checkAmount, type AmountCheck } from '#lib/domain/holdings.ts';
 	import { OTHER, type Currency } from '#lib/domain/lookthrough.ts';
-	import { formatMoney } from '#lib/domain/units.ts';
+	import { money, nHoldings } from '#lib/format.ts';
 	import { MAX_AMOUNT } from '#lib/portfolio.ts';
 
 	interface Option {
@@ -93,7 +93,7 @@
 
 	const symbol = $derived(currency === 'EUR' ? '€' : '$');
 	const unitWord = $derived(currency === 'EUR' ? 'euros' : 'dollars');
-	const cap = $derived(formatMoney(MAX_AMOUNT, currency));
+	const cap = $derived(money(MAX_AMOUNT, currency, true));
 	const nameOf = (ticker: string) => [...companies, ...funds].find((o) => o.ticker === ticker)?.name ?? ticker;
 
 	function problem(c: AmountCheck & { ok: false }): string {
@@ -124,7 +124,7 @@
 			: c.capped
 				? `Amounts are capped at ${cap} per holding, so ${cap} was added.`
 				: '';
-		addDone = r.now > c.amount + 0.005 ? `Added ${formatMoney(c.amount, currency)} to ${name} (now ${formatMoney(r.now, currency)}).` : `Added ${name}, ${formatMoney(r.now, currency)}.`;
+		addDone = r.now > c.amount + 0.005 ? `Added ${money(c.amount, currency, true)} to ${name} (now ${money(r.now, currency, true)}).` : `Added ${name}, ${money(r.now, currency, true)}.`;
 		addLabel = '';
 	}
 
@@ -157,7 +157,6 @@
 		// Clear, so choosing the same file again imports it again.
 		e.currentTarget.value = '';
 	}
-	const holdingsWord = (n: number) => (n === 1 ? '1 holding' : `${n} holdings`);
 </script>
 
 <div class="panel" data-testid="holdings">
@@ -250,7 +249,7 @@
 		</p>
 		{#if pending}
 			<div class="pending" role="group" aria-label="Import choice" bind:this={pendingBox} data-testid="import-choice">
-				<p>Replace your {holdingsWord(pending.existing)} with the {holdingsWord(pending.incoming)} in this file, or add them to your list?</p>
+				<p>Replace your {nHoldings(pending.existing)} with the {nHoldings(pending.incoming)} in this file, or add them to your list?</p>
 				<div class="choices">
 					<button type="button" class="btn dark" onclick={() => onpending('replace')}>Replace</button>
 					<button type="button" class="btn" onclick={() => onpending('add')}>Add to them</button>

@@ -15,7 +15,7 @@
 	import { HORIZON_LABELS, HORIZON_SHORT, horizon, type Horizon } from '#lib/domain/horizon.ts';
 	import { holdingLine, lookThrough, OTHER, perPersonW, type Area, type Currency, type Holding } from '#lib/domain/lookthrough.ts';
 	import { compareMix, shownTargets, stepTarget, targetSum } from '#lib/domain/targetmix.ts';
-	import { formatMoney, formatPower, formatShare } from '#lib/domain/units.ts';
+	import { money, nHoldings, power, share } from '#lib/format.ts';
 	import { MAX_AMOUNT } from '#lib/portfolio.ts';
 	import { own } from '#lib/own.ts';
 	import { createPortfolioStore, localBackend } from '#lib/portfolio-store.svelte.ts';
@@ -103,7 +103,7 @@
 				badge,
 				badgeShort,
 				badgeCol,
-				share: lt.total ? formatShare(h.amount / lt.total) + ' of portfolio' : '',
+				share: lt.total ? share(h.amount / lt.total) + ' of portfolio' : '',
 				// The badge already says a holding outside the list adds 0 W.
 				watts: c ? holdingLine(look, c.exchange) : '',
 				zero: look.reason !== null,
@@ -112,7 +112,7 @@
 		});
 	});
 	const summary = $derived(
-		`${formatPower(lt.ownedW)} owned · ${formatPower(lt.shippedWPerYear)} shipped a year · ${lt.total ? formatShare(lt.transition / lt.total) : '0%'} in the transition`
+		`${power(lt.ownedW)} owned · ${power(lt.shippedWPerYear)} shipped a year · ${lt.total ? share(lt.transition / lt.total) : '0%'} in the transition`
 	);
 	const rate = $derived(data.fx.perEur.USD ? { text: `1 € = $${data.fx.perEur.USD}`, ref: data.sources.fx?.n } : null);
 	const companies = $derived(data.companies.filter((c) => c.group !== 'fund'));
@@ -142,7 +142,6 @@
 		importMsg = 'Undone: your list is back as it was.';
 	}
 
-	const holdingsWord = (n: number) => (n === 1 ? '1 holding' : `${n} holdings`);
 
 	async function importFile(file: File) {
 		pending = null;
@@ -152,17 +151,17 @@
 		}
 		// Read and parsed here in the browser; the file is never uploaded.
 		const r = parseBrokerCsv(decodeFile(new Uint8Array(await file.arrayBuffer())), data.companies, { currency: p.currency, perEur });
-		const text = importSummary(r, formatMoney(MAX_AMOUNT, p.currency));
+		const text = importSummary(r, money(MAX_AMOUNT, p.currency, true));
 		if (!r.holdings.length) {
 			importMsg = text;
 			return;
 		}
 		if (p.holdings.length) {
 			pending = { holdings: r.holdings, summary: text };
-			importMsg = 'Read ' + holdingsWord(r.holdings.length) + ' from the file. Nothing changes until you choose.';
+			importMsg = 'Read ' + nHoldings(r.holdings.length) + ' from the file. Nothing changes until you choose.';
 			return;
 		}
-		change(() => r.holdings, 'Imported ' + holdingsWord(r.holdings.length) + '.');
+		change(() => r.holdings, 'Imported ' + nHoldings(r.holdings.length) + '.');
 		importMsg = text;
 	}
 
@@ -176,15 +175,15 @@
 		}
 		const was = p.holdings.length;
 		if (choice === 'replace') {
-			change(() => f.holdings, `Replaced your ${holdingsWord(was)} with the ${holdingsWord(f.holdings.length)} from the file.`);
+			change(() => f.holdings, `Replaced your ${nHoldings(was)} with the ${nHoldings(f.holdings.length)} from the file.`);
 			importMsg = f.summary;
 			return;
 		}
 		const m = mergeHoldings(p.holdings, f.holdings);
-		change(() => m.list, `Added the ${holdingsWord(f.holdings.length)} from the file to your ${holdingsWord(was)}.`);
+		change(() => m.list, `Added the ${nHoldings(f.holdings.length)} from the file to your ${nHoldings(was)}.`);
 		const notes = [
-			m.capped ? `${holdingsWord(m.capped)} reached the cap of ${formatMoney(MAX_AMOUNT, p.currency)}.` : '',
-			m.overLimit ? `${holdingsWord(m.overLimit)} left out: the list is full.` : ''
+			m.capped ? `${nHoldings(m.capped)} reached the cap of ${money(MAX_AMOUNT, p.currency, true)}.` : '',
+			m.overLimit ? `${nHoldings(m.overLimit)} left out: the list is full.` : ''
 		];
 		importMsg = [f.summary, ...notes].filter(Boolean).join(' ');
 	}
@@ -198,7 +197,7 @@
 
 	function remove(i: number) {
 		const h = p.holdings[i], name = own(byTicker, h.ticker)?.name ?? otherLabel(h.label);
-		change((list) => removeHolding(list, i), `Removed ${name} (${formatMoney(h.amount, p.currency)}).`);
+		change((list) => removeHolding(list, i), `Removed ${name} (${money(h.amount, p.currency, true)}).`);
 	}
 
 	function setCurrency(c: Currency) {

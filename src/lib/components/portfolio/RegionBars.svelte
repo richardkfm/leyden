@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { REGION_LABELS, REGIONS } from '#lib/domain/areas.ts';
-	import { formatShare } from '#lib/domain/units.ts';
+	import { share } from '#lib/format.ts';
 	import type { RegionKey } from '#lib/market.ts';
 
 	let { regions, unsplit }: { regions: Record<RegionKey, number>; unsplit: number } = $props();
@@ -15,7 +15,7 @@
 <ul data-testid="regions">
 	{#each rows as r (r.key)}
 		<li class:unsplit={r.unsplit} data-testid={r.unsplit ? 'region-unsplit' : undefined}>
-			<div class="row"><span>{r.name}</span><strong>{formatShare(r.share)}</strong></div>
+			<div class="row"><span>{r.name}</span><strong>{share(r.share)}</strong></div>
 			<div class="bar" style:width="{max ? (r.share / max) * 100 : 0}%"></div>
 		</li>
 	{/each}

@@ -1,3 +1,5 @@
+import { fixed, signedPct } from '../format.ts';
+
 export type LensKey = 'built' | 'added' | 'planned' | 'batteries' | 'demand' | 'gap';
 export type Rgb = [number, number, number];
 
@@ -53,20 +55,13 @@ export function domain(values: number[], log: boolean): [number, number] {
 }
 
 export function formatValue(v: number, unit: Lens['unit']): string {
-	const fixed = (x: number, d: number) => {
-		const s = x.toFixed(d);
-		return Number(s) === 0 ? (0).toFixed(d) : s;
-	};
 	if (unit === 'GW') {
 		if (v === 0) return '0 GW';
 		const a = Math.abs(v);
 		const n = a >= 100 ? Math.round(v).toLocaleString('en-US') : a >= 10 ? fixed(v, 1) : a >= 1 ? fixed(v, 2) : fixed(v, 3);
 		return n + ' GW';
 	}
-	if (unit === '% a year') {
-		const s = fixed(v, Math.abs(v) < 0.1 ? 2 : 1);
-		return (Number(s) > 0 ? '+' : '') + s + '% a year';
-	}
+	if (unit === '% a year') return signedPct(v, Math.abs(v) < 0.1 ? 2 : 1) + ' a year';
 	return fixed(v, 0) + '%';
 }
 
