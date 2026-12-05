@@ -73,6 +73,11 @@ describe('AlphaVantageProvider', () => {
 		return { p, calls, cacheFile, cache, opts, advance: (h: number) => (now = new Date(now.getTime() + h * 3_600_000)) };
 	}
 
+	it('covers the listings it has a symbol for', () => {
+		const { p } = setup(() => ({}));
+		expect(companies.map((c) => p.covers(c))).toEqual([true, true, false]);
+	});
+
 	const closes = { '2025-11-28': 100, '2025-12-05': 110, '2026-11-27': 120, '2026-12-03': 150 };
 	const respond = (url: URL) => (url.searchParams.get('function') === 'OVERVIEW' ? (url.searchParams.get('symbol') === 'FSLR' ? overviewJson : {}) : weeklyJson(closes));
 

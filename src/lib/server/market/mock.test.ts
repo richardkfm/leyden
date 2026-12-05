@@ -6,6 +6,9 @@ const c: Company = { ticker: 'VWS', name: 'Vestas', exchange: 'Copenhagen', curr
 
 describe('MockProvider', () => {
 	const p = new MockProvider('2026-12-03');
+	it('covers every listing', () => {
+		expect(p.covers()).toBe(true);
+	});
 	it('is deterministic', async () => {
 		expect(await p.snapshot(c)).toEqual(await new MockProvider('2026-12-03').snapshot(c));
 	});

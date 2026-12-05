@@ -3,7 +3,6 @@
 import { marketSourceNumber } from '#lib/sources.ts';
 import { regionShares } from '#lib/domain/countrysplit.ts';
 import { dataset } from '#lib/server/dataset.ts';
-import { symbolFor } from '#lib/server/market/alphavantage.ts';
 import { allSnapshots, market, marketInfo } from '#lib/server/market/index.ts';
 
 export async function load() {
@@ -30,7 +29,7 @@ export async function load() {
 		companies,
 		snapshots: await allSnapshots(),
 		// Listings the market data provider cannot give data for, so the page can say why they add no watts.
-		uncovered: market.name === 'Alpha Vantage' ? companies.filter((c) => symbolFor(c) === null).map((c) => c.ticker) : [],
+		uncovered: companies.filter((c) => !market.covers(c)).map((c) => c.ticker),
 		regionShares: shares,
 		regionRefs,
 		fx,
