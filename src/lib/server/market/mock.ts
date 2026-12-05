@@ -64,6 +64,10 @@ export class MockProvider implements MarketDataProvider {
 	readonly projection2030 = true;
 	constructor(private readonly asOf: string) {}
 
+	covers(): boolean {
+		return true;
+	}
+
 	private closes(c: Company, n: number): number[] {
 		const r = seeded('px:' + c.ticker);
 		const [lo, hi] = PRICE_LEVEL[c.currency] ?? [10, 100];

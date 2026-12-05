@@ -181,6 +181,10 @@ export class AlphaVantageProvider implements MarketDataProvider {
 		this.cache = this.load();
 	}
 
+	covers(c: Company): boolean {
+		return symbolFor(c) !== null;
+	}
+
 	private load(): CacheFile {
 		try {
 			const c = JSON.parse(readFileSync(this.opts.cacheFile, 'utf8')) as CacheFile;
