@@ -27,6 +27,8 @@ export interface BrokerImport {
 	totals: number;
 	/** Rows without a usable name and amount (header and blank lines not counted). */
 	skipped: number;
+	/** Lines such as "VWS 1500" with no column separator. Spaces also group thousands ("1 500"), so they are not read. */
+	unseparated: number;
 	/** Currencies converted into the portfolio currency, with the number of rows each. */
 	converted: Record<string, number>;
 	/** Rows in a currency there is no exchange rate for, left out. */
@@ -251,6 +253,9 @@ function ibkrOpenPositions(rows: string[][]): string[][] | null {
 	return [cols, ...data];
 }
 
+/** A line such as "VWS 1500": one cell, with a number after a space. */
+const unseparated = (r: string[]) => r.length === 1 && /\s\S*\d/.test(r[0]);
+
 export function parseBrokerCsv<T extends Named>(text: string, companies: T[], opts?: ImportOptions): BrokerImport {
 	const sep = detectSeparator(text);
 	const parsed = parseCsv(text, sep)
@@ -268,7 +273,7 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[], op
 
 	let keyCols: number[] | null = null, amountCol: number | null = null, currencyCol = -1;
 	let headerCurrency: string | null = null;
-	if (rows.length && rows[0].every((c) => num(c) === null)) {
+	if (rows.length && rows[0].every((c) => num(c) === null) && !unseparated(rows[0])) {
 		const header = rows.shift()!;
 		currencyCol = header.findIndex((h) => CURRENCY_HEADER.test(h));
 		const keys = header.flatMap((h, i) => (KEY_HEADER.test(h) ? [i] : []));
@@ -286,7 +291,7 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[], op
 	}
 
 	const res: BrokerImport = {
-		holdings: [], recognised: 0, notRecognised: 0, merged: 0, capped: 0, notPositive: 0, overCap: 0, overLimit: 0, totals: 0, skipped: 0,
+		holdings: [], recognised: 0, notRecognised: 0, merged: 0, capped: 0, notPositive: 0, overCap: 0, overLimit: 0, totals: 0, skipped: 0, unseparated: 0,
 		converted: {}, noRate: {}
 	};
 	const byTicker = new Map<string, Holding>();
@@ -308,7 +313,8 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[], op
 			continue;
 		}
 		if (amount === null || !keys.length) {
-			res.skipped++;
+			if (unseparated(r)) res.unseparated++;
+			else res.skipped++;
 			continue;
 		}
 		// A currency named in its own column or in the amount cell: convert it, or leave the row out without a rate.
@@ -377,6 +383,7 @@ export function importSummary(r: BrokerImport, cap: string): string {
 	if (r.overLimit) left.push(`${count(r.overLimit, 'row', 'rows')} beyond the limit of ${MAX_HOLDINGS} holdings`);
 	if (r.totals) left.push(count(r.totals, 'total line', 'total lines'));
 	if (r.skipped) left.push(`${count(r.skipped, 'line', 'lines')} without a name and an amount`);
+	if (r.unseparated) left.push(`${count(r.unseparated, 'line', 'lines')} without a column separator (put ; , or a tab between name and amount)`);
 	for (const [ccy, n] of Object.entries(r.noRate ?? {})) left.push(`${count(n, 'row', 'rows')} in ${ccy}, which has no exchange rate here`);
 	if (left.length) out.push(`Left out: ${left.join(', ')}.`);
 	return out.join(' ');
