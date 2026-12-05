@@ -21,15 +21,17 @@ function create(): MarketDataProvider {
 	const name = MARKET_PROVIDER;
 	if (name === 'mock') return new MockProvider(dataset.fx.date);
 	if (name === 'alphavantage') {
-		if (!ALPHAVANTAGE_API_KEY) throw new Error('MARKET_PROVIDER=alphavantage needs ALPHAVANTAGE_API_KEY');
+		// Without a key the site still serves whatever the cache holds ("No data" for the rest) rather than failing every page.
+		if (!ALPHAVANTAGE_API_KEY)
+			console.error('[market] MARKET_PROVIDER=alphavantage but ALPHAVANTAGE_API_KEY is not set: showing cached market data only, no calls are made.');
 		const p = new AlphaVantageProvider(dataset.companies, {
-			apiKey: ALPHAVANTAGE_API_KEY,
+			apiKey: ALPHAVANTAGE_API_KEY ?? '',
 			cacheFile: MARKET_CACHE_FILE,
-			dailyCalls: ALPHAVANTAGE_DAILY_CALLS,
+			dailyCalls: ALPHAVANTAGE_API_KEY ? ALPHAVANTAGE_DAILY_CALLS : 0,
 			perEur: dataset.fx.perEur,
 			capacity: sourcedCapacity
 		});
-		p.start();
+		if (ALPHAVANTAGE_API_KEY) p.start();
 		return p;
 	}
 	throw new Error(`Unknown MARKET_PROVIDER "${name}". Available: mock, alphavantage`);
