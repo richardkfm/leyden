@@ -110,7 +110,7 @@ export class MockProvider implements MarketDataProvider {
 }
 
 /** Generated capacity, pipeline, storage, plan and fund holdings for a company of the given market value. */
-export function mockCapacity(c: Company, capUsdBn: number): CapacityPart {
+function mockCapacity(c: Company, capUsdBn: number): CapacityPart {
 	const r = seeded('cap:' + c.ticker);
 	const g = c.group;
 	// Fundamentals scale with market value, so a stake buys a plausible share (see FUNDAMENTALS_PER_USD).

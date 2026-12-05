@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MAX_AMOUNT, MAX_HOLDINGS } from '../portfolio.ts';
-import { amountHeaderRank, decodeFile, detectSeparator, importSummary, matchCompany, otherLabel, parseAmount, parseBrokerCsv, parseMoneyInput, type BrokerImport } from './brokercsv.ts';
+import { amountHeaderRank, decodeFile, detectSeparator, importSummary, matchWith, otherLabel, parseAmount, parseBrokerCsv, parseMoneyInput, type BrokerImport } from './brokercsv.ts';
 import { parseCsvObjects } from './csv.ts';
 
 const companies = [
@@ -73,7 +73,7 @@ describe('detectSeparator', () => {
 	});
 });
 
-describe('matchCompany', () => {
+describe('matchWith', () => {
 	it.each([
 		['VWS', 'VWS'],
 		['vws', 'VWS'],
@@ -87,14 +87,14 @@ describe('matchCompany', () => {
 		['iShares Global Clean', 'ICLN'],
 		['BYD Co Ltd', 'BYD']
 	])('%s is %s', (cell, ticker) => {
-		expect(matchCompany(cell, companies)?.ticker).toBe(ticker);
+		expect(matchWith(cell, companies)?.c.ticker).toBe(ticker);
 	});
 	it.each(['NEED', 'Energy', 'Apple Inc', 'Ves', ''])('does not match %j', (cell) => {
-		expect(matchCompany(cell, companies)).toBeNull();
+		expect(matchWith(cell, companies)).toBeNull();
 	});
 });
 
-describe('matchCompany with the committed company list', () => {
+describe('matchWith with the committed company list', () => {
 	const listed = parseCsvObjects(readFileSync(new URL('../../../data/companies.csv', import.meta.url), 'utf8')).map((r) => ({ ticker: r.ticker, name: r.name }));
 	it.each([
 		['Vestas Wind Systems A/S', 'VWS'],
@@ -117,7 +117,7 @@ describe('matchCompany with the committed company list', () => {
 		['Nordex SE', 'NDX1'],
 		['VWS DC Equity', 'VWS']
 	])('%s is %s', (cell, ticker) => {
-		expect(matchCompany(cell, listed)?.ticker).toBe(ticker);
+		expect(matchWith(cell, listed)?.c.ticker).toBe(ticker);
 	});
 	// Separately listed companies whose names start like one in the list, or a word of one.
 	it.each([
@@ -138,7 +138,7 @@ describe('matchCompany with the committed company list', () => {
 		'iShares Global Clean Energy UCITS ETF',
 		'Jinko Solar Co Ltd'
 	])('does not match %j', (cell) => {
-		expect(matchCompany(cell, listed)).toBeNull();
+		expect(matchWith(cell, listed)).toBeNull();
 	});
 	it('does not import a broker row of another company as one in the list', () => {
 		const r = parseBrokerCsv('Symbol,Value\nNTPC,10000\nADANI,500\n', listed);

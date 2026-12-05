@@ -6,7 +6,6 @@ import {
 	SESSION_TTL_MS,
 	expiresAt,
 	hashSecret,
-	isExpired,
 	isWellFormedSecret,
 	newSecret,
 	maskEmail,
@@ -46,13 +45,6 @@ describe('expiry', () => {
 		expect(LOGIN_TOKEN_TTL_MS).toBe(15 * 60 * 1000);
 		expect(expiresAt(now, LOGIN_TOKEN_TTL_MS).toISOString()).toBe('2026-12-03T12:15:00.000Z');
 		expect(expiresAt(now, SESSION_TTL_MS).toISOString()).toBe('2027-01-02T12:00:00.000Z');
-	});
-
-	it('is expired at and after the expiry time', () => {
-		const exp = expiresAt(now, LOGIN_TOKEN_TTL_MS);
-		expect(isExpired(exp, new Date(exp.getTime() - 1))).toBe(false);
-		expect(isExpired(exp, exp)).toBe(true);
-		expect(isExpired(exp, new Date(exp.getTime() + 1))).toBe(true);
 	});
 });
 

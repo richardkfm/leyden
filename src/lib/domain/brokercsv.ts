@@ -45,7 +45,7 @@ export interface ImportOptions {
 }
 
 /** Earlier imports appended this to unknown names. Saved portfolios may still carry it; it is not shown. */
-export const LEGACY_NOT_RECOGNISED = ' (not recognised)';
+const LEGACY_NOT_RECOGNISED = ' (not recognised)';
 
 /** The name shown for a holding outside Leyden's list. */
 export function otherLabel(label: string | undefined): string {
@@ -174,7 +174,8 @@ const TICKER_TAIL = /^([a-z]{2}|[a-z]\d)( equity)?$/;
 
 const tailOk = (rest: string) => rest.split(' ').every((w) => NAME_TAIL.has(w.replaceAll('.', '')));
 
-function matchWith<T extends Named>(cell: string, companies: T[]): { c: T; by: MatchKind } | null {
+/** Finds the company a cell names: by ticker (optionally with an exchange suffix such as ".DE"), or by name, and how. */
+export function matchWith<T extends Named>(cell: string, companies: T[]): { c: T; by: MatchKind } | null {
 	const k = fold(cell).replace(/^the /, '');
 	if (!k) return null;
 	const base = /^([a-z0-9]+)\.[a-z]{1,4}$/.exec(k)?.[1];
@@ -188,11 +189,6 @@ function matchWith<T extends Named>(cell: string, companies: T[]): { c: T; by: M
 	if (byName) return { c: byName.c, by: 'name' };
 	const tickerAndMore = list.find((x) => k.startsWith(x.t + ' ') && (tailOk(k.slice(x.t.length + 1)) || TICKER_TAIL.test(k.slice(x.t.length + 1))));
 	return tickerAndMore ? { c: tickerAndMore.c, by: 'ticker' } : null;
-}
-
-/** Finds the company a cell names: by ticker (optionally with an exchange suffix such as ".DE"), or by name (see matchWith). */
-export function matchCompany<T extends Named>(cell: string, companies: T[]): T | null {
-	return matchWith(cell, companies)?.c ?? null;
 }
 
 const ISIN = /^[A-Z]{2}[A-Z0-9]{9}\d$/;
@@ -371,7 +367,7 @@ export function importSummary(r: BrokerImport, cap: string): string {
 		if (r.notRecognised) parts.push(`${r.notRecognised} not in Leyden's list and counted as 0 W`);
 		out.push(`Imported ${nHoldings(r.holdings.length)}: ${parts.join(', ')}.`);
 	} else out.push('No rows with a name and an amount above zero were found. Nothing was changed.');
-	const conv = Object.entries(r.converted ?? {});
+	const conv = Object.entries(r.converted);
 	if (conv.length) out.push(`Converted at ECB reference rates: ${conv.map(([c, n]) => `${count(n, 'row', 'rows')} from ${c}`).join(', ')}.`);
 	if (r.merged) out.push(`${count(r.merged, 'row was', 'rows were')} added to a holding of the same company listed earlier.`);
 	if (r.capped) out.push(`${count(r.capped, 'holding was', 'holdings were')} capped at ${cap}.`);
@@ -382,7 +378,7 @@ export function importSummary(r: BrokerImport, cap: string): string {
 	if (r.totals) left.push(count(r.totals, 'total line', 'total lines'));
 	if (r.skipped) left.push(`${count(r.skipped, 'line', 'lines')} without a name and an amount`);
 	if (r.unseparated) left.push(`${count(r.unseparated, 'line', 'lines')} without a column separator (put ; , or a tab between name and amount)`);
-	for (const [ccy, n] of Object.entries(r.noRate ?? {})) left.push(`${count(n, 'row', 'rows')} in ${ccy}, which has no exchange rate here`);
+	for (const [ccy, n] of Object.entries(r.noRate)) left.push(`${count(n, 'row', 'rows')} in ${ccy}, which has no exchange rate here`);
 	if (left.length) out.push(`Left out: ${left.join(', ')}.`);
 	return out.join(' ');
 }
