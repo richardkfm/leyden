@@ -10,3 +10,6 @@ import fundHoldings from '../../../data/fund-holdings.csv?raw';
 import { buildDataset } from '#lib/data.ts';
 
 export const dataset = buildDataset({ sources, countries, world, fx, companies, capacity, companyCountries, fundHoldings, fundCountries });
+
+/** Listed companies and funds by ticker, built once. */
+export const companyByTicker = Object.fromEntries(dataset.companies.map((c) => [c.ticker, c]));

@@ -1,18 +1,16 @@
 import { ALPHAVANTAGE_API_KEY, ALPHAVANTAGE_DAILY_CALLS, MARKET_CACHE_FILE, MARKET_PROVIDER } from '$app/env/private';
 import type { Company } from '#lib/data.ts';
 import { companyCapacity, fundLookThrough } from '#lib/domain/capacity.ts';
-import { dataset } from '#lib/server/dataset.ts';
+import { companyByTicker, dataset } from '#lib/server/dataset.ts';
 import type { CompanySnapshot, MarketInfo } from '#lib/market.ts';
 import { AlphaVantageProvider } from './alphavantage.ts';
 import { MockProvider } from './mock.ts';
 import type { CapacityPart, MarketDataProvider } from './provider.ts';
 
-const byTicker = Object.fromEntries(dataset.companies.map((c) => [c.ticker, c]));
-
 /** Capacity, pipeline, storage and fund holdings from data/*.csv, for real providers. Plans are not sourced yet. */
 export function sourcedCapacity(c: Company): CapacityPart {
 	const f = dataset.funds[c.ticker];
-	const fund = f ? fundLookThrough(f, byTicker) : null;
+	const fund = f ? fundLookThrough(f, companyByTicker) : null;
 	const { sourceIds, ...figs } = companyCapacity(c, dataset.capacity[c.ticker]);
 	return { ...figs, plan: null, fund, capacitySourceIds: fund ? [fund.sourceId!] : sourceIds };
 }
