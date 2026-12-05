@@ -19,7 +19,7 @@
 			bind:this={input}
 			type="email"
 			name="email"
-			value={email}
+			defaultValue={email}
 			required
 			autocomplete="email"
 			placeholder="you@example.com"
