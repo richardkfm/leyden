@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MAX_HOLDINGS } from '../portfolio.ts';
 import { amountHeaderRank, decodeFile, detectSeparator, importSummary, matchCompany, otherLabel, parseAmount, parseBrokerCsv, parseMoneyInput, type BrokerImport } from './brokercsv.ts';
+import { parseCsvObjects } from './csv.ts';
 
 const companies = [
 	{ ticker: 'NEE', name: 'NextEra Energy' },
@@ -89,6 +91,62 @@ describe('matchCompany', () => {
 	});
 	it.each(['NEED', 'Energy', 'Apple Inc', 'Ves', ''])('does not match %j', (cell) => {
 		expect(matchCompany(cell, companies)).toBeNull();
+	});
+});
+
+describe('matchCompany with the committed company list', () => {
+	const listed = parseCsvObjects(readFileSync(new URL('../../../data/companies.csv', import.meta.url), 'utf8')).map((r) => ({ ticker: r.ticker, name: r.name }));
+	it.each([
+		['Vestas Wind Systems A/S', 'VWS'],
+		['NEXTERA ENERGY INC COM', 'NEE'],
+		['Enel S.p.A.', 'ENEL'],
+		['ENEL SPA ADR', 'ENEL'],
+		['NTPC Green Energy Ltd', 'NTPCGREEN'],
+		['Adani Green Energy Ltd', 'ADANIGREEN'],
+		['BYD Company Limited H', '1211'],
+		['Siemens Energy AG NA O.N.', 'ENR'],
+		['Canadian Solar Inc', 'CSIQ'],
+		['First Solar, Inc.', 'FSLR'],
+		['LONGi Green Energy Technology Co Ltd A', '601012'],
+		['Sungrow Power Supply Co., Ltd.', '300274'],
+		['JinkoSolar Holding Co Ltd ADR', 'JKS'],
+		['The AES Corporation', 'AES'],
+		['Brookfield Renewable Partners L.P.', 'BEP'],
+		['Fluence Energy Inc Class A', 'FLNC'],
+		['iShares Global Clean Energy ETF', 'ICLN'],
+		['Nordex SE', 'NDX1'],
+		['VWS DC Equity', 'VWS']
+	])('%s is %s', (cell, ticker) => {
+		expect(matchCompany(cell, listed)?.ticker).toBe(ticker);
+	});
+	// Separately listed companies whose names start like one in the list, or a word of one.
+	it.each([
+		'NTPC',
+		'NTPC Ltd',
+		'Enel Chile SA ADR',
+		'Enel Americas',
+		'BYD Electronic International',
+		'Siemens Energy India Ltd',
+		'Siemens',
+		'Canadian Solar Infrastructure Fund',
+		'ADANI',
+		'Adani Power',
+		'First',
+		'EDP',
+		'GE Vernova T&D India Ltd',
+		'AES Brasil Energia',
+		'iShares Global Clean Energy UCITS ETF',
+		'Jinko Solar Co Ltd'
+	])('does not match %j', (cell) => {
+		expect(matchCompany(cell, listed)).toBeNull();
+	});
+	it('does not import a broker row of another company as one in the list', () => {
+		const r = parseBrokerCsv('Symbol,Value\nNTPC,10000\nADANI,500\n', listed);
+		expect(r.holdings).toEqual([
+			{ ticker: 'OTHER', amount: 10000, label: 'NTPC' },
+			{ ticker: 'OTHER', amount: 500, label: 'ADANI' }
+		]);
+		expect(parseBrokerCsv('Name;Value\nEnel Chile SA ADR;800\n', listed).holdings).toEqual([{ ticker: 'OTHER', amount: 800, label: 'Enel Chile SA ADR' }]);
 	});
 });
 
