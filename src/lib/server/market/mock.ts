@@ -45,12 +45,14 @@ const FUNDS: Record<string, FundLookThrough> = {
 	ICLN: {
 		holdings: [{ ticker: 'FSLR', weight: 0.08 }, { ticker: 'IBE', weight: 0.07 }, { ticker: 'VWS', weight: 0.05 }, { ticker: 'ENR', weight: 0.05 }, { ticker: 'ORSTED', weight: 0.04 }, { ticker: '300274', weight: 0.04 }, { ticker: 'NEE', weight: 0.03 }],
 		mix: { sol: 0.3, win: 0.15, sto: 0.1, grid: 0.05, own: 0.4 },
-		regions: { '840': 0.35, EU: 0.3, '156': 0.15, '356': 0.05, R: 0.15 }
+		regions: { '840': 0.35, EU: 0.3, '156': 0.15, '356': 0.05, R: 0.15 },
+		source: null
 	},
 	TAN: {
 		holdings: [{ ticker: 'FSLR', weight: 0.12 }, { ticker: '300274', weight: 0.06 }, { ticker: 'JKS', weight: 0.04 }, { ticker: '601012', weight: 0.04 }],
 		mix: { sol: 0.88, sto: 0.07, own: 0.05 },
-		regions: { '840': 0.4, '156': 0.3, EU: 0.15, '356': 0.05, R: 0.1 }
+		regions: { '840': 0.4, '156': 0.3, EU: 0.15, '356': 0.05, R: 0.1 },
+		source: null
 	}
 };
 

@@ -12,7 +12,7 @@ export function sourcedCapacity(c: Company): CapacityPart {
 	const f = dataset.funds[c.ticker];
 	const fund = f ? fundLookThrough(f, companyByTicker) : null;
 	const { sourceIds, ...figs } = companyCapacity(c, dataset.capacity[c.ticker]);
-	return { ...figs, plan: null, fund, capacitySourceIds: fund ? [fund.sourceId!] : sourceIds };
+	return { ...figs, plan: null, fund, capacitySourceIds: f ? [f.sourceId] : sourceIds };
 }
 
 function create(): MarketDataProvider {

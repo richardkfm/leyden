@@ -92,7 +92,6 @@ export function fundLookThrough(fund: FundData, companies: Record<string, Compan
 		holdings: fund.holdings.map((h) => ({ ...h })),
 		mix: Object.fromEntries(AREAS.filter((a) => mix[a]).map((a) => [a, mix[a]!])),
 		regions: Object.fromEntries(REGIONS.filter((r) => regions[r]).map((r) => [r, regions[r]!])),
-		asOf: fund.asOf,
-		sourceId: fund.sourceId
+		source: { asOf: fund.asOf, id: fund.sourceId }
 	};
 }

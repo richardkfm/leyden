@@ -18,7 +18,7 @@ const companies: Record<string, Company> = {
 };
 const snaps: Record<string, CompanySnapshot> = {
 	A: snap('A'),
-	F: snap('F', { consensus: null, fund: { holdings: [{ ticker: 'A', weight: 0.5 }], mix: { own: 0.6, sol: 0.4 }, regions: { '840': 1 } } })
+	F: snap('F', { consensus: null, fund: { holdings: [{ ticker: 'A', weight: 0.5 }], mix: { own: 0.6, sol: 0.4 }, regions: { '840': 1 }, source: null } })
 };
 
 describe('lookThrough', () => {
@@ -54,7 +54,7 @@ describe('lookThrough', () => {
 		expect(r.regions['840']).toBe(1);
 	});
 	it("splits a fund's holdings into owned and shipped by each holding's group", () => {
-		const s = { ...snaps, M: snap('M'), F: snap('F', { fund: { holdings: [{ ticker: 'A', weight: 0.5 }, { ticker: 'M', weight: 0.5 }], mix: {}, regions: {} } }) };
+		const s = { ...snaps, M: snap('M'), F: snap('F', { fund: { holdings: [{ ticker: 'A', weight: 0.5 }, { ticker: 'M', weight: 0.5 }], mix: {}, regions: {}, source: null } }) };
 		const r = lookThrough([{ ticker: 'F', amount: 1000 }], 'EUR', companies, s, perEur);
 		expect(r.ownedW).toBeCloseTo(1250);
 		expect(r.shippedWPerYear).toBeCloseTo(1250);
@@ -119,9 +119,9 @@ describe('zero reasons', () => {
 		expect(one('G', { G: snap('G', { builtGw: 5, pipelineGw: 0 }) })).toMatchObject({ reason: 'not-applicable', ownedW: 0, shippedWPerYear: 0 });
 	});
 	it('says when no holding of a fund can be looked through', () => {
-		const f = snap('F', { fund: { holdings: [{ ticker: 'Z', weight: 0.5 }], mix: {}, regions: {} } });
+		const f = snap('F', { fund: { holdings: [{ ticker: 'Z', weight: 0.5 }], mix: {}, regions: {}, source: null } });
 		expect(one('F', { F: f }).reason).toBe('fund-none');
-		const g = snap('F', { fund: { holdings: [{ ticker: 'A', weight: 0.5 }], mix: {}, regions: {} } });
+		const g = snap('F', { fund: { holdings: [{ ticker: 'A', weight: 0.5 }], mix: {}, regions: {}, source: null } });
 		expect(one('F', { F: g, A: snap('A', { builtGw: null, pipelineGw: null }) }).reason).toBe('no-figure');
 	});
 });
@@ -167,7 +167,7 @@ describe('regions', () => {
 });
 
 describe('fundLookedThrough', () => {
-	const fund = (holdings: { ticker: string; weight: number }[]) => ({ holdings, mix: {}, regions: {} });
+	const fund = (holdings: { ticker: string; weight: number }[]) => ({ holdings, mix: {}, regions: {}, source: null });
 	it('sums the weights of holdings with a market value', () => {
 		const s = { A: { marketCapUsdBn: 5 }, B: { marketCapUsdBn: 1 }, P: { marketCapUsdBn: null }, Q: { marketCapUsdBn: 0 } };
 		const f = fund([{ ticker: 'A', weight: 0.2 }, { ticker: 'B', weight: 0.16 }, { ticker: 'P', weight: 0.1 }, { ticker: 'Q', weight: 0.1 }, { ticker: 'Z', weight: 0.3 }]);
@@ -180,7 +180,7 @@ describe('fundLookedThrough', () => {
 		expect(fundLookedThrough(fund([{ ticker: 'A', weight: -0.2 }, { ticker: 'A', weight: NaN }]), snaps)).toBe(0);
 	});
 	it('agrees with the look-through: a holding with a price but no market value is not looked through', () => {
-		const s = { ...snaps, F: snap('F', { fund: { holdings: [{ ticker: 'A', weight: 0.5 }, { ticker: 'N', weight: 0.2 }], mix: {}, regions: {} } }), N: snap('N', { marketCapUsdBn: null }) };
+		const s = { ...snaps, F: snap('F', { fund: { holdings: [{ ticker: 'A', weight: 0.5 }, { ticker: 'N', weight: 0.2 }], mix: {}, regions: {}, source: null } }), N: snap('N', { marketCapUsdBn: null }) };
 		const r = lookThrough([{ ticker: 'F', amount: 1000 }], 'EUR', companies, s, perEur);
 		expect(r.funds).toEqual([{ ticker: 'F', coverage: 0.5 }]);
 	});

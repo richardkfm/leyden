@@ -13,7 +13,7 @@ export const RANGES = [
 	{ key: '1Y', days: 253 },
 	{ key: '5Y', days: 1260 }
 ] as const;
-export type RangeKey = (typeof RANGES)[number]['key'];
+export type Range = (typeof RANGES)[number];
 
 /** Price change over the last year, in %. */
 export function yearChangePct(s: CompanySnapshot): number {

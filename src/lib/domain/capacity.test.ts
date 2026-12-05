@@ -65,6 +65,6 @@ describe('fundLookThrough', () => {
 		expect(Object.values(r).reduce((s, v) => s + v!, 0)).toBeCloseTo(1);
 	});
 	it('keeps the date and source', () => {
-		expect(fundLookThrough(fund, companies)).toMatchObject({ asOf: '2026-12-02', sourceId: 'f', holdings: fund.holdings });
+		expect(fundLookThrough(fund, companies)).toMatchObject({ source: { asOf: '2026-12-02', id: 'f' }, holdings: fund.holdings });
 	});
 });
