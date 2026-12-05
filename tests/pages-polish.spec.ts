@@ -29,6 +29,73 @@ test.describe('home hero', () => {
 		expect(await contrastOnNight(page.getByTestId('layer-source'))).toBeGreaterThanOrEqual(4.5);
 	});
 
+	test('says what Leyden is for in the first lines (U-12)', async ({ page, isMobile }) => {
+		await page.goto('/');
+		const lede = page.getByTestId('hero-lede');
+		await expect(lede).toContainText('which listed companies build it, and how much of it your portfolio owns');
+		await expect(lede.getByRole('link', { name: 'your portfolio' })).toHaveAttribute('href', '/portfolio');
+		await expect(lede.getByRole('link', { name: 'listed companies' })).toHaveAttribute('href', '/companies');
+		await expect(lede.getByText(isMobile ? 'Select a country below' : 'Turn the globe')).toBeVisible();
+	});
+
+	test('desktop: the company chips sit under the globe and a long list folds (D-4)', async ({ page, isMobile }) => {
+		test.skip(isMobile, 'two columns on desktop only');
+		await page.goto('/?country=156');
+		const globe = (await page.locator('#map canvas').boundingBox())!;
+		const chips = page.getByTestId('active-here');
+		const box = (await chips.boundingBox())!;
+		expect(box.y).toBeGreaterThan(globe.y + globe.height);
+		expect(Math.abs(box.x - globe.x)).toBeLessThan(globe.width / 4);
+		// China has more than 8 companies: 6 show, the rest fold.
+		await expect(chips.locator(':scope > a.chip')).toHaveCount(6);
+		await expect(chips.locator('details summary')).toHaveText(/^\d+ more companies$/);
+		// The two columns end close together.
+		const left = (await page.locator('#map .controls').boundingBox())!;
+		expect(Math.abs(box.y + box.height - (left.y + left.height))).toBeLessThan(300);
+	});
+
+	test('phone: headline, globe, then controls and panel, then companies; the globe starts in the first screen (D-9)', async ({ page, isMobile }) => {
+		test.skip(!isMobile, 'single column on phones');
+		await page.goto('/');
+		const y = async (sel: string) => (await page.locator(sel).first().boundingBox())!.y;
+		const [h1, globe, lenses, panel, chips] = [await y('#map h1'), await y('#map canvas'), await y('#map .lenses'), await y('#map .panel'), await y('[data-testid="active-here"]')];
+		expect(h1).toBeLessThan(globe);
+		expect(globe).toBeLessThan(lenses);
+		expect(lenses).toBeLessThan(panel);
+		expect(panel).toBeLessThan(chips);
+		expect(globe).toBeLessThan(page.viewportSize()!.height * 0.75);
+	});
+
+	test('phone: a tap on the globe names the country under it and in the companies heading (U-9)', async ({ page, isMobile }) => {
+		test.skip(!isMobile, 'touch only');
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.goto('/');
+		await globeReady(page);
+		const caption = page.getByTestId('globe-caption');
+		await expect(caption).toHaveAttribute('aria-live', 'polite');
+		const canvas = page.locator('#map canvas');
+		await canvas.scrollIntoViewIfNeeded();
+		const box = (await canvas.boundingBox())!;
+		const R = (box.width / 2) * 0.94;
+		// Central India, as in interaction.spec.ts.
+		await canvas.tap({ position: { x: box.width / 2 + 0.129 * R, y: box.height / 2 - 0.073 * R } });
+		await expect(caption).toHaveText(/^India · Built: [\d,.]+ GW$/);
+		await expect(caption).toBeInViewport();
+		await expect(page.getByTestId('active-here').getByRole('heading')).toHaveText('Listed companies active in India');
+	});
+
+	test('a country with companies links to the filtered company list (U-13)', async ({ page }) => {
+		await page.goto('/?country=276');
+		const link = page.getByTestId('companies-here');
+		await expect(link).toHaveText('All companies active in Germany, with prices →');
+		expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+		await link.click();
+		await expect(page).toHaveURL(/\/companies\?country=276$/);
+		await expect(page.getByTestId('filter-note')).toContainText('Germany');
+		await page.goto('/?country=352');
+		await expect(page.getByTestId('companies-here')).toHaveCount(0);
+	});
+
 	test('log legends label their low end with the floor the colours use (B-10)', async ({ page }) => {
 		await page.goto('/');
 		await globeReady(page);
