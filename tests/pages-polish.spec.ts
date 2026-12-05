@@ -39,6 +39,11 @@ test.describe('number formats', () => {
 		await expect(split).not.toContainText(/0\.\d+ GW/);
 	});
 
+	test('market value says it is in US dollars next to a price in another currency (D-12)', async ({ page }) => {
+		await page.goto('/companies/VWS');
+		await expect(page.getByTestId('market-value')).toHaveText(/^Market value, USD\s*\$[\d,.]+ bn$/);
+	});
+
 	test('fund shares use one precision per list (D-11)', async ({ page }) => {
 		await page.goto('/companies/ICLN');
 		const texts = await page.getByTestId('fund-holdings').locator('li strong').allTextContents();
