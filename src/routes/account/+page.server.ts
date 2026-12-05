@@ -35,6 +35,8 @@ export async function load({ locals, url, setHeaders }) {
 /** One shape for every action result, so the page can read any field. */
 interface Msg {
 	handleError?: string;
+	/** The name as typed, shown again after an error. */
+	handle?: string;
 	handleSaved?: boolean;
 	visibilityError?: string;
 	deleteError?: string;
@@ -53,9 +55,11 @@ export const actions = {
 	handle: async ({ request, locals }) => {
 		const user = signedIn(locals);
 		if (!user) return fail(401, msg({ handleError: 'Sign in first.' }));
-		const result = await changeHandle(user.id, (await request.formData()).get('handle'));
-		if (result === 'invalid') return fail(400, msg({ handleError: 'Use 3 to 24 lower-case letters, digits or underscores.' }));
-		if (result === 'taken') return fail(409, msg({ handleError: 'That name is taken.' }));
+		const input = (await request.formData()).get('handle');
+		const handle = String(input ?? '').slice(0, 64);
+		const result = await changeHandle(user.id, input);
+		if (result === 'invalid') return fail(400, msg({ handle, handleError: 'Use 3 to 24 lower-case letters, digits or underscores.' }));
+		if (result === 'taken') return fail(409, msg({ handle, handleError: 'That name is taken.' }));
 		return msg({ handleSaved: true });
 	},
 	visibility: async ({ request, locals }) => {

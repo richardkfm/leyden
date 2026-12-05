@@ -26,6 +26,12 @@ beforeEach(() => {
 });
 
 describe('account actions', () => {
+	it('a refused name comes back as typed, so the user can correct it', async () => {
+		const r = (await actions.handle(post({ handle: 'taken_name' }))) as { status: number; data: { handle: string; handleError: string } };
+		expect(r.status).toBe(409);
+		expect(r.data).toEqual({ handle: 'taken_name', handleError: 'That name is taken.' });
+	});
+
 	it('removing the saved portfolio needs the box ticked', async () => {
 		const r = (await actions.forgetPortfolio(post({}))) as { status: number; data: { forgetError: string } };
 		expect(r.status).toBe(400);
