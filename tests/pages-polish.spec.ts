@@ -106,6 +106,17 @@ test.describe('analyst panel', () => {
 	});
 });
 
+test('the masthead home link is only as wide as the wordmark (D-13)', async ({ page }) => {
+	await page.goto('/sources');
+	const link = page.locator('header a.title');
+	const a = (await link.boundingBox())!;
+	const mark = (await link.locator('svg').boundingBox())!;
+	expect(a.width).toBeLessThan(mark.width + 2);
+	expect(a.height).toBeGreaterThanOrEqual(44);
+	const vw = page.viewportSize()!.width;
+	expect(Math.abs(a.x + a.width / 2 - vw / 2)).toBeLessThan(2);
+});
+
 test.describe('error page', () => {
 	test('an unknown address gets a styled page with ways back (D-2)', async ({ page }) => {
 		const res = await page.goto('/no-such-page');

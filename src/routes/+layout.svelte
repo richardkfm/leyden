@@ -174,8 +174,11 @@
 	.acct button:focus-visible {
 		outline: 2px solid var(--focus);
 	}
+	/* Only as wide as the wordmark, so the blank band beside it is not a link. */
 	.title {
 		display: flex;
+		width: fit-content;
+		margin-inline: auto;
 		justify-content: center;
 		font-size: clamp(40px, 5vw, 56px);
 		padding: 8px 0 12px;
