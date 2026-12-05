@@ -106,16 +106,6 @@ export function fundLookedThrough(fund: Pick<FundLookThrough, 'holdings'>, snaps
 	return Math.min(1, w);
 }
 
-/**
- * Old rule: counts every holding present in `known`, with or without a market value.
- * @deprecated Use fundLookedThrough with the snapshots, so the company page and the portfolio agree.
- */
-export function fundCoverage(fund: FundLookThrough, known: Record<string, unknown>): number {
-	let w = 0;
-	for (const { ticker, weight } of fund.holdings) if (own(known, ticker) && Number.isFinite(weight) && weight > 0) w += weight;
-	return Math.min(1, w);
-}
-
 const zero = (): Contribution => ({ ownedW: 0, shippedWPerYear: 0, pipelineW: 0, storageWhPerYear: 0 });
 const adds = (c: Contribution) => c.ownedW > 0 || c.shippedWPerYear > 0 || c.pipelineW > 0 || c.storageWhPerYear > 0;
 

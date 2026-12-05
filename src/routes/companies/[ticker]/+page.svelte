@@ -8,7 +8,7 @@
 	import SourceNote from '#lib/components/SourceNote.svelte';
 	import { C, GROUP_COLORS } from '#lib/components/palette.ts';
 	import { GROUP_LABELS, HORIZON_LABELS, horizonDefinition, lastDays, RANGES, type RangeKey } from '#lib/domain/companies.ts';
-	import { AREAS, fundCoverage, horizon, REGIONS } from '#lib/domain/lookthrough.ts';
+	import { AREAS, fundLookedThrough, horizon, REGIONS } from '#lib/domain/lookthrough.ts';
 	import { CAPACITY_METRICS } from '#lib/data.ts';
 	import { capacity, day, num, percents, usdBn } from '#lib/format.ts';
 	import type { RegionKey } from '#lib/market.ts';
@@ -48,8 +48,8 @@
 		return items.map((it, i) => ({ ...it, text: text[i] }));
 	}
 	const holdingText = $derived(percents(data.holdings.map((h) => h.weight)));
-	// Look-through counts only the holdings among the companies Leyden lists.
-	const coverage = $derived(fund ? fundCoverage(fund, Object.fromEntries(data.holdings.filter((h) => h.listed).map((h) => [h.ticker, true]))) : 0);
+	// Look-through counts only the holdings among the companies Leyden lists that have a market value.
+	const coverage = $derived(fund ? fundLookedThrough(fund, data.holdingValues) : 0);
 	const countryName = (iso: string) => data.countries.find((c) => c.iso === iso)!;
 	const split = $derived(new Set(data.splits.flatMap((sp) => sp.rows.map((r) => r.iso))));
 	const unsplit = $derived(data.countries.filter((c) => !split.has(c.iso)));
