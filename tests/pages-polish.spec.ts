@@ -29,6 +29,25 @@ test.describe('home hero', () => {
 	});
 });
 
+test.describe('number formats', () => {
+	test('capacities below 1 GW read in MW, on the globe chips and company bars (D-11, U-19)', async ({ page }) => {
+		await page.goto('/?country=156');
+		await expect(page.getByTestId('active-here').getByRole('link', { name: 'Vestas 32 MW shipped a year' })).toHaveCount(1);
+		await page.goto('/companies/VWS');
+		const split = page.getByTestId('split-shipped_gw_per_year');
+		await expect(split).toContainText('992 MW');
+		await expect(split).not.toContainText(/0\.\d+ GW/);
+	});
+
+	test('fund shares use one precision per list (D-11)', async ({ page }) => {
+		await page.goto('/companies/ICLN');
+		const texts = await page.getByTestId('fund-holdings').locator('li strong').allTextContents();
+		expect(texts.length).toBeGreaterThan(2);
+		const decimals = new Set(texts.map((t) => (t.includes('.') ? 1 : 0)));
+		expect(decimals.size).toBe(1);
+	});
+});
+
 // The Alpha Vantage server reads tests/fixtures/alphavantage-cache.json; see alphavantage.spec.ts.
 const AV = `http://localhost:${Number(process.env.PW_PORT ?? 4173) + 3}`;
 

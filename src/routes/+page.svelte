@@ -168,7 +168,7 @@
 		<div class="hair chips" data-testid="active-here">
 			<span class="kicker">Listed companies active here</span>
 			{#snippet chip({ company: c, figure: f }: (typeof activeHere)[number])}
-				<a class="chip" href={resolve('/companies/[ticker]', { ticker: c.ticker })}>{c.name}{#if f}<span class="fig">{` ${capacity(f.value)} ${CAPACITY_METRICS[f.metric]} ${FIGURE_WORDS[f.metric]}`}</span>{/if}</a>
+				<a class="chip" href={resolve('/companies/[ticker]', { ticker: c.ticker })}>{c.name}{#if f}<span class="fig">{` ${capacity(f.value, CAPACITY_METRICS[f.metric])} ${FIGURE_WORDS[f.metric]}`}</span>{/if}</a>
 			{/snippet}
 			{#each activeHere.slice(0, SHOWN) as a (a.company.ticker)}
 				{@render chip(a)}
