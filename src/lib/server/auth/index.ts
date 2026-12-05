@@ -2,7 +2,6 @@
 import { randomBytes } from 'node:crypto';
 import { and, eq, gt, isNull, lt } from 'drizzle-orm';
 import { randomHandle } from '#lib/handle.ts';
-import { logError } from '#lib/server/errorlog.ts';
 import { db, isUniqueViolation } from '#lib/server/db/index.ts';
 import { loginTokens, sessions, users } from '#lib/server/db/schema.ts';
 import { sendLoginLink } from './mail.ts';
@@ -14,7 +13,8 @@ import {
 	hashSecret,
 	isWellFormedSecret,
 	newSecret,
-	normalizeEmail
+	normalizeEmail,
+	rateLimitKey
 } from './token.ts';
 
 /** The signed-in user as pages see it. Nothing else about the account goes into locals. */
@@ -28,31 +28,39 @@ export interface SessionUser {
 const perEmail = new CooldownLimiter(60 * 1000, 10, 60 * 60 * 1000);
 const perIp = new RateLimiter(30, 15 * 60 * 1000);
 
-export type RequestResult = 'sent' | 'invalid' | 'limited';
+/** limited-network: too many requests from this client address; limited-recent: a link went to the address
+ * less than a minute ago; limited-hour: the address had ten links this hour. */
+export type RequestResult = 'sent' | 'invalid' | 'limited-network' | 'limited-recent' | 'limited-hour';
 
 export { linkOrigin } from './mode.ts';
 
 /**
  * Emails a sign-in link. Returns 'sent' whether or not an account exists, so the reply does not
- * reveal who has one. The token itself is never stored, only its hash.
+ * reveal who has one. The token itself is never stored, only its hash. Throws when the link could
+ * not be stored or sent; it then does not count against the address.
  */
 export async function requestLogin(input: unknown, ip: string, origin: string): Promise<RequestResult> {
 	const email = normalizeEmail(input);
 	if (!email) return 'invalid';
 	// The address limiter only sees requests the client-address limiter let through.
-	if (!perIp.take(ip) || !perEmail.take(email)) return 'limited';
+	if (!perIp.take(ip)) return 'limited-network';
+	const key = rateLimitKey(email);
+	const at = Date.now();
+	const slot = perEmail.take(key, at);
+	if (slot !== 'ok') return slot === 'cooldown' ? 'limited-recent' : 'limited-hour';
 
-	const d = await db();
-	const token = newSecret();
-	const now = new Date();
-	await d.delete(loginTokens).where(lt(loginTokens.expiresAt, new Date(now.getTime() - 24 * 3600 * 1000)));
-	await d.insert(loginTokens).values({ tokenHash: hashSecret(token), email, expiresAt: expiresAt(now, LOGIN_TOKEN_TTL_MS) });
-	const link = new URL('/auth/verify', origin);
-	link.searchParams.set('token', token);
 	try {
+		const d = await db();
+		const token = newSecret();
+		const now = new Date();
+		await d.delete(loginTokens).where(lt(loginTokens.expiresAt, new Date(now.getTime() - 24 * 3600 * 1000)));
+		await d.insert(loginTokens).values({ tokenHash: hashSecret(token), email, expiresAt: expiresAt(now, LOGIN_TOKEN_TTL_MS) });
+		const link = new URL('/auth/verify', origin);
+		link.searchParams.set('token', token);
 		await sendLoginLink(email, link.href);
 	} catch (e) {
-		logError('[auth] sending a sign-in email failed', e);
+		perEmail.release(key, at);
+		throw e;
 	}
 	return 'sent';
 }

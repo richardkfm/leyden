@@ -35,3 +35,9 @@ export function normalizeEmail(input: unknown): string | null {
 	if (e.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return null;
 	return e;
 }
+
+/** The key the per-address limit counts under. "a+1@x" reaches the same inbox as "a@x", so the tag is dropped. */
+export function rateLimitKey(email: string): string {
+	const at = email.lastIndexOf('@');
+	return email.slice(0, at).replace(/\+.*$/, '') + email.slice(at);
+}

@@ -12,11 +12,12 @@ export const testLinks = new Map<string, string>();
 export async function sendLoginLink(email: string, link: string): Promise<void> {
 	if (isTest()) testLinks.set(email, link);
 	if (!SMTP_URL) {
-		if (isDevOrTest()) {
-			console.log(`[auth] SMTP_URL not set. Sign-in link (dev only): ${link}`);
-		} else {
+		if (!isDevOrTest()) {
 			console.error('[auth] SMTP_URL is not set: sign-in emails cannot be sent.');
+			// Thrown, not ignored: the user would otherwise wait for an email that never comes.
+			throw new Error('SMTP_URL is not set');
 		}
+		console.log(`[auth] SMTP_URL not set. Sign-in link (dev only): ${link}`);
 		return;
 	}
 	transport ??= nodemailer.createTransport(SMTP_URL);

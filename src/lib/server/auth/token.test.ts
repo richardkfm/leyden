@@ -9,7 +9,8 @@ import {
 	isExpired,
 	isWellFormedSecret,
 	newSecret,
-	normalizeEmail
+	normalizeEmail,
+	rateLimitKey
 } from './token.ts';
 
 describe('secrets', () => {
@@ -58,6 +59,17 @@ describe('normalizeEmail', () => {
 	it.each(['', 'ana', 'ana@', 'ana@example', 'a b@example.org', 'x'.repeat(250) + '@e.org', null])('rejects %s', (v) =>
 		expect(normalizeEmail(v)).toBeNull()
 	);
+});
+
+describe('rateLimitKey', () => {
+	it('drops a +tag, so tagged addresses share the limit of their inbox', () => {
+		expect(rateLimitKey('ana+1@example.org')).toBe('ana@example.org');
+		expect(rateLimitKey('ana+a+b@example.org')).toBe('ana@example.org');
+		expect(rateLimitKey('ana@example.org')).toBe('ana@example.org');
+	});
+	it('is case-blind once the address is normalised', () => {
+		expect(rateLimitKey(normalizeEmail(' Ana+News@Example.ORG ')!)).toBe('ana@example.org');
+	});
 });
 
 describe('RateLimiter', () => {
