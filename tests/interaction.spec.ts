@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { globeReady } from './ready.ts';
 
 // The rows of sources.csv plus the market data provider, which is listed last.
 const SOURCE_COUNT = readFileSync(new URL('../data/sources.csv', import.meta.url), 'utf8').trim().split('\n').length - 1 + 1;
@@ -23,6 +24,7 @@ const painted = (canvas: Locator) =>
 test.describe('keyboard', () => {
 	test.beforeEach(async ({ page }) => {
 		await page.goto('/');
+		await globeReady(page);
 	});
 
 	test('layer buttons work with Tab, Enter and Space', async ({ page }) => {
@@ -52,6 +54,7 @@ test.describe('keyboard', () => {
 test.describe('layers and panel', () => {
 	test.beforeEach(async ({ page }) => {
 		await page.goto('/');
+		await globeReady(page);
 	});
 
 	test('Demand legend runs from a negative to a positive end', async ({ page }) => {
@@ -90,6 +93,41 @@ test.describe('layers and panel', () => {
 			expect(href).toMatch(/^\/sources#src-\d+$/);
 			await expect(page.locator(href.slice('/sources'.length))).toHaveCount(1);
 		}
+	});
+});
+
+test.describe('before the page is interactive', () => {
+	/** Holds back the app's scripts until the returned function is called, so the page stays server-rendered. */
+	async function holdScripts(page: Page) {
+		let release!: () => void;
+		const gate = new Promise<void>((r) => (release = r));
+		await page.route('**/_app/immutable/**/*.js', async (route) => {
+			await gate;
+			await route.continue();
+		});
+		return release;
+	}
+
+	test('a country chosen in the list is kept when the page hydrates', async ({ page }) => {
+		const release = await holdScripts(page);
+		await page.goto('/', { waitUntil: 'domcontentloaded' });
+		await page.getByLabel('Choose a country').selectOption({ label: 'Germany' });
+		release();
+		await globeReady(page);
+		await expect(page.getByTestId('selected-name')).toHaveText('Germany');
+		await expect(page).toHaveURL(/[?&]country=276\b/);
+	});
+
+	test('a layer pressed loads that layer', async ({ page }) => {
+		const release = await holdScripts(page);
+		await page.goto('/?country=276', { waitUntil: 'domcontentloaded' });
+		const nav = page.waitForURL(/[?&]layer=added\b/);
+		await page.getByRole('button', { name: 'Added', exact: true }).click();
+		release();
+		await nav;
+		await globeReady(page);
+		await expect(page.getByRole('button', { name: 'Added', exact: true })).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.getByTestId('selected-name')).toHaveText('Germany');
 	});
 });
 

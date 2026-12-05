@@ -8,7 +8,7 @@ const base = `http://localhost:${port}`;
 const NO_DB_URL = `http://localhost:${noDbPort}`;
 // A third server on PW_PORT + 2 has a DATABASE_URL that points at a closed port: the database is down.
 const DB_DOWN_URL = `http://localhost:${port + 2}`;
-// A fourth on PW_PORT + 3 uses the Alpha Vantage provider with a made-up cache and no API calls (daily budget 0).
+// A fourth on PW_PORT + 3 uses the Alpha Vantage provider with a made-up cache and no API key, so it makes no calls.
 const AV_URL = `http://localhost:${port + 3}`;
 
 export default defineConfig({
@@ -65,7 +65,8 @@ export default defineConfig({
 				DATABASE_URL: '',
 				SMTP_URL: '',
 				MARKET_PROVIDER: 'alphavantage',
-				ALPHAVANTAGE_API_KEY: 'test-not-a-key',
+				// No key: the provider reads the cache only, as an instance without a key does.
+				ALPHAVANTAGE_API_KEY: '',
 				ALPHAVANTAGE_DAILY_CALLS: '0',
 				MARKET_CACHE_FILE: 'tests/fixtures/alphavantage-cache.json'
 			}

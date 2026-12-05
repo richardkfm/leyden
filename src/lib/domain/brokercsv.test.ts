@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { MAX_HOLDINGS } from '../portfolio.ts';
-import { amountHeaderRank, decodeFile, detectSeparator, importSummary, matchCompany, otherLabel, parseAmount, parseBrokerCsv, parseMoneyInput, type BrokerImport } from './brokercsv.ts';
+import { MAX_AMOUNT, MAX_HOLDINGS } from '../portfolio.ts';
+import { amountHeaderRank, decodeFile, detectSeparator, importSummary, matchWith, otherLabel, parseAmount, parseBrokerCsv, parseMoneyInput, type BrokerImport } from './brokercsv.ts';
+import { parseCsvObjects } from './csv.ts';
 
 const companies = [
 	{ ticker: 'NEE', name: 'NextEra Energy' },
@@ -71,7 +73,7 @@ describe('detectSeparator', () => {
 	});
 });
 
-describe('matchCompany', () => {
+describe('matchWith', () => {
 	it.each([
 		['VWS', 'VWS'],
 		['vws', 'VWS'],
@@ -85,10 +87,66 @@ describe('matchCompany', () => {
 		['iShares Global Clean', 'ICLN'],
 		['BYD Co Ltd', 'BYD']
 	])('%s is %s', (cell, ticker) => {
-		expect(matchCompany(cell, companies)?.ticker).toBe(ticker);
+		expect(matchWith(cell, companies)?.c.ticker).toBe(ticker);
 	});
 	it.each(['NEED', 'Energy', 'Apple Inc', 'Ves', ''])('does not match %j', (cell) => {
-		expect(matchCompany(cell, companies)).toBeNull();
+		expect(matchWith(cell, companies)).toBeNull();
+	});
+});
+
+describe('matchWith with the committed company list', () => {
+	const listed = parseCsvObjects(readFileSync(new URL('../../../data/companies.csv', import.meta.url), 'utf8')).map((r) => ({ ticker: r.ticker, name: r.name }));
+	it.each([
+		['Vestas Wind Systems A/S', 'VWS'],
+		['NEXTERA ENERGY INC COM', 'NEE'],
+		['Enel S.p.A.', 'ENEL'],
+		['ENEL SPA ADR', 'ENEL'],
+		['NTPC Green Energy Ltd', 'NTPCGREEN'],
+		['Adani Green Energy Ltd', 'ADANIGREEN'],
+		['BYD Company Limited H', '1211'],
+		['Siemens Energy AG NA O.N.', 'ENR'],
+		['Canadian Solar Inc', 'CSIQ'],
+		['First Solar, Inc.', 'FSLR'],
+		['LONGi Green Energy Technology Co Ltd A', '601012'],
+		['Sungrow Power Supply Co., Ltd.', '300274'],
+		['JinkoSolar Holding Co Ltd ADR', 'JKS'],
+		['The AES Corporation', 'AES'],
+		['Brookfield Renewable Partners L.P.', 'BEP'],
+		['Fluence Energy Inc Class A', 'FLNC'],
+		['iShares Global Clean Energy ETF', 'ICLN'],
+		['Nordex SE', 'NDX1'],
+		['VWS DC Equity', 'VWS']
+	])('%s is %s', (cell, ticker) => {
+		expect(matchWith(cell, listed)?.c.ticker).toBe(ticker);
+	});
+	// Separately listed companies whose names start like one in the list, or a word of one.
+	it.each([
+		'NTPC',
+		'NTPC Ltd',
+		'Enel Chile SA ADR',
+		'Enel Americas',
+		'BYD Electronic International',
+		'Siemens Energy India Ltd',
+		'Siemens',
+		'Canadian Solar Infrastructure Fund',
+		'ADANI',
+		'Adani Power',
+		'First',
+		'EDP',
+		'GE Vernova T&D India Ltd',
+		'AES Brasil Energia',
+		'iShares Global Clean Energy UCITS ETF',
+		'Jinko Solar Co Ltd'
+	])('does not match %j', (cell) => {
+		expect(matchWith(cell, listed)).toBeNull();
+	});
+	it('does not import a broker row of another company as one in the list', () => {
+		const r = parseBrokerCsv('Symbol,Value\nNTPC,10000\nADANI,500\n', listed);
+		expect(r.holdings).toEqual([
+			{ ticker: 'OTHER', amount: 10000, label: 'NTPC' },
+			{ ticker: 'OTHER', amount: 500, label: 'ADANI' }
+		]);
+		expect(parseBrokerCsv('Name;Value\nEnel Chile SA ADR;800\n', listed).holdings).toEqual([{ ticker: 'OTHER', amount: 800, label: 'Enel Chile SA ADR' }]);
 	});
 });
 
@@ -128,10 +186,32 @@ describe('parseBrokerCsv', () => {
 	it('adds up repeated holdings of the same company', () => {
 		expect(parseBrokerCsv('VWS;1000\nVestas;500', companies).holdings).toEqual([{ ticker: 'VWS', amount: 1500 }]);
 	});
+	it('caps an added-up holding once, and keeps unknown names apart', () => {
+		const r = parseBrokerCsv('VWS;600000000\nVWS;600000000\nVWS;5\nFund X;10\nFund X;20', companies);
+		expect(r.holdings).toEqual([
+			{ ticker: 'VWS', amount: MAX_AMOUNT },
+			{ ticker: 'OTHER', amount: 10, label: 'Fund X' },
+			{ ticker: 'OTHER', amount: 20, label: 'Fund X' }
+		]);
+		expect(r).toMatchObject({ recognised: 1, notRecognised: 2, merged: 2, capped: 1 });
+	});
+	it('keeps a label of up to 60 characters, as the editor does', () => {
+		const name = 'A fund name of exactly sixty characters, which is the limit.';
+		expect(name).toHaveLength(60);
+		expect(parseBrokerCsv(`${name} And more;100`, companies).holdings[0].label).toBe(name);
+	});
 	it('skips total lines and lines without a name or a positive amount, and counts them', () => {
 		const r = parseBrokerCsv('Total;9999\n;1000\nVWS;0\nVWS;-5\nNEE;abc\nnotes only\n\nNEE;100', companies);
 		expect(r.holdings).toEqual([{ ticker: 'NEE', amount: 100 }]);
 		expect(r).toMatchObject({ totals: 1, skipped: 3, notPositive: 2 });
+	});
+	it('names the accepted separators for lines separated by spaces', () => {
+		const r = parseBrokerCsv('VWS 1500\nNEE;100\nnotes only\n', companies);
+		expect(r.holdings).toEqual([{ ticker: 'NEE', amount: 100 }]);
+		expect(r).toMatchObject({ skipped: 1, unseparated: 1 });
+		expect(importSummary(r, '€1,000,000,000')).toContain('Left out: 1 line without a name and an amount, 1 line without a column separator (put ; , or a tab between name and amount).');
+		expect(parseBrokerCsv('Name Value\nVestas 1 500\n', companies)).toMatchObject({ holdings: [], unseparated: 1 });
+		expect(parseBrokerCsv('VWS 1500\nNEE 2000\n', companies)).toMatchObject({ holdings: [], unseparated: 2 });
 	});
 	it('returns nothing for a file without data', () => {
 		for (const t of ['', '\n\n', 'hello world\nno numbers here', '\u0000\u0001binary\u0002', 'Ticker;Amount\n']) {
@@ -256,7 +336,7 @@ describe('currencies and statements', () => {
 });
 
 describe('importSummary', () => {
-	const base: BrokerImport = { holdings: [], recognised: 0, notRecognised: 0, merged: 0, capped: 0, notPositive: 0, overCap: 0, overLimit: 0, totals: 0, skipped: 0, converted: {}, noRate: {} };
+	const base: BrokerImport = { holdings: [], recognised: 0, notRecognised: 0, merged: 0, capped: 0, notPositive: 0, overCap: 0, overLimit: 0, totals: 0, skipped: 0, unseparated: 0, converted: {}, noRate: {} };
 	const h = { ticker: 'VWS', amount: 1 };
 	it('uses the singular for one holding and adds up', () => {
 		expect(importSummary({ ...base, holdings: [h], recognised: 1 }, '€1,000,000,000')).toBe('Imported 1 holding: 1 recognised.');

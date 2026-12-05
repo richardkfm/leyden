@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DEMO_HOLDINGS } from './demo.ts';
 import { parseCsvObjects } from './domain/csv.ts';
+import { STARTING_TARGETS } from './domain/targetmix.ts';
 import { BACKUP_KEY, emptyPortfolio, STORAGE_KEY, type Portfolio } from './portfolio.ts';
 import { createPortfolioStore, localBackend, StaleError, type PortfolioBackend } from './portfolio-store.svelte.ts';
 
@@ -52,7 +53,7 @@ describe('localBackend', () => {
 		expect(r.portfolio).toEqual({
 			currency: 'USD',
 			holdings: [{ ticker: 'NEE', amount: 10 }, { ticker: 'ICLN', amount: 5 }],
-			targets: { ...emptyPortfolio().targets, sol: 30 }
+			targets: { ...STARTING_TARGETS, sol: 30 }
 		});
 		expect(s.getItem(BACKUP_KEY)).toBe(raw);
 	});

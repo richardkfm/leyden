@@ -14,8 +14,9 @@
 </script>
 
 <script lang="ts">
-	import { linear, niceTicks } from '#lib/chart.ts';
+	import { linear, niceTicks, sqrtScale, sqrtTicks } from '#lib/chart.ts';
 	import { signedPct } from '#lib/format.ts';
+	import { C } from './palette.ts';
 
 	let { dots }: { dots: Dot[] } = $props();
 
@@ -24,15 +25,19 @@
 	const h = $derived(w < 480 ? 300 : 340);
 	const m = { l: 50, r: 16, t: 26, b: 40 };
 
-	const xTicks = $derived(niceTicks(0, Math.max(1, ...dots.map((d) => d.x)), 5));
 	const yTicks = $derived(niceTicks(Math.min(0, ...dots.map((d) => d.y)), Math.max(1, ...dots.map((d) => d.y)), 5));
 	const y = $derived(linear([yTicks[0], yTicks[yTicks.length - 1]], [h - m.b, m.t]));
 	const maxR = $derived(w < 480 ? 18 : 26);
-	// Inset by the largest bubble, so bubbles at either end do not cover the axis labels.
-	const x = $derived(linear([xTicks[0], xTicks[xTicks.length - 1]], [m.l + maxR, w - m.r - maxR]));
+	// Square root, so one very large pipeline does not squeeze the rest into the left fifth. Inset by the largest
+	// bubble, so bubbles at either end do not cover the axis labels.
+	const xMax = $derived(niceTicks(0, Math.max(1, ...dots.map((d) => d.x)), 5).at(-1)!);
+	const x = $derived(sqrtScale(xMax, [m.l + maxR, w - m.r - maxR]));
+	const xTicks = $derived(sqrtTicks(xMax, x, 36));
 	const k = $derived(maxR / Math.sqrt(Math.max(1e-9, ...dots.map((d) => d.size))));
 	const radius = (d: Dot) => Math.max(5, Math.sqrt(d.size) * k);
 	const bySize = $derived([...dots].sort((a, b) => b.size - a.size));
+	/** The largest circles carry their ticker, or for a numeric one (Hong Kong, Seoul) the first word of the name. */
+	const labelled = $derived(bySize.slice(0, 4).map((d) => ({ ...d, tag: /[A-Z]/i.test(d.key) ? d.key : d.name.split(' ')[0] })));
 	const byX = $derived([...dots].sort((a, b) => a.x - b.x || b.y - a.y));
 
 	let hover: Dot | null = $state(null);
@@ -46,18 +51,21 @@
 <div class="frame" bind:clientWidth={width}>
 	<svg viewBox="0 0 {w} {h}" role="group" aria-label="Scatter chart of companies by project pipeline and upside to the mean analyst target, circle size by market value. Each circle links to its company." data-testid="scatter">
 		{#each yTicks as t (t)}
-			<line x1={m.l} x2={w - m.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#8A8A8A' : '#E4E1DA'} />
+			<line x1={m.l} x2={w - m.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? C.grey : C.grid} />
 			<text x={m.l - 6} y={y(t) + 4} class="tick" text-anchor="end">{t > 0 ? '+' : ''}{t}%</text>
 		{/each}
 		{#each xTicks as t (t)}
 			<text x={x(t)} y={h - m.b + 16} class="tick" text-anchor="middle">{t}</text>
 		{/each}
-		<text x={(m.l + w - m.r) / 2} y={h - 6} class="axis" text-anchor="middle">Project pipeline or order backlog, GW</text>
+		<text x={(m.l + w - m.r) / 2} y={h - 6} class="axis" text-anchor="middle">Project pipeline or order backlog, GW (square-root scale)</text>
 		<text x={m.l} y="12" class="axis">Upside to mean analyst target</text>
 		<!-- Drawn largest first, so small circles stay visible on top. -->
 		<g aria-hidden="true" class="dots">
 			{#each bySize as d (d.key)}
-				<circle cx={x(d.x)} cy={y(d.y)} r={radius(d)} fill={d.color} fill-opacity={hover?.key === d.key ? 0.95 : 0.6} stroke={hover?.key === d.key ? (focused === d.key ? 'var(--focus)' : '#121212') : '#FBFAF7'} stroke-width={focused === d.key ? 3 : 2} />
+				<circle cx={x(d.x)} cy={y(d.y)} r={radius(d)} fill={d.color} fill-opacity={hover?.key === d.key ? 0.95 : 0.6} stroke={hover?.key === d.key ? (focused === d.key ? 'var(--focus)' : C.ink) : C.paper} stroke-width={focused === d.key ? 3 : 2} />
+			{/each}
+			{#each labelled as d (d.key)}
+				<text x={x(d.x)} y={y(d.y) + 4} class="tag" text-anchor="middle" data-testid="scatter-label">{d.tag}</text>
 			{/each}
 		</g>
 		<!-- Links in order of position, so Tab moves left to right; each has a tap area of at least 24px. -->
@@ -97,6 +105,15 @@
 		font-size: var(--t-xs);
 		font-weight: 600;
 		fill: var(--ink);
+	}
+	/* White with a dark outline, so it reads on any circle colour and over neighbours. */
+	.tag {
+		font-size: var(--t-xs);
+		font-weight: 600;
+		fill: #fff;
+		paint-order: stroke;
+		stroke: rgba(18, 18, 18, 0.55);
+		stroke-width: 2.5px;
 	}
 	a:focus-visible {
 		outline: none;

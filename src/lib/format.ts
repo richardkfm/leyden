@@ -1,8 +1,8 @@
 // Display formatting shared by charts and pages.
 
-/** Price in its trading currency, e.g. "$123.45", "DKK 812.50", "₩312,000". */
-export function money(v: number, currency: string): string {
-	const digits = v >= 1000 ? 0 : 2;
+/** Price in its trading currency, e.g. "$123.45", "DKK 812.50", "₩312,000"; with `whole`, always without cents ("€15,300"). */
+export function money(v: number, currency: string, whole = false): string {
+	const digits = whole || v >= 1000 ? 0 : 2;
 	return new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v);
 }
 
@@ -21,20 +21,65 @@ export function axisMoney(ticks: number[], currency: string): string[] {
 	);
 }
 
+/** `x.toFixed(d)`, but never "-0.0". */
+export function fixed(x: number, d: number): string {
+	const s = x.toFixed(d);
+	return Number(s) === 0 ? (0).toFixed(d) : s;
+}
+
 /** Percentage with a sign, e.g. "+12.3%", "-4.0%". */
 export function signedPct(v: number, digits = 1): string {
-	const s = v.toFixed(digits);
-	if (Number(s) === 0) return (0).toFixed(digits) + '%';
+	const s = fixed(v, digits);
 	return (Number(s) > 0 ? '+' : '') + s + '%';
 }
+
+/** Share 0..1 as a whole percent. */
+export const share = (v: number) => Math.round(v * 100) + '%';
+
+/** "1 holding", "3 holdings". */
+export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+export const nHoldings = (n: number) => count(n, 'holding', 'holdings');
+
+function scaled(v: number, unit: string): string {
+	const a = Math.abs(v);
+	// Thresholds sit just below each step so rounding never shows "1000 W" or "1000 kW".
+	if (a < 999.5) return Math.round(v) + ' ' + unit;
+	const [d, p] = a < 999_500 ? [1e3, 'k'] : a < 999_500_000 ? [1e6, 'M'] : [1e9, 'G'];
+	// Three significant figures. Decimals are chosen again after rounding, so 9.999 shows as "10.0", not "10.00".
+	const digits = (x: number) => (Math.abs(x) < 10 ? 2 : Math.abs(x) < 100 ? 1 : 0);
+	const x = v / d, r = Number(x.toFixed(digits(x)));
+	return r.toFixed(digits(r)) + ' ' + p + unit;
+}
+
+/** Power in W, kW, MW or GW, e.g. look-through watts. */
+export const power = (w: number) => scaled(w, 'W');
+/** Energy in Wh, kWh, MWh or GWh. */
+export const energy = (wh: number) => scaled(wh, 'Wh');
 
 export function num(v: number, digits = 0): string {
 	return v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
-/** A sourced GW or GWh figure: one decimal from 1 up, more below so that a small figure never reads as 0. */
-export function capacity(v: number): string {
-	return num(v, v >= 1 || v === 0 ? 1 : v >= 0.1 ? 2 : 3);
+/**
+ * A sourced capacity figure with its unit: from 1 GW (GWh) up in GW with one decimal, below that in whole MW (MWh),
+ * so a small figure reads "32 MW" rather than "0.032 GW" and every figure of a unit has the same precision.
+ */
+export function capacity(v: number, unit: 'GW' | 'GWh' = 'GW'): string {
+	const mw = Math.round(v * 1000);
+	if (v === 0 || Math.abs(mw) >= 1000) return `${num(v, 1)} ${unit}`;
+	const small = unit === 'GW' ? 'MW' : 'MWh';
+	return mw === 0 ? `< 1 ${small}` : `${num(mw)} ${small}`;
+}
+
+/** Shares (0..1) of one list as percentages with one precision: whole percent, or one decimal for all when a share would read as 0%. */
+export function percents(shares: number[]): string[] {
+	const d = shares.some((s) => s > 0 && s < 0.005) ? 1 : 0;
+	return shares.map((s) => num(s * 100, d) + '%');
+}
+
+/** A market value in billions of US dollars, e.g. "$15.9 bn". */
+export function usdBn(v: number): string {
+	return `$${num(v, 1)} bn`;
 }
 
 /** "3 Dec 2026" from an ISO date. */

@@ -1,5 +1,5 @@
 import { parseCsv, parseCsvObjects } from './domain/csv.ts';
-import { LENSES, type LensKey } from './domain/lenses.ts';
+import { LENS_KEYS, lensOf, type LensKey } from './domain/lenses.ts';
 
 export interface Source {
 	id: string;
@@ -12,12 +12,6 @@ export interface Source {
 	url: string;
 	usedFor: string;
 }
-
-/**
- * Number of the market data provider in the Sources list. It comes after the entries of sources.csv, because the
- * provider is chosen at run time (MARKET_PROVIDER) rather than listed in the CSV.
- */
-export const marketSourceNumber = (sources: Source[]) => sources.length + 1;
 
 export interface Datum {
 	value: number;
@@ -54,7 +48,7 @@ export interface Company {
 
 /**
  * Company figures from annual reports. Owned capacity and yearly shipments are kept apart: which of them
- * counts as "capacity built" for look-through is decided in domain/capacity.ts.
+ * is a company's capacity figure for look-through is decided in domain/capacity.ts (they are never added together).
  */
 export const CAPACITY_METRICS = {
 	owned_gw: 'GW',
@@ -120,9 +114,7 @@ const WORLD_UNITS: [RegExp, string][] = [
 	[/^[a-z_]+_growth$/, 'TWh'],
 	[/^population$/, 'people']
 ];
-export const GROUPS: Group[] = ['own', 'sol', 'win', 'sto', 'grid', 'fund'];
-
-const METRICS: LensKey[] = ['built', 'added', 'planned', 'batteries', 'demand', 'gap'];
+const GROUPS: Group[] = ['own', 'sol', 'win', 'sto', 'grid', 'fund'];
 
 /** Rows of a /data CSV. A row with more or fewer fields than the header, such as one with an unquoted comma, is an error. */
 function table(text: string, name: string): Record<string, string>[] {
@@ -167,11 +159,11 @@ export function buildDataset(files: {
 	table(files.countries, 'countries.csv').forEach((r, i) => {
 		const where = `countries.csv row ${i + 2}`;
 		if (!/^\d{3}$/.test(r.iso_num) || !/^[A-Z]{3}$/.test(r.iso3)) throw new Error(`${where}: bad country code`);
-		if (!METRICS.includes(r.metric as LensKey)) throw new Error(`${where}: unknown metric "${r.metric}"`);
+		if (!LENS_KEYS.includes(r.metric as LensKey)) throw new Error(`${where}: unknown metric "${r.metric}"`);
 		const c = (countries[r.iso_num] ??= { isoNum: r.iso_num, iso3: r.iso3, name: r.name, values: {} });
 		const key = r.metric as LensKey;
 		if (c.values[key]) throw new Error(`${where}: duplicate ${r.metric} for ${r.iso3}`);
-		c.values[key] = datum(r, where, LENSES.find((l) => l.key === key)!.unit);
+		c.values[key] = datum(r, where, lensOf(key).unit);
 	});
 
 	const world: Record<string, Datum> = {};
@@ -221,42 +213,42 @@ export function buildDataset(files: {
 		return Number(v) / 100;
 	};
 
-	const capacity: Dataset['capacity'] = {};
-	table(files.capacity, 'company-capacity.csv').forEach((r, i) => {
-		const where = `company-capacity.csv row ${i + 2}`;
+	/** Checks shared by company-capacity.csv and company-countries.csv rows. */
+	const figureRow = (r: Record<string, string>, where: string) => {
 		const c = byTicker.get(r.ticker);
 		if (!c || c.group === 'fund') throw new Error(`${where}: "${r.ticker}" is not a listed company`);
 		if (!(r.metric in CAPACITY_METRICS)) throw new Error(`${where}: unknown metric "${r.metric}"`);
 		const metric = r.metric as CapacityMetric;
 		if (r.unit !== CAPACITY_METRICS[metric]) throw new Error(`${where}: unit must be "${CAPACITY_METRICS[metric]}"`);
 		if (!/^\d+(\.\d+)?$/.test(r.value)) throw new Error(`${where}: value must be a number, 0 or more`);
-		if (!isDate(r.as_of)) throw new Error(`${where}: as_of must be YYYY-MM-DD`);
 		if (!ids.has(r.source_id)) throw new Error(`${where}: unknown source_id "${r.source_id}"`);
+		return { c, metric, value: Number(r.value) };
+	};
+
+	const capacity: Dataset['capacity'] = {};
+	table(files.capacity, 'company-capacity.csv').forEach((r, i) => {
+		const where = `company-capacity.csv row ${i + 2}`;
+		if (!isDate(r.as_of)) throw new Error(`${where}: as_of must be YYYY-MM-DD`);
+		const { metric, value } = figureRow(r, where);
 		const figs = (capacity[r.ticker] ??= {});
 		if (figs[metric]) throw new Error(`${where}: duplicate ${metric} for ${r.ticker}`);
-		figs[metric] = { value: Number(r.value), asOf: r.as_of, sourceId: r.source_id, note: r.note ?? '' };
+		figs[metric] = { value, asOf: r.as_of, sourceId: r.source_id, note: r.note ?? '' };
 	});
 
 	const countryFigures: Dataset['countryFigures'] = {};
 	table(files.companyCountries, 'company-countries.csv').forEach((r, i) => {
 		const where = `company-countries.csv row ${i + 2}`;
-		const c = byTicker.get(r.ticker);
-		if (!c || c.group === 'fund') throw new Error(`${where}: "${r.ticker}" is not a listed company`);
+		const { c, metric, value } = figureRow(r, where);
 		if (!countries[r.iso_num]) throw new Error(`${where}: iso_num "${r.iso_num}" is not a country of countries.csv`);
 		// A country the report puts a figure on is one the company is active in, even if companies.csv lists only the main ones.
 		if (!c.countries.includes(r.iso_num) && !c.figureCountries?.includes(r.iso_num)) (c.figureCountries ??= []).push(r.iso_num);
-		if (!(r.metric in CAPACITY_METRICS)) throw new Error(`${where}: unknown metric "${r.metric}"`);
-		const metric = r.metric as CapacityMetric;
-		if (r.unit !== CAPACITY_METRICS[metric]) throw new Error(`${where}: unit must be "${CAPACITY_METRICS[metric]}"`);
-		if (!/^\d+(\.\d+)?$/.test(r.value)) throw new Error(`${where}: value must be a number, 0 or more`);
-		if (!ids.has(r.source_id)) throw new Error(`${where}: unknown source_id "${r.source_id}"`);
 		// A split is only read against its company's total, so it must describe the same period.
 		const total = capacity[r.ticker]?.[metric];
 		if (!total) throw new Error(`${where}: company-capacity.csv has no ${metric} for ${r.ticker}`);
 		if (r.as_of !== total.asOf) throw new Error(`${where}: as_of must match the total's (${total.asOf})`);
 		const rows = (countryFigures[r.ticker] ??= []);
 		if (rows.some((x) => x.iso === r.iso_num && x.metric === metric)) throw new Error(`${where}: duplicate ${metric} for ${r.ticker} in ${r.iso_num}`);
-		rows.push({ iso: r.iso_num, metric, value: Number(r.value), asOf: r.as_of, sourceId: r.source_id, note: r.note ?? '' });
+		rows.push({ iso: r.iso_num, metric, value, asOf: r.as_of, sourceId: r.source_id, note: r.note ?? '' });
 	});
 	for (const [t, rows] of Object.entries(countryFigures))
 		for (const m of new Set(rows.map((x) => x.metric))) {

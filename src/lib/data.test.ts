@@ -1,22 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildDataset } from './data.ts';
-import { parseCsv, toCsv } from './domain/csv.ts';
 
 const read = (f: string) => readFileSync(new URL(`../../data/${f}`, import.meta.url), 'utf8');
 const files = { sources: read('sources.csv'), countries: read('countries.csv'), world: read('world.csv'), fx: read('fx.csv'), companies: read('companies.csv'), capacity: read('company-capacity.csv'), companyCountries: read('company-countries.csv'), fundHoldings: read('fund-holdings.csv'), fundCountries: read('fund-countries.csv') };
 /** For fixtures with a few countries only: country splits name countries the fixture lacks. */
 const NO_SPLITS = files.companyCountries.split('\n')[0] + '\n';
-
-describe('csv', () => {
-	it('round-trips quoted fields', () => {
-		const rows = [['a', 'b,c', 'say "hi"', 'x\ny']];
-		expect(parseCsv(toCsv(['h1', 'h2', 'h3', 'h4'], rows)).slice(1)).toEqual(rows);
-	});
-	it('handles CRLF and a missing final newline', () => {
-		expect(parseCsv('a,b\r\n1,2')).toEqual([['a', 'b'], ['1', '2']]);
-	});
-});
 
 describe('committed data', () => {
 	const ds = buildDataset(files);

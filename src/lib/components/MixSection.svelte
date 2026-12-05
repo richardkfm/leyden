@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Datum, Source } from '#lib/data.ts';
 	import { formatValue } from '#lib/domain/lenses.ts';
-	import { num } from '#lib/format.ts';
+	import { num, share } from '#lib/format.ts';
 	import { own } from '#lib/own.ts';
 	import BarList from './BarList.svelte';
 	import Donut from './Donut.svelte';
@@ -32,7 +32,7 @@
 		added.map((r) => ({
 			label: r.label,
 			value: r.d.value,
-			text: mode === 'gw' || !addedWorld ? gw(r.d.value) : Math.round((r.d.value / addedWorld.value) * 100) + '%',
+			text: mode === 'gw' || !addedWorld ? gw(r.d.value) : share(r.d.value / addedWorld.value),
 			color: r.key === 'china' ? C.navy : r.key === 'rest' ? C.pale : C.blue
 		}))
 	);

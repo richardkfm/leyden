@@ -1,4 +1,5 @@
 import type { Company } from '#lib/data.ts';
+import { shiftDays } from '#lib/domain/dates.ts';
 import type { CompanySnapshot, FundLookThrough, PricePoint } from '#lib/market.ts';
 import type { CapacityPart, MarketDataProvider } from './provider.ts';
 
@@ -44,12 +45,14 @@ const FUNDS: Record<string, FundLookThrough> = {
 	ICLN: {
 		holdings: [{ ticker: 'FSLR', weight: 0.08 }, { ticker: 'IBE', weight: 0.07 }, { ticker: 'VWS', weight: 0.05 }, { ticker: 'ENR', weight: 0.05 }, { ticker: 'ORSTED', weight: 0.04 }, { ticker: '300274', weight: 0.04 }, { ticker: 'NEE', weight: 0.03 }],
 		mix: { sol: 0.3, win: 0.15, sto: 0.1, grid: 0.05, own: 0.4 },
-		regions: { '840': 0.35, EU: 0.3, '156': 0.15, '356': 0.05, R: 0.15 }
+		regions: { '840': 0.35, EU: 0.3, '156': 0.15, '356': 0.05, R: 0.15 },
+		source: null
 	},
 	TAN: {
 		holdings: [{ ticker: 'FSLR', weight: 0.12 }, { ticker: '300274', weight: 0.06 }, { ticker: 'JKS', weight: 0.04 }, { ticker: '601012', weight: 0.04 }],
 		mix: { sol: 0.88, sto: 0.07, own: 0.05 },
-		regions: { '840': 0.4, '156': 0.3, EU: 0.15, '356': 0.05, R: 0.1 }
+		regions: { '840': 0.4, '156': 0.3, EU: 0.15, '356': 0.05, R: 0.1 },
+		source: null
 	}
 };
 
@@ -60,6 +63,10 @@ export class MockProvider implements MarketDataProvider {
 	readonly priceInterval = 'day';
 	readonly projection2030 = true;
 	constructor(private readonly asOf: string) {}
+
+	covers(): boolean {
+		return true;
+	}
 
 	private closes(c: Company, n: number): number[] {
 		const r = seeded('px:' + c.ticker);
@@ -74,11 +81,10 @@ export class MockProvider implements MarketDataProvider {
 
 	async history(c: Company, tradingDays: number): Promise<PricePoint[]> {
 		const closes = this.closes(c, tradingDays);
-		const end = new Date(this.asOf + 'T00:00:00Z');
 		const dates: string[] = [];
-		for (const d = new Date(end); dates.length < tradingDays; d.setUTCDate(d.getUTCDate() - 1)) {
-			const wd = d.getUTCDay();
-			if (wd !== 0 && wd !== 6) dates.push(d.toISOString().slice(0, 10));
+		for (let d = this.asOf; dates.length < tradingDays; d = shiftDays(d, -1)) {
+			const wd = new Date(d).getUTCDay();
+			if (wd !== 0 && wd !== 6) dates.push(d);
 		}
 		dates.reverse();
 		return closes.map((close, i) => ({ date: dates[i], close }));
@@ -110,7 +116,7 @@ export class MockProvider implements MarketDataProvider {
 }
 
 /** Generated capacity, pipeline, storage, plan and fund holdings for a company of the given market value. */
-export function mockCapacity(c: Company, capUsdBn: number): CapacityPart {
+function mockCapacity(c: Company, capUsdBn: number): CapacityPart {
 	const r = seeded('cap:' + c.ticker);
 	const g = c.group;
 	// Fundamentals scale with market value, so a stake buys a plausible share (see FUNDAMENTALS_PER_USD).

@@ -1,9 +1,11 @@
 // Broker CSV import. Runs in the browser only: the file never leaves the user's device.
 // Accepts a ticker or a name plus an amount, with ';', ',' or tab separators, an optional
 // header row, quoted fields, European ("1.234,56") or US ("1,234.56") numbers and currency symbols.
-import { MAX_AMOUNT, MAX_HOLDINGS } from '../portfolio.ts';
+import { count, nHoldings } from '../format.ts';
+import { cents, MAX_AMOUNT, MAX_HOLDINGS, MAX_LABEL } from '../portfolio.ts';
 import { parseCsv } from './csv.ts';
-import { OTHER, type Currency, type Holding } from './lookthrough.ts';
+import { addHolding } from './holdings.ts';
+import { convert, OTHER, type Currency, type Holding } from './lookthrough.ts';
 
 export type DecimalStyle = 'eu' | 'us';
 
@@ -27,6 +29,8 @@ export interface BrokerImport {
 	totals: number;
 	/** Rows without a usable name and amount (header and blank lines not counted). */
 	skipped: number;
+	/** Lines such as "VWS 1500" with no column separator. Spaces also group thousands ("1 500"), so they are not read. */
+	unseparated: number;
 	/** Currencies converted into the portfolio currency, with the number of rows each. */
 	converted: Record<string, number>;
 	/** Rows in a currency there is no exchange rate for, left out. */
@@ -41,7 +45,7 @@ export interface ImportOptions {
 }
 
 /** Earlier imports appended this to unknown names. Saved portfolios may still carry it; it is not shown. */
-export const LEGACY_NOT_RECOGNISED = ' (not recognised)';
+const LEGACY_NOT_RECOGNISED = ' (not recognised)';
 
 /** The name shown for a holding outside Leyden's list. */
 export function otherLabel(label: string | undefined): string {
@@ -52,12 +56,15 @@ export function otherLabel(label: string | undefined): string {
 /** The badge of a holding outside Leyden's list, long and short. */
 export const NOT_IN_LIST = ["Not in Leyden's list: counted as 0 W", 'Not in list: 0 W'] as const;
 
-const CURRENCY = /€|\$|£|¥|₹|₩|\b(?:eur|usd|gbp|chf|dkk|sek|nok|jpy|cny|hkd|inr|krw)\b/gi;
+const CURRENCY_NAMES = String.raw`€|\$|£|₹|₩|\b(?:eur|usd|gbp|chf|dkk|sek|nok|jpy|cny|hkd|inr|krw)\b`;
+/** Currency marks stripped from an amount, ¥ included. */
+const CURRENCY = new RegExp(CURRENCY_NAMES + '|¥', 'gi');
+const CELL_CURRENCY = new RegExp(CURRENCY_NAMES, 'i');
 const SYMBOLS: Record<string, string> = { '€': 'EUR', $: 'USD', '£': 'GBP', '₹': 'INR', '₩': 'KRW' };
 
 /** The currency an amount cell names, if it names one ("$1,800.00", "1.500 DKK"). ¥ is left out: yen or yuan. */
 export function cellCurrency(raw: string): string | null {
-	const m = raw.match(/€|\$|£|₹|₩|\b(?:eur|usd|gbp|chf|dkk|sek|nok|jpy|cny|hkd|inr|krw)\b/i);
+	const m = raw.match(CELL_CURRENCY);
 	return m ? (SYMBOLS[m[0]] ?? m[0].toUpperCase()) : null;
 }
 
@@ -147,25 +154,37 @@ export interface Named {
 
 type MatchKind = 'ticker' | 'name';
 
-function matchWith<T extends Named>(cell: string, companies: T[]): { c: T; by: MatchKind } | null {
-	const k = fold(cell);
+/**
+ * Words that may follow a company's name in a broker's description without naming another business: legal forms,
+ * share classes and listing words, plus the words of the listed companies' full names ("Vestas Wind Systems A/S",
+ * "Sungrow Power Supply Co Ltd"). A country or any other word means a different company: "Enel Chile", "Siemens
+ * Energy India", "BYD Electronic", "Canadian Solar Infrastructure Fund", an "iShares ... UCITS ETF".
+ */
+const NAME_TAIL = new Set(
+	('ag se sa nv spa plc inc corp corporation co company ltd limited llc lp a s as asa ab oyj holding holdings group ' +
+		'class cl b c h com common ord ordinary shares shs reg registered na inh on adr ads gdr sponsored spon etf ' +
+		'energy power supply solar wind systems science technology technologies').split(' ')
+);
+/** Exchange codes after a ticker, as in "VWS DC" or "ENEL IM Equity". */
+const TICKER_TAIL = /^([a-z]{2}|[a-z]\d)( equity)?$/;
+
+const tailOk = (rest: string) => rest.split(' ').every((w) => NAME_TAIL.has(w.replaceAll('.', '')));
+
+/** Finds the company a cell names: by ticker (optionally with an exchange suffix such as ".DE"), or by name, and how. */
+export function matchWith<T extends Named>(cell: string, companies: T[]): { c: T; by: MatchKind } | null {
+	const k = fold(cell).replace(/^the /, '');
 	if (!k) return null;
 	const base = /^([a-z0-9]+)\.[a-z]{1,4}$/.exec(k)?.[1];
 	const list = companies.map((c) => ({ c, t: fold(c.ticker), n: fold(c.name) }));
 	const byTicker = list.find((x) => x.t === k || x.t === base);
 	if (byTicker) return { c: byTicker.c, by: 'ticker' };
-	const byName =
-		list.find((x) => x.n === k) ??
-		list.find((x) => (' ' + k + ' ').includes(' ' + x.n + ' ')) ??
-		list.find((x) => k.length >= 4 && x.n.startsWith(k));
+	// The full name, the name followed only by NAME_TAIL words, or the first two or more words of exactly one name.
+	const longer = list.filter((x) => k.startsWith(x.n + ' ') && tailOk(k.slice(x.n.length + 1)));
+	const shorter = k.includes(' ') ? list.filter((x) => x.n.startsWith(k + ' ')) : [];
+	const byName = list.find((x) => x.n === k) ?? longer.sort((a, b) => b.n.length - a.n.length)[0] ?? (shorter.length === 1 ? shorter[0] : undefined);
 	if (byName) return { c: byName.c, by: 'name' };
-	const tickerAndMore = list.find((x) => k.startsWith(x.t + ' '));
+	const tickerAndMore = list.find((x) => k.startsWith(x.t + ' ') && (tailOk(k.slice(x.t.length + 1)) || TICKER_TAIL.test(k.slice(x.t.length + 1))));
 	return tickerAndMore ? { c: tickerAndMore.c, by: 'ticker' } : null;
-}
-
-/** Finds the company a cell names: by ticker (optionally with an exchange suffix such as ".DE"), full name, or a name inside a longer one. */
-export function matchCompany<T extends Named>(cell: string, companies: T[]): T | null {
-	return matchWith(cell, companies)?.c ?? null;
 }
 
 const ISIN = /^[A-Z]{2}[A-Z0-9]{9}\d$/;
@@ -235,6 +254,9 @@ function ibkrOpenPositions(rows: string[][]): string[][] | null {
 	return [cols, ...data];
 }
 
+/** A line such as "VWS 1500": one cell, with a number after a space. */
+const unseparated = (r: string[]) => r.length === 1 && /\s\S*\d/.test(r[0]);
+
 export function parseBrokerCsv<T extends Named>(text: string, companies: T[], opts?: ImportOptions): BrokerImport {
 	const sep = detectSeparator(text);
 	const parsed = parseCsv(text, sep)
@@ -252,7 +274,7 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[], op
 
 	let keyCols: number[] | null = null, amountCol: number | null = null, currencyCol = -1;
 	let headerCurrency: string | null = null;
-	if (rows.length && rows[0].every((c) => num(c) === null)) {
+	if (rows.length && rows[0].every((c) => num(c) === null) && !unseparated(rows[0])) {
 		const header = rows.shift()!;
 		currencyCol = header.findIndex((h) => CURRENCY_HEADER.test(h));
 		const keys = header.flatMap((h, i) => (KEY_HEADER.test(h) ? [i] : []));
@@ -270,10 +292,9 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[], op
 	}
 
 	const res: BrokerImport = {
-		holdings: [], recognised: 0, notRecognised: 0, merged: 0, capped: 0, notPositive: 0, overCap: 0, overLimit: 0, totals: 0, skipped: 0,
+		holdings: [], recognised: 0, notRecognised: 0, merged: 0, capped: 0, notPositive: 0, overCap: 0, overLimit: 0, totals: 0, skipped: 0, unseparated: 0,
 		converted: {}, noRate: {}
 	};
-	const byTicker = new Map<string, Holding>();
 	for (const r of rows) {
 		let amount: number | null = null, keys: string[], amountCell = '';
 		if (keyCols && amountCol !== null) {
@@ -292,21 +313,22 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[], op
 			continue;
 		}
 		if (amount === null || !keys.length) {
-			res.skipped++;
+			if (unseparated(r)) res.unseparated++;
+			else res.skipped++;
 			continue;
 		}
 		// A currency named in its own column or in the amount cell: convert it, or leave the row out without a rate.
 		const ccy = headerCurrency ?? (currencyCol >= 0 && /^[a-z]{3}$/i.test(r[currencyCol] ?? '') ? r[currencyCol].toUpperCase() : null) ?? cellCurrency(amountCell);
 		if (opts && ccy && ccy !== opts.currency) {
-			const from = opts.perEur[ccy], to = opts.perEur[opts.currency];
-			if (!from || !to) {
+			try {
+				amount = convert(amount, ccy, opts.currency, opts.perEur);
+			} catch {
 				res.noRate[ccy] = (res.noRate[ccy] ?? 0) + 1;
 				continue;
 			}
-			amount = (amount / from) * to;
 			res.converted[ccy] = (res.converted[ccy] ?? 0) + 1;
 		}
-		amount = Math.round(amount * 100) / 100;
+		amount = cents(amount);
 		if (!(amount > 0)) {
 			res.notPositive++;
 			continue;
@@ -316,32 +338,22 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[], op
 			continue;
 		}
 		const company = matchRow(keys, companies);
-		const seen = company && byTicker.get(company.ticker);
-		if (seen) {
-			res.merged++;
-			const sum = Math.round((seen.amount + amount) * 100) / 100;
-			if (sum > MAX_AMOUNT && seen.amount < MAX_AMOUNT) res.capped++;
-			seen.amount = Math.min(MAX_AMOUNT, sum);
-			continue;
-		}
-		if (res.holdings.length >= MAX_HOLDINGS) {
+		const seen = company && res.holdings.find((h) => h.ticker === company.ticker);
+		if (!seen && res.holdings.length >= MAX_HOLDINGS) {
 			res.overLimit++;
 			continue;
 		}
-		const label = keys.find(isNameCell) ?? keys[0];
-		const h: Holding = company
-			? { ticker: company.ticker, amount }
-			: { ticker: OTHER, amount, label: label.replace(/\s+/g, ' ').slice(0, 40).trim() };
-		if (company) {
-			byTicker.set(company.ticker, h);
-			res.recognised++;
-		} else res.notRecognised++;
-		res.holdings.push(h);
+		const label = (keys.find(isNameCell) ?? keys[0]).replace(/\s+/g, ' ').slice(0, MAX_LABEL).trim();
+		const added = addHolding(res.holdings, company ? { ticker: company.ticker, amount } : { ticker: OTHER, amount, label });
+		res.holdings = added.list;
+		if (seen) {
+			res.merged++;
+			if (added.capped && seen.amount < MAX_AMOUNT) res.capped++;
+		} else if (company) res.recognised++;
+		else res.notRecognised++;
 	}
 	return res;
 }
-
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** What an import did, in words that add up: holdings = recognised + not recognised, and every other row is accounted for. */
 export function importSummary(r: BrokerImport, cap: string): string {
@@ -349,9 +361,9 @@ export function importSummary(r: BrokerImport, cap: string): string {
 	if (r.holdings.length) {
 		const parts = [`${r.recognised} recognised`];
 		if (r.notRecognised) parts.push(`${r.notRecognised} not in Leyden's list and counted as 0 W`);
-		out.push(`Imported ${count(r.holdings.length, 'holding', 'holdings')}: ${parts.join(', ')}.`);
+		out.push(`Imported ${nHoldings(r.holdings.length)}: ${parts.join(', ')}.`);
 	} else out.push('No rows with a name and an amount above zero were found. Nothing was changed.');
-	const conv = Object.entries(r.converted ?? {});
+	const conv = Object.entries(r.converted);
 	if (conv.length) out.push(`Converted at ECB reference rates: ${conv.map(([c, n]) => `${count(n, 'row', 'rows')} from ${c}`).join(', ')}.`);
 	if (r.merged) out.push(`${count(r.merged, 'row was', 'rows were')} added to a holding of the same company listed earlier.`);
 	if (r.capped) out.push(`${count(r.capped, 'holding was', 'holdings were')} capped at ${cap}.`);
@@ -361,7 +373,8 @@ export function importSummary(r: BrokerImport, cap: string): string {
 	if (r.overLimit) left.push(`${count(r.overLimit, 'row', 'rows')} beyond the limit of ${MAX_HOLDINGS} holdings`);
 	if (r.totals) left.push(count(r.totals, 'total line', 'total lines'));
 	if (r.skipped) left.push(`${count(r.skipped, 'line', 'lines')} without a name and an amount`);
-	for (const [ccy, n] of Object.entries(r.noRate ?? {})) left.push(`${count(n, 'row', 'rows')} in ${ccy}, which has no exchange rate here`);
+	if (r.unseparated) left.push(`${count(r.unseparated, 'line', 'lines')} without a column separator (put ; , or a tab between name and amount)`);
+	for (const [ccy, n] of Object.entries(r.noRate)) left.push(`${count(n, 'row', 'rows')} in ${ccy}, which has no exchange rate here`);
 	if (left.length) out.push(`Left out: ${left.join(', ')}.`);
 	return out.join(' ');
 }

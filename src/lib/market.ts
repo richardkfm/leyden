@@ -23,9 +23,8 @@ export interface FundLookThrough {
 	mix: Partial<Record<Exclude<Group, 'fund'>, number>>;
 	/** Share of the fund by region (0..1, sums to 1). */
 	regions: Partial<Record<RegionKey, number>>;
-	/** Date and source of the issuer's holdings file; absent for mock holdings. */
-	asOf?: string;
-	sourceId?: string;
+	/** Date and source id of the issuer's holdings file; null for mock holdings. */
+	source: { asOf: string; id: string } | null;
 }
 
 export interface CompanySnapshot {
@@ -65,7 +64,7 @@ export interface MarketInfo {
 	provider: string;
 	/** Prices, market values and analyst figures are generated. */
 	mock: boolean;
-	/** Capacity, pipeline, storage, plans and fund holdings are generated (true for every provider so far). */
+	/** Capacity, pipeline, storage, plans and fund holdings are generated (mock provider); otherwise they come from data/. */
 	capacityMock: boolean;
 	/** Spacing of price history points. */
 	priceInterval: 'day' | 'week';

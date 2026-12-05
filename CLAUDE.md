@@ -4,13 +4,13 @@ Open-source web tool for globally minded small investors. It shows where
 renewable capacity and battery storage are being built, how far the world is
 from its 2030 goal (11.2 TW), and which listed companies and funds do the
 building. Users can enter a portfolio and see their "look-through watts": their
-stake in the clean capacity those companies build.
+stake in the clean capacity those companies own, and in what makers ship.
 
 Status: Phases 1–4 built and reviewed (reports in `docs/reviews/`), awaiting the
-owner's OK. Items marked **(open)** await the owner's decision; do not settle
-them yourself:
-- **(open)** Look-through counts a maker's yearly shipments as capacity built,
-  which double-counts with owners and favours makers in the ranking.
+owner's OK. Decided: owned GW and makers' GW shipped a year are separate figures
+and never added; the ranking, the public entry and the per-person benchmark use
+owned capacity only. Items marked **(open)** await the owner's decision; do not
+settle them yourself:
 - **(open)** Broad ETFs (MSCI World, All-World) and UCITS clean-energy ETFs are
   not looked through: no free, sourced holdings files found yet.
 - **(open)** Market data: Alpha Vantage free key is the first real provider
@@ -56,8 +56,8 @@ them yourself:
   the app runs and accounts and ranking say they are not set up.
 - **Globe:** Canvas 2D with `d3-geo` (orthographic) and Natural Earth 1:110m
   borders, vendored in the repo. No WebGL, no map tiles.
-- **Charts:** hand-written SVG Svelte components (`d3-scale`/`d3-shape` for
-  maths only). No chart library.
+- **Charts:** hand-written SVG Svelte components, scales and paths in
+  `lib/chart.ts`. No chart library.
 - **Styling:** plain CSS with custom properties. Fonts (Newsreader, Libre
   Franklin) are self-hosted; the app makes no third-party requests at runtime.
 - **Auth (Phase 4):** email magic link written in-house (hashed single-use
@@ -84,31 +84,39 @@ docs/prototype/           design prototype (reference only)
 scripts/fetch-data        refreshes data/*.csv from the free sources
 src/
   lib/domain/             pure TypeScript, no I/O, runs on server and client
+    areas.ts              the five areas and five regions, their labels
     scenario.ts           growth path, required rate, verdict, year the target is reached
-    companies.ts          upside to analyst target, price change, consensus label, country filter
-    lookthrough.ts        stake -> watts built, pipeline, storage; fund look-through
-    countrysplit.ts       company figures by country for company pages and the globe panel
-    horizon.ts            projection labels (keys quick / long / steady)
-    targetmix.ts          current mix against target mix
-    ranking.ts            watts per EUR 1,000
-    brokercsv.ts          broker CSV parsing
+    capacity.ts           which figure is a group's capacity (builtMetric, builtKind, METRIC_TEXT); fund files
+    companies.ts          price change, rating counts, price ranges, country filter
+    lookthrough.ts        stake -> owned W, shipped W a year, pipeline, storage; funds; regions
+    countrysplit.ts       company figures by country (company pages, globe panel, regionShares)
+    horizon.ts            projection labels (keys quick / long / steady) and their thresholds
+    targetmix.ts          current mix against target mix, STARTING_TARGETS
+    ranking.ts            owned watts per EUR 1,000
+    brokercsv.ts          broker CSV parsing; holdings.ts edits to the holdings list
+    lenses.ts             globe layers; csv.ts, dates.ts (shiftDays) helpers
+  lib/data.ts             CSV loader + validation (fails the build on bad rows)
   lib/server/
-    data/                 CSV loader + validation (fails the build on bad rows)
-    market/               MarketDataProvider interface, mock provider
+    dataset.ts            the loaded data and companyByTicker
+    market/               MarketDataProvider interface, mock and Alpha Vantage providers
     db/                   Drizzle schema, connection, migrator (migrations in /drizzle)
-    auth/                 magic link, sessions, rate limits, mail
+    auth/                 magic link, sessions, rate limits, mail, safe `next` paths (next.ts)
+    http.ts               same-origin check, JSON error answers
     account.ts            owner-only account and portfolio queries
     ranking.ts            public ranking from public accounts' saved portfolios
   lib/chart.ts            scales, ticks and SVG paths for the hand-written charts
-  lib/format.ts           prices, percentages, dates
-  lib/components/         Globe, charts, SourceNote, Ref, Disclaimer, MockBanner, Wordmark
-  routes/                 pages and endpoints
-    /                     hero globe (?country=ISO numeric selects a country), #pace, #mix
-    /sources              numbered list of sources (#src-n) and methods; every footnote links here
+  lib/format.ts           all display formatting: money, shares, power, capacity, dates
+  lib/sources.ts          sourceHref(n), the market data source's number
+  lib/components/         Globe, charts, SourceNote, Ref, Disclaimer, MockBanner, AccountNotice, Wordmark;
+                          palette.ts holds the chart colours (CSS colours are custom properties in app.css)
+  routes/                 pages and endpoints; +error.svelte is the site error page
+    /                     hero globe (?country=ISO numeric, ?layer=, built by default), #pace, #mix
+    /sources              numbered sources (#src-n) by kind, methods (#methods-lookthrough) with a worked example
     /companies            scatter and watchlist, ?country= filter
     /companies/[ticker]   price chart, analyst figures or fund look-through, plan, countries; 404 if unknown
+scripts/http.ts           fetch helpers that throw on HTTP errors
 static/                   favicon.svg, apple-touch-icon.png, og.png
-tests/                    Playwright specs
+tests/                    Playwright specs (tests/ready.ts: globeReady waits for hydration)
 compose.yaml  Dockerfile
 ```
 
@@ -129,14 +137,19 @@ Rules that hold the design together:
    The mock provider is seeded by ticker, so the same input always gives the
    same output and tests are stable. `MARKET_PROVIDER=alphavantage` uses Alpha
    Vantage (`market/alphavantage.ts`): pages read a JSON cache on disk only; a
-   background refresher spends the daily budget (25 calls on a free key) on the
-   stalest entries, weekly prices daily and the overview (market value, analyst
-   ratings, mean target) weekly. Covered: US listings, Xetra, Shanghai,
-   Shenzhen, India (BSE). Others show "No data". Alpha Vantage has no target
-   range and no 2030 projections, so the "2030 ≥60%" label is not used with it.
-   Capacity, pipeline, storage and fund holdings come from `data/` for real
-   providers (`sourcedCapacity` in `market/index.ts`, rules in
-   `domain/capacity.ts`: which figure counts as "built" per group, null = no
+   background refresher spreads the daily budget (25 calls on a free key) over
+   the day, the job most overdue for its refresh age first (weekly prices, then
+   the overview: market value, analyst ratings, mean target); a failing symbol
+   backs off from 1 hour, doubling, to 1 day. With a free key and 27 symbols,
+   prices refresh about every 30 hours and overviews about every 10 days (longer
+   while a fresh cache fills); 40+ calls a day keep prices under a day old.
+   `covers(company)` says whether a provider has the listing at all; Alpha
+   Vantage covers US listings, Xetra, Shanghai, Shenzhen and India (BSE), others
+   show "No data". It has no target range and no 2030 projections, so the
+   "2030 ≥60%" label is not used with it. Capacity, pipeline, storage and fund
+   holdings come from `data/` for real providers (`sourcedCapacity` in
+   `market/index.ts`, rules in `domain/capacity.ts`: which figure is each
+   group's capacity figure, owned or shipped, never added together; null = no
    sourced figure, 0 = does not apply). The mock provider keeps generating them
    (`capacityMock`). Plans (goal against done) are not sourced yet and are hidden
    with real providers.
@@ -156,13 +169,20 @@ Rules that hold the design together:
 
 ### Calculation logic (from the prototype script)
 
-- **Scenario:** capacity(y) = base x (1 + g)^(y - 2025), base 5.149 TW at end of
-  2025, target 11.2 TW in 2030, needed rate about 16.8% a year. Verdict: on
+- **Scenario:** capacity(y) = base x (1 + g)^(y - 2025), base 5.155 TW at end of
+  2025 (`data/world.csv`), target 11.2 TW in 2030, needed rate about 16.8% a year. Verdict: on
   track if capacity(2030) >= 11.2; also the year the target is reached.
-- **Look-through watts:** stake = amount / company market value. Watts built =
-  stake x attributable capacity; likewise for project pipeline and battery
-  storage. Funds are looked through to their holdings by weight. Benchmark:
-  11.2 TW / 8.2 billion people, about 1.4 kW each.
+- **Look-through watts:** stake = amount / company market value. Two headline
+  figures, never added: owned W = stake x owned capacity (owners), and W shipped
+  a year = stake x yearly shipments (makers); likewise pipeline and battery
+  storage, each shown on its own. Each holding shows what it adds or why it adds
+  0 W. A listed holding without a market value adds no watts but still counts in
+  the transition share, the mix and the regions. Funds are looked through to
+  their holdings by weight; only holdings with a market value count
+  (`fundLookedThrough`). Regions are weighted by the company's split by country
+  of the same metric (`company-countries.csv`); the rest shows as "Not split by
+  country", never spread evenly. Benchmark (owned only): 11.2 TW / 8.2 billion
+  people, about 1.36 kW each.
 - **Projection labels** (internal keys quick / long / steady): "Analyst target
   ≥15% above price" = mean 12-month analyst target at least 15% above the price;
   otherwise "2030 projection ≥60%" = projected gain to 2030 of 60% or more;
@@ -170,10 +190,12 @@ Rules that hold the design together:
   Neutral wording and colours, so no label reads as a buy signal. Labels describe
   projections, not advice, say so, and are defined next to their first use.
 - **Target mix:** five areas (solar, wind, batteries and storage, grid, builders
-  and owners). Shows current share against target and the euro amount by area
-  (never by stock) needed to match.
-- **Ranking:** built watts per EUR 1,000 of the whole portfolio entered, so
-  wealth is not visible.
+  and owners). Targets are null until the user sets them; until then equal 20%
+  `STARTING_TARGETS` show, labelled "Starting values, not a recommendation", with
+  no gap or euro amounts. With the user's own targets it shows current share
+  against target and the euro amount by area (never by stock) to match.
+- **Ranking:** owned watts per EUR 1,000 of the whole portfolio entered, so
+  wealth is not visible; makers' shipments do not count.
 - The prototype treats euros as dollars. Production lets the user enter and
   view amounts in EUR or USD and converts with ECB reference rates. Company
   figures in other currencies are converted the same way.
@@ -251,19 +273,34 @@ Work one phase at a time. Stop at the end of each phase for the owner's OK.
 
 ## Accounts (Phase 4)
 
-- Sign-in: `POST /auth/request` (form) emails `/auth/verify?token=…`; GET only
-  shows a confirm button (mail scanners prefetch links), the POST consumes the
-  token and sets the `leyden_session` cookie. Tokens and session ids are stored
-  as SHA-256 hashes only. Rate limits, in memory: 30 requests per client
-  address per 15 minutes; per email one link a minute and at most 10 an hour
-  (only sent links count, so nobody can lock an address out for long). Sign-out is `POST /auth/signout`; signing in
-  again ends the browser's previous session, and "Sign out everywhere" on
-  `/account` deletes all of the user's sessions.
+- Sign-in: `POST /auth/request` (form) emails `/auth/verify?token=…` and sets
+  the nonce cookie `leyden_signin` (HttpOnly, SameSite=Lax, path `/auth`, 15
+  minutes), whose hash is stored in `login_tokens.browser_hash`. GET only shows
+  a confirm button with the masked address (mail scanners prefetch links); the
+  POST signs in only when the nonce cookie matches, consumes the token and sets
+  the `leyden_session` cookie. On another device the link is refused, not
+  consumed, and the user is told to ask again there. A safe `next` path is
+  carried through sign-in (`auth/next.ts`). Tokens and session ids are stored as
+  SHA-256 hashes only. Rate limits, in memory: 30 requests per client address
+  per 15 minutes; per email one link a minute and at most 10 an hour (only links
+  stored and sent count, so nobody can lock an address out for long). Sign-out
+  is `POST /auth/signout` and returns to the page it was on (`?signedout` on
+  `/account` and `/portfolio`), also with the database down; signing in again
+  ends the browser's previous session, and "Sign out everywhere" on `/account`
+  deletes all of the user's sessions.
 - Database down: `/ranking` shows "Ranking unavailable" (503), `/api/ranking`
-  answers 503, sign-in shows a friendly error; the rest of the site works.
+  answers 503, sign-in shows a friendly error; a signed-in user keeps the
+  cookie, `locals.accountUnreachable` is set, the header says "Account" and
+  `/account` and `/portfolio` say the account can't be reached; the rest of the
+  site works.
 - `hooks.server.ts` puts `{ id, handle }` in `event.locals.user`; pages only get
   the handle. Migrations in `drizzle/` run at server start (and are retried on
   the next request if the database was not up yet).
+- Signed in, the account's portfolio is always shown and the browser copy is
+  never saved on its own: `AccountNotice` on `/portfolio` (and `/account`)
+  offers to save it, use it (with confirmation) or keep the account's; a
+  declined copy is remembered in localStorage (`leyden-portfolio-declined`).
+  "Remove saved portfolio" asks for confirmation.
 - `/account`: handle, Private/Public, show mix, save the browser portfolio,
   sign out everywhere, delete account. `/api/portfolio` (GET/PUT): owner only, same origin, JSON up
   to 64 KiB, validated by `parsePortfolio`; `src/lib/portfolio-sync.ts` is the
@@ -272,19 +309,20 @@ Work one phase at a time. Stop at the end of each phase for the owner's OK.
   visibility changes through the app (direct database edits show within a minute).
 - Changing the schema: edit `src/lib/server/db/schema.ts`, then
   `npx drizzle-kit generate --name <what>` and commit the new file in `drizzle/`.
+- Route actions have unit tests next to their routes (`src/routes/**/server.test.ts`, with `vi.mock`).
 
 Environment (declared in `src/env.ts`, read from `$app/env/private`):
 
 | Variable | Needed for |
 | --- | --- |
 | `DATABASE_URL` | accounts, saved portfolios, ranking. Unset: those features are off |
-| `ORIGIN` | public URL, e.g. `https://leyden.example.org`. Sign-in links are always built from it (adapter-node also uses it for CSRF checks). Only the Vite dev server and `NODE_ENV=test` fall back to the request's own origin; any other server without `ORIGIN` refuses to send links. Compose defaults it to `http://localhost:3000` so a local `docker compose up` works; the server logs a warning once when ORIGIN is a loopback address but a request arrives under another host name |
-| `SMTP_URL` | sending sign-in emails, e.g. `smtps://user:pass@host:465`. Unset in dev (`npm run dev`) or with `NODE_ENV=test`: the link is printed to the server log instead. Unset anywhere else: no email is sent and an error is logged |
+| `ORIGIN` | public URL, e.g. `https://leyden.example.org`. Sign-in links are always built from it (adapter-node also uses it for CSRF checks). Only the Vite dev server and `NODE_ENV=test` fall back to the request's own origin; any other server without `ORIGIN` refuses to send links. Compose defaults it to `http://localhost:${PORT}` so a local `docker compose up` works; the server logs a warning once when ORIGIN is a loopback address but a request arrives under another host name or port |
+| `SMTP_URL` | sending sign-in emails, e.g. `smtps://user:pass@host:465`. Unset in dev (`npm run dev`) or with `NODE_ENV=test`: the link is printed to the server log instead. Unset anywhere else: no email is sent, an error is logged and the user is told sign-in is unavailable |
 | `MAIL_FROM` | sender address |
 | `MARKET_PROVIDER` | `mock` (default) or `alphavantage` |
-| `ALPHAVANTAGE_API_KEY` | key for `alphavantage`; set by the instance's maintainer in `.env`, never in the UI. Free key at alphavantage.co |
+| `ALPHAVANTAGE_API_KEY` | key for `alphavantage`; set by the instance's maintainer in `.env`, never in the UI. Free key at alphavantage.co. Without it the provider reads the cache only and logs one error at start |
 | `ALPHAVANTAGE_DAILY_CALLS` | calls a day (default 25, the free limit; 0 reads the cache only, used by the e2e server) |
-| `MARKET_CACHE_FILE` | market data cache, default `.cache/market.json`; the `marketcache` volume in compose. A fresh cache fills within minutes for prices and within a day or two for overviews |
+| `MARKET_CACHE_FILE` | market data cache, default `.cache/market.json`; the `marketcache` volume in compose. A fresh cache fills within about a day and a half for prices and two weeks for overviews on a free key |
 | `ADDRESS_HEADER`, `XFF_DEPTH` | behind a reverse proxy: `X-Forwarded-For` and the number of proxies, so rate limits see the client's address instead of the proxy's (adapter-node options; commented out in `compose.yaml`). Set them only when the app is reachable through the proxy alone |
 | `POSTGRES_PASSWORD` | compose only; defaults to `leyden`. Set it (e.g. in `.env`, URL-safe characters) before the first start on a real server |
 
@@ -296,14 +334,14 @@ on "not production"; `npm start` and the Docker image set `NODE_ENV=production`.
 ## Commands
 
 - `npm run dev`: dev server. `npm run build && npm start`: production server on port 3000.
-- `npm run lint`: ESLint and svelte-check (fails on warnings).
-- `npm test`: Vitest unit tests (`src/**/*.test.ts`).
+- `npm run lint`: ESLint and svelte-check (fails on warnings), `scripts/` included.
+- `npm test`: Vitest unit tests (`src/**/*.test.ts`, `scripts/**/*.test.ts`).
 - `npx playwright test`: end-to-end tests in `tests/`, desktop and phone (Pixel 7).
   Uses the preinstalled browser; `@playwright/test` is pinned to match it.
-  Starts three servers: one on `PW_PORT` (default 4173) with `NODE_ENV=test` and
+  Starts four servers: one on `PW_PORT` (default 4173) with `NODE_ENV=test` and
   `DATABASE_URL=$TEST_DATABASE_URL`, one on `PW_PORT + 1` without a database,
   one on `PW_PORT + 2` whose database is unreachable (closed port), and one on
-  `PW_PORT + 3` with the Alpha Vantage provider reading `tests/fixtures/alphavantage-cache.json` (made-up figures, no calls).
+  `PW_PORT + 3` with the Alpha Vantage provider, without a key, reading `tests/fixtures/alphavantage-cache.json` (made-up figures, no calls).
   Without `TEST_DATABASE_URL` the account specs are skipped. A throwaway database:
   `docker run -d --rm --name leyden-test-db -p 55432:5432 -e POSTGRES_PASSWORD=leyden postgres:17-alpine`,
   then `TEST_DATABASE_URL=postgres://postgres:leyden@localhost:55432/postgres npx playwright test`.
@@ -311,7 +349,7 @@ on "not production"; `npm start` and the Docker image set `NODE_ENV=production`.
   last sign-in link (404 otherwise); the specs use it instead of reading mail.
 - `npm run seed:dev`: dev only. Adds 24 `dev_seed_*` accounts (needs `DATABASE_URL`,
   refuses `NODE_ENV=production`); `npm run seed:dev -- --remove` deletes them.
-- `npm run fetch-data`: refreshes `data/*.csv` from IRENA, Ember, ECB, World Bank and the fund issuers. Review the diff before committing.
+- `npm run fetch-data`: refreshes `data/*.csv` from IRENA, Ember, ECB, World Bank and the fund issuers. Review the diff before committing. Both fetch scripts stop on an HTTP error or too few rows rather than write a partial CSV.
 - `npm run fetch-funds`: refreshes only the fund holdings and country files (iShares CSV, Invesco JSON). It prints each matched holding for review.
 - `data/company-capacity.csv` is edited by hand: quote the figure from the company's own report, add the document to `sources.csv`, and say in `note` what the figure includes. `data/company-countries.csv` likewise, only where the report names countries (regions such as "EMEA" are not split).
 - `docker compose up`: builds and serves the app on port 3000 (`PORT` to change)

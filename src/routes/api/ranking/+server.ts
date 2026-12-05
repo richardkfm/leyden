@@ -2,14 +2,16 @@
 import { json } from '@sveltejs/kit';
 import { accountsEnabled } from '#lib/server/db/index.ts';
 import { logError } from '#lib/server/errorlog.ts';
+import { NO_STORE, refuse } from '#lib/server/http.ts';
 import { publicRanking } from '#lib/server/ranking.ts';
+import { NOT_SET_UP } from '#lib/site.ts';
 
 export async function GET() {
-	if (!accountsEnabled) return json({ error: 'Accounts are not set up on this server.' }, { status: 503 });
+	if (!accountsEnabled) return refuse(503, NOT_SET_UP);
 	try {
-		return json({ entries: await publicRanking() }, { headers: { 'cache-control': 'no-store' } });
+		return json({ entries: await publicRanking() }, { headers: NO_STORE });
 	} catch (e) {
 		logError('[ranking] unavailable', e);
-		return json({ error: 'Ranking unavailable.' }, { status: 503, headers: { 'cache-control': 'no-store' } });
+		return refuse(503, 'Ranking unavailable.');
 	}
 }

@@ -1,8 +1,10 @@
 // Alpha Vantage (free key: 25 calls a day, 5 a minute). Pages never wait for the API: they read a cache on disk,
-// and a background refresher spends the daily budget on the stalest entries, one call at a time.
+// and a background refresher spends the daily budget, spread over the day, on the stalest entries, one call at a time.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Company } from '#lib/data.ts';
+import { shiftDays } from '#lib/domain/dates.ts';
+import { convert } from '#lib/domain/lookthrough.ts';
 import type { CompanySnapshot, Consensus, PricePoint } from '#lib/market.ts';
 import type { CapacityPart, MarketDataProvider } from './provider.ts';
 
@@ -122,14 +124,24 @@ export interface CacheFile {
 	calls: number;
 	weekly: Record<string, Entry<PricePoint[]>>;
 	overview: Record<string, Entry<Overview>>;
+	/** Calls that failed (HTTP error, timeout, unreadable body), by "kind symbol": when last, and how many in a row. */
+	failed?: Record<string, { at: string; count: number }>;
 }
 
 const HOUR = 3_600_000;
-/** Prices are refreshed daily, overviews (market value, analysts) weekly, symbols without data weekly. */
+/** After a failed call a job waits 1 hour, doubling with each further failure, up to a day. */
+const backoff = (failures: number) => Math.min(2 ** (failures - 1), 24) * HOUR;
+const DAY = 24 * HOUR;
+/**
+ * Prices are due daily, overviews (market value, analysts) and symbols without data weekly. When the budget cannot keep
+ * up, the job most late relative to its age goes first, so all ages stretch by about the same factor: on a free key
+ * (25 calls) with 27 symbols, prices are refreshed about every 30 hours and overviews about every 10 days (see the
+ * simulation in the tests).
+ */
 const MAX_AGE = {
 	weekly: 20 * HOUR,
-	overview: 7 * 24 * HOUR,
-	missing: 7 * 24 * HOUR
+	overview: 7 * DAY,
+	missing: 7 * DAY
 };
 
 export interface Options {
@@ -169,6 +181,10 @@ export class AlphaVantageProvider implements MarketDataProvider {
 		this.cache = this.load();
 	}
 
+	covers(c: Company): boolean {
+		return symbolFor(c) !== null;
+	}
+
 	private load(): CacheFile {
 		try {
 			const c = JSON.parse(readFileSync(this.opts.cacheFile, 'utf8')) as CacheFile;
@@ -199,8 +215,8 @@ export class AlphaVantageProvider implements MarketDataProvider {
 		this.timer = null;
 	}
 
-	/** The stalest due entry: anything never fetched first, prices before overviews. */
-	nextJob(): { kind: 'weekly' | 'overview'; symbol: string } | null {
+	/** The latest due entry relative to its age: anything never fetched first, prices before overviews. Failed jobs wait for their backoff. */
+	nextJob(): { kind: 'weekly' | 'overview'; symbol: string; overdue: number } | null {
 		const now = this.now().getTime();
 		let best: {
 			kind: 'weekly' | 'overview';
@@ -211,12 +227,14 @@ export class AlphaVantageProvider implements MarketDataProvider {
 			for (const c of this.companies) {
 				const symbol = symbolFor(c);
 				if (!symbol) continue;
+				const failed = this.cache.failed?.[`${kind} ${symbol}`];
+				if (failed && now < Date.parse(failed.at) + backoff(failed.count)) continue;
 				const e = this.cache[kind][symbol];
-				const overdue = e ? now - Date.parse(e.at) - (e.data ? MAX_AGE[kind] : MAX_AGE.missing) : Infinity;
+				const overdue = e ? (now - Date.parse(e.at)) / (e.data ? MAX_AGE[kind] : MAX_AGE.missing) - 1 : Infinity;
 				if (overdue >= 0 && (!best || overdue > best.overdue)) best = { kind, symbol, overdue };
 			}
 		}
-		return best && { kind: best.kind, symbol: best.symbol };
+		return best;
 	}
 
 	/** Makes one API call if the daily budget allows and something is due. Returns whether it called. */
@@ -224,25 +242,42 @@ export class AlphaVantageProvider implements MarketDataProvider {
 		if (this.busy) return false;
 		const today = this.now().toISOString().slice(0, 10);
 		if (this.cache.day !== today) this.cache = { ...this.cache, day: today, calls: 0 };
-		if (this.cache.calls >= (this.opts.dailyCalls ?? 25)) return false;
+		const budget = this.opts.dailyCalls ?? 25;
+		if (this.cache.calls >= budget) return false;
 		const job = this.nextJob();
 		if (!job) return false;
+		// Calls are spread over the day, so a symbol skipped at one refresh is not left waiting until the next midnight.
+		// Entries never fetched may use the whole budget at once, so a fresh cache fills within minutes.
+		const dayPassed = (this.now().getTime() - Date.parse(today)) / DAY;
+		if (job.overdue !== Infinity && this.cache.calls >= Math.ceil(budget * dayPassed)) return false;
 		this.busy = true;
+		const key = `${job.kind} ${job.symbol}`;
 		try {
 			const fn = job.kind === 'weekly' ? 'TIME_SERIES_WEEKLY' : 'OVERVIEW';
 			const url = `https://www.alphavantage.co/query?function=${fn}&symbol=${encodeURIComponent(job.symbol)}&apikey=${encodeURIComponent(this.opts.apiKey)}`;
+			let res: Response;
+			try {
+				res = await this.fetch(url, { signal: AbortSignal.timeout(20_000) });
+			} catch (e) {
+				// A network error never reached the API and costs no call; a timeout may have.
+				if (e instanceof Error && e.name === 'TimeoutError') this.cache.calls++;
+				throw e;
+			}
 			this.cache.calls++;
-			const res = await this.fetch(url, {
-				signal: AbortSignal.timeout(20_000)
-			});
 			if (!res.ok) throw new Error(`Alpha Vantage: HTTP ${res.status}`);
 			const json: unknown = await res.json();
 			const at = this.now().toISOString();
 			if (job.kind === 'weekly') this.cache.weekly[job.symbol] = { at, data: parseWeekly(json) };
 			else this.cache.overview[job.symbol] = { at, data: parseOverview(json) };
+			delete this.cache.failed?.[key];
 			return true;
 		} catch (e) {
 			if (e instanceof LimitReached) this.cache.calls = Infinity;
+			else {
+				// Without this the same failing job would stay the most overdue and use up the whole budget.
+				const count = (this.cache.failed?.[key]?.count ?? 0) + 1;
+				this.cache.failed = { ...this.cache.failed, [key]: { at: this.now().toISOString(), count } };
+			}
 			// The key never appears in messages: errors name the function and symbol only.
 			this.log(`Alpha Vantage ${job.kind} ${job.symbol}: ${e instanceof Error ? e.message : String(e)}`);
 			return true;
@@ -266,22 +301,29 @@ export class AlphaVantageProvider implements MarketDataProvider {
 	async history(c: Company, tradingDays: number): Promise<PricePoint[]> {
 		const points = this.weekly(c);
 		if (!points.length) return [];
-		const last = Date.parse(points[points.length - 1].date + 'T00:00:00Z');
 		// A few extra days so the first week of the range is included.
-		const from = new Date(last - (Math.ceil((tradingDays * 7) / 5) + 7) * 24 * HOUR).toISOString().slice(0, 10);
+		const from = shiftDays(points[points.length - 1].date, -(Math.ceil((tradingDays * 7) / 5) + 7));
 		return points.filter((p) => p.date >= from);
+	}
+
+	/** In billions of US dollars, one decimal; null without an exchange rate for the currency. */
+	private usdBn(amount: number, currency: string): number | null {
+		try {
+			return Math.round(convert(amount, currency, 'USD', this.opts.perEur) / 1e8) / 10;
+		} catch {
+			return null;
+		}
 	}
 
 	async snapshot(c: Company): Promise<CompanySnapshot | null> {
 		const points = this.weekly(c);
 		if (!points.length) return null;
 		const last = points[points.length - 1];
-		const yearAgo = new Date(Date.parse(last.date + 'T00:00:00Z') - 365 * 24 * HOUR).toISOString().slice(0, 10);
+		const yearAgo = shiftDays(last.date, -365);
 		const before = points.filter((p) => p.date <= yearAgo);
 		const symbol = symbolFor(c)!;
 		const ov = this.cache.overview[symbol]?.data ?? null;
-		const rate = ov && this.opts.perEur[ov.currency] && this.opts.perEur.USD;
-		const capUsdBn = ov?.marketCap && rate ? Math.round(((ov.marketCap / this.opts.perEur[ov.currency]) * this.opts.perEur.USD) / 1e8) / 10 : null;
+		const capUsdBn = ov?.marketCap ? this.usdBn(ov.marketCap, ov.currency) : null;
 		return {
 			ticker: c.ticker,
 			currency: c.currency,

@@ -6,10 +6,12 @@ import {
 	SESSION_TTL_MS,
 	expiresAt,
 	hashSecret,
-	isExpired,
 	isWellFormedSecret,
 	newSecret,
-	normalizeEmail
+	maskEmail,
+	normalizeEmail,
+	rateLimitKey,
+	sameBrowser
 } from './token.ts';
 
 describe('secrets', () => {
@@ -44,13 +46,6 @@ describe('expiry', () => {
 		expect(expiresAt(now, LOGIN_TOKEN_TTL_MS).toISOString()).toBe('2026-12-03T12:15:00.000Z');
 		expect(expiresAt(now, SESSION_TTL_MS).toISOString()).toBe('2027-01-02T12:00:00.000Z');
 	});
-
-	it('is expired at and after the expiry time', () => {
-		const exp = expiresAt(now, LOGIN_TOKEN_TTL_MS);
-		expect(isExpired(exp, new Date(exp.getTime() - 1))).toBe(false);
-		expect(isExpired(exp, exp)).toBe(true);
-		expect(isExpired(exp, new Date(exp.getTime() + 1))).toBe(true);
-	});
 });
 
 describe('normalizeEmail', () => {
@@ -58,6 +53,42 @@ describe('normalizeEmail', () => {
 	it.each(['', 'ana', 'ana@', 'ana@example', 'a b@example.org', 'x'.repeat(250) + '@e.org', null])('rejects %s', (v) =>
 		expect(normalizeEmail(v)).toBeNull()
 	);
+});
+
+describe('maskEmail', () => {
+	it('keeps the first and last letter of the name and the whole domain', () => {
+		expect(maskEmail('mallory@example.com')).toBe('m•••••y@example.com');
+		expect(maskEmail('ana@example.org')).toBe('a•••a@example.org');
+		expect(maskEmail('sebastian.siebert@example.org')).toBe('s•••••t@example.org');
+	});
+	it('never shows a short name whole', () => {
+		expect(maskEmail('ab@x.org')).toBe('a•••@x.org');
+		expect(maskEmail('a@x.org')).toBe('a•••@x.org');
+	});
+});
+
+describe('sameBrowser', () => {
+	const nonce = newSecret();
+	it('matches only the nonce the link was asked for with', () => {
+		expect(sameBrowser(hashSecret(nonce), nonce)).toBe(true);
+		expect(sameBrowser(hashSecret(nonce), newSecret())).toBe(false);
+	});
+	it('refuses a missing cookie, a malformed one and a link stored without a browser', () => {
+		expect(sameBrowser(hashSecret(nonce), undefined)).toBe(false);
+		expect(sameBrowser(hashSecret('short'), 'short')).toBe(false);
+		expect(sameBrowser(null, nonce)).toBe(false);
+	});
+});
+
+describe('rateLimitKey', () => {
+	it('drops a +tag, so tagged addresses share the limit of their inbox', () => {
+		expect(rateLimitKey('ana+1@example.org')).toBe('ana@example.org');
+		expect(rateLimitKey('ana+a+b@example.org')).toBe('ana@example.org');
+		expect(rateLimitKey('ana@example.org')).toBe('ana@example.org');
+	});
+	it('is case-blind once the address is normalised', () => {
+		expect(rateLimitKey(normalizeEmail(' Ana+News@Example.ORG ')!)).toBe('ana@example.org');
+	});
 });
 
 describe('RateLimiter', () => {

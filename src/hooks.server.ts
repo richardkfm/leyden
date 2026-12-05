@@ -23,11 +23,12 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (!warnedOrigin && localOriginServedElsewhere(process.env['ORIGIN'], event.request.headers.get('host'))) {
 		warnedOrigin = true;
 		console.warn(
-			`[config] ORIGIN is ${process.env['ORIGIN']}, but requests arrive under another host name. ` +
+			`[config] ORIGIN is ${process.env['ORIGIN']}, but requests arrive under another host name or port. ` +
 				'Sign-in links and CSRF checks use ORIGIN: set it to the public URL of this site.'
 		);
 	}
 	event.locals.user = null;
+	event.locals.accountUnreachable = false;
 	const secret = event.cookies.get(SESSION_COOKIE);
 	if (accountsEnabled && secret) {
 		try {
@@ -35,6 +36,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 			if (!event.locals.user) clearSessionCookie(event.cookies);
 		} catch (e) {
 			logError('[auth] session lookup failed', e);
+			// The cookie stays: the session is likely fine once the database is back. Pages say so meanwhile.
+			event.locals.accountUnreachable = true;
 		}
 	}
 	const response = await resolve(event);

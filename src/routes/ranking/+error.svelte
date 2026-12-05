@@ -7,7 +7,7 @@
 
 <div class="page">
 	<p class="kicker">Ranking</p>
-	<h1 class="serif page-title">Most clean watts per €1,000 invested</h1>
+	<h1 class="serif page-title">Most owned clean watts per €1,000 invested</h1>
 	{#if page.status === 503}
 		<p class="lede" role="alert" data-testid="ranking-unavailable">
 			Ranking unavailable. The database cannot be reached right now; try again in a few minutes.

@@ -1,3 +1,5 @@
+import { fixed, signedPct } from '../format.ts';
+
 export type LensKey = 'built' | 'added' | 'planned' | 'batteries' | 'demand' | 'gap';
 export type Rgb = [number, number, number];
 
@@ -21,11 +23,18 @@ export const LENSES: Lens[] = [
 	{ key: 'gap', label: 'Gap', desc: 'Share of the national 2030 target still to be built, %', unit: '%', log: false, lo: [84, 44, 24], hi: [255, 156, 88] }
 ];
 
+export const LENS_KEYS: LensKey[] = LENSES.map((l) => l.key);
+const BY_KEY = Object.fromEntries(LENSES.map((l) => [l.key, l])) as Record<LensKey, Lens>;
+export const lensOf = (key: LensKey): Lens => BY_KEY[key];
+
 export const NO_DATA_FILL = '#2B3A4A';
+
+/** Log lenses give every value at or below this (GW), negative ones included, the lowest colour. */
+export const LOG_FLOOR = 0.1;
 
 /** Position of `v` between the domain ends, 0..1. Log lenses clamp tiny and negative values. */
 export function scale(v: number, min: number, max: number, log: boolean): number {
-	const f = (x: number) => (log ? Math.log10(Math.max(x, 0.1)) : x);
+	const f = (x: number) => (log ? Math.log10(Math.max(x, LOG_FLOOR)) : x);
 	const lo = f(min), hi = f(max);
 	if (hi === lo) return 1;
 	return Math.min(1, Math.max(0, (f(v) - lo) / (hi - lo)));
@@ -50,20 +59,13 @@ export function domain(values: number[], log: boolean): [number, number] {
 }
 
 export function formatValue(v: number, unit: Lens['unit']): string {
-	const fixed = (x: number, d: number) => {
-		const s = x.toFixed(d);
-		return Number(s) === 0 ? (0).toFixed(d) : s;
-	};
 	if (unit === 'GW') {
 		if (v === 0) return '0 GW';
 		const a = Math.abs(v);
 		const n = a >= 100 ? Math.round(v).toLocaleString('en-US') : a >= 10 ? fixed(v, 1) : a >= 1 ? fixed(v, 2) : fixed(v, 3);
 		return n + ' GW';
 	}
-	if (unit === '% a year') {
-		const s = fixed(v, Math.abs(v) < 0.1 ? 2 : 1);
-		return (Number(s) > 0 ? '+' : '') + s + '% a year';
-	}
+	if (unit === '% a year') return signedPct(v, Math.abs(v) < 0.1 ? 2 : 1) + ' a year';
 	return fixed(v, 0) + '%';
 }
 
@@ -72,8 +74,12 @@ export function describeLens(l: Lens, year: number | undefined): string {
 	return l.desc.replace('{y}', String(year)).replace('{p}', String(year - 1));
 }
 
-/** Legend end labels. Linear lenses are clipped to percentiles, so their ends say so. */
+/**
+ * Legend end labels. Linear lenses are clipped to percentiles, so their ends say so. Log lenses label the low end
+ * with the floor when the smallest value is below it, since everything up to the floor shares the lowest colour.
+ */
 export function legendEnds(dom: [number, number], l: Lens): [string, string] {
 	const lo = formatValue(dom[0], l.unit), hi = formatValue(dom[1], l.unit);
-	return l.log ? [lo, hi] : ['≤ ' + lo, '≥ ' + hi];
+	if (l.log) return [dom[0] < LOG_FLOOR ? `≤ ${LOG_FLOOR} ${l.unit}` : lo, hi];
+	return ['≤ ' + lo, '≥ ' + hi];
 }

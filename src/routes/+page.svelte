@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { replaceState } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
@@ -8,38 +8,60 @@
 	import PaceSection from '#lib/components/PaceSection.svelte';
 	import Ref from '#lib/components/Ref.svelte';
 	import SourceNote from '#lib/components/SourceNote.svelte';
+	import { METRIC_TEXT } from '#lib/domain/capacity.ts';
 	import { activeInCountry } from '#lib/domain/countrysplit.ts';
 	import { CAPACITY_METRICS } from '#lib/data.ts';
 	import { capacity } from '#lib/format.ts';
-	import { describeLens, domain, formatValue, legendEnds, LENSES, mix, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
+	import { describeLens, domain, formatValue, legendEnds, LENS_KEYS, LENSES, lensOf, mix, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
 	import { own } from '#lib/own.ts';
+	import { sourceHref } from '#lib/sources.ts';
 
 	let { data } = $props();
 
-	let lensKey: LensKey = $state('built');
-	// After a shallow replaceState, page.url keeps the address the page was loaded with and the
+	// After a shallow navigation, page.url keeps the address the page was loaded with and the
 	// address bar is in page.shallow.url; Back from another page restores it the same way.
-	// A string, so it only changes when the search parameter does, not on hash changes such as #pace.
+	// Strings, so they only change when a search parameter does, not on hash changes such as #pace.
 	const urlCountry = $derived((page.shallow?.url ?? page.url).searchParams.get('country'));
+	const urlLayer = $derived((page.shallow?.url ?? page.url).searchParams.get('layer'));
+	const isLens = (k: string | null): k is LensKey => LENS_KEYS.includes(k as LensKey);
+	let lensKey: LensKey = $state(untrack(() => (isLens(urlLayer) ? urlLayer : 'built')));
 	let selected = $state(untrack(() => (own(data.countries, urlCountry) ? urlCountry! : '156')));
-	// Links such as /?country=276#map (from a company page) select that country.
+	// A country picked in the server-rendered list before the page became interactive: hydration would reset the list
+	// to the server's choice, so it is read here, before the template runs, and applied once the page has mounted.
+	let early = typeof document === 'undefined' ? null : (document.querySelector<HTMLSelectElement>('#map select[name="country"]')?.value ?? null);
+	/** Records the country (when one was chosen) and the layer in the URL, replacing the entry, so a reload, Back or a shared link keeps them. */
+	function record(country: string | null, layer: LensKey) {
+		const q = [country && `country=${country}`, layer !== 'built' && `layer=${layer}`].filter(Boolean);
+		if ((q.length ? '?' + q.join('&') : '') === location.search) return;
+		// The path comes from resolve(); only the in-page anchor (#pace) is kept from the current address.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		goto((q.length ? resolve(`/?${q.join('&')}`) : resolve('/')) + location.hash, { shallow: true, replace: true, state: page.state });
+	}
+	// Links such as /?country=276&layer=added#map (from a company page, or shared) select that country and layer.
 	$effect(() => {
-		const c = urlCountry;
-		if (c && own(data.countries, c)) untrack(() => (selected = c));
-		// An unknown code would leave a shared link claiming a country the page does not show.
-		else if (c !== null)
-			// The path comes from resolve(); only the in-page anchor (#pace) is kept from the current address.
-			// eslint-disable-next-line svelte/no-navigation-without-resolve
-			untrack(() => replaceState(resolve('/') + location.hash, page.state));
+		const c = urlCountry, l = urlLayer;
+		untrack(() => {
+			const pick = early;
+			early = null;
+			if (pick !== selected && own(data.countries, pick)) return choose(pick!);
+			const knownCountry = !!own(data.countries, c);
+			if (knownCountry) selected = c!;
+			if (isLens(l)) lensKey = l;
+			// An unknown code would leave a shared link claiming a country or layer the page does not show.
+			if ((c !== null && !knownCountry) || (l !== null && !isLens(l))) record(knownCountry ? c : null, isLens(l) ? l : 'built');
+		});
 	});
-	/** Selects a country and records it in the URL (replacing the entry), so a reload or shared link keeps it. */
 	function choose(id: string) {
 		if (!own(data.countries, id)) return;
 		selected = id;
-		if (urlCountry !== id) replaceState(resolve(`/?country=${id}${location.hash}`), page.state);
+		record(id, lensKey);
+	}
+	function chooseLayer(k: LensKey) {
+		lensKey = k;
+		record(own(data.countries, urlCountry) ? urlCountry : null, k);
 	}
 
-	const lens = $derived(LENSES.find((l) => l.key === lensKey)!);
+	const lens = $derived(lensOf(lensKey));
 	const all = $derived(Object.values(data.countries));
 	const srcNum = (id: string) => data.sources.find((s) => s.id === id)?.n;
 
@@ -89,47 +111,76 @@
 	);
 	const activeHere = $derived(activeInCountry(data.companies, data.countryFigures, selected));
 	const hereSources = $derived(activeHere.flatMap((a) => (a.figure ? [a.figure.sourceId] : [])));
-	const FIGURE_WORDS = { owned_gw: 'owned', shipped_gw_per_year: 'shipped a year', pipeline_gw: 'pipeline', storage_gwh_per_year: 'storage a year' } as const;
-	// Enough chips to show every company with a figure here; the rest fold away so a long list leaves no empty column beside the globe.
-	const SHOWN = $derived(Math.max(8, activeHere.filter((a) => a.figure).length));
+	// Up to 8 chips show; a longer list shows 6 and folds the rest, so the hero stays about as tall as the globe.
+	const shown = $derived(activeHere.length > 8 ? 6 : 8);
 	const options = $derived([...all].sort((a, b) => a.name.localeCompare(b.name)));
 
 	const layerSources = $derived(
 		[...new Set(all.flatMap((c) => c.values[lensKey]?.sourceId ?? []))]
-			.map((id) => data.sources.find((s) => s.id === id)!)
-			.filter(Boolean)
+			.flatMap((id) => data.sources.find((s) => s.id === id) ?? [])
 	);
 	const builtTw = $derived(data.world.built.value.toFixed(2));
 	const targetTw = $derived(data.world.target.value);
 	const targetYear = $derived(data.world.target.year);
-	const srcHref = (n: number | undefined) => `${resolve('/sources')}#src-${n}`;
 </script>
 
 <div class="page">
 
 	<section id="map" aria-labelledby="hero-title">
-		<div class="copy">
+		<div class="head">
 			<p class="kicker" style:color="var(--accent)">The {targetYear} target</p>
 			<h1 id="hero-title" class="serif">
 				The world built {builtTw} terawatts of renewables. It needs {targetTw} by {targetYear}.<Ref n={[srcNum(data.world.built.sourceId), srcNum(data.world.target.sourceId)]} />
 			</h1>
-			<p class="lede">
-				Spin the globe to see where demand is rising, what is built and what was added last year. Select a country for details.
+			<p class="lede" data-testid="hero-lede">
+				Leyden shows where renewable power is built, which <a href={resolve('/companies')}>listed companies</a> build it, and how much of it
+				<a href={resolve('/portfolio')}>your portfolio</a> owns.
+				<span class="label-long">Turn the globe to see where demand is rising, what is built and what was added last year; select a country for details.</span>
+				<span class="label-short">Select a country below for its figures.</span>
 			</p>
-			<div class="lenses js-only" role="group" aria-label="Map layer">
+		</div>
+
+		<div class="visual">
+			<noscript>
+				<p class="no-js">The globe, its map layers and the growth slider need JavaScript. The country figures, the charts with their tables and the sources work without it.</p>
+			</noscript>
+			<Globe {fillFor} {describe} {nameFor} {selected} faceSelected={untrack(() => !!own(data.countries, urlCountry))} onselect={choose} />
+			<!-- Names the country a tap chose, under the globe on phones, where the panel is out of sight; announced to screen readers everywhere. -->
+			<p class="caption js-only" aria-live="polite" data-testid="globe-caption">{country ? `${country.name} · ${describe(selected)}` : ''}</p>
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- sourceHref() resolves -->
+			<p class="fine note" data-testid="layer-source">
+				<span class="js-only">Drag to turn.</span> Map: <a href={sourceHref(srcNum('natural-earth'))}>Natural Earth [{srcNum('natural-earth')}]</a>.
+				{#if layerSources.length}
+					Layer data: {#each layerSources as s, i (s.id)}{i ? ', ' : ''}<a href={sourceHref(s.n)}>{s.publisher} [{s.n}]</a>{/each}
+				{:else}
+					No layer data.
+				{/if}
+			</p>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		</div>
+
+		<div class="controls">
+			<!-- A plain GET form, so a layer pressed before the page is interactive still loads that layer. -->
+			<form method="get" class="lenses js-only" role="group" aria-label="Map layer">
+				{#if own(data.countries, urlCountry)}<input type="hidden" name="country" value={urlCountry} />{/if}
 				{#each lensButtons as l (l.key)}
 					<button
 						class="btn"
 						class:on={l.key === lensKey}
 						class:empty={l.empty}
 						aria-pressed={l.key === lensKey}
-						onclick={() => (lensKey = l.key)}
+						name="layer"
+						value={l.key}
+						onclick={(e) => {
+							e.preventDefault();
+							chooseLayer(l.key);
+						}}
 					>
 						{l.label}
 						{#if l.empty}<span class="nd">No data yet</span>{/if}
 					</button>
 				{/each}
-			</div>
+			</form>
 			<div class="legend" data-testid="legend">
 				<p class="meta strong">{lensDesc}</p>
 				{#if hasData}
@@ -144,12 +195,13 @@
 				<div class="panel-head">
 					<h2 class="serif" data-testid="selected-name">{country?.name ?? 'No data'}</h2>
 					<!-- A plain GET form, so the country list also works without JavaScript. -->
-					<form method="get" class="pick" data-sveltekit-keepfocus data-sveltekit-noscroll>
+					<form method="get" class="pick" data-sveltekit-reset="false" data-sveltekit-replacestate>
 						<select name="country" value={selected} aria-label="Choose a country" onchange={(e) => choose(e.currentTarget.value)}>
 							{#each options as c (c.isoNum)}
 								<option value={c.isoNum}>{c.name}</option>
 							{/each}
 						</select>
+						{#if lensKey !== 'built'}<input type="hidden" name="layer" value={lensKey} />{/if}
 						<noscript><button class="btn" type="submit">Show</button></noscript>
 					</form>
 				</div>
@@ -164,47 +216,33 @@
 			</div>
 		</div>
 
-		<!-- Outside .copy so that on phones it sits below the globe and a change in its height never moves the globe. -->
+		<!-- Its own grid area, so a change in its height never moves the globe. -->
 		<div class="hair chips" data-testid="active-here">
-			<span class="kicker">Listed companies active here</span>
+			<h3 class="kicker">Listed companies active in {country?.name ?? 'this country'}</h3>
 			{#snippet chip({ company: c, figure: f }: (typeof activeHere)[number])}
-				<a class="chip" href={resolve('/companies/[ticker]', { ticker: c.ticker })}>{c.name}{#if f}<span class="fig">{` ${capacity(f.value)} ${CAPACITY_METRICS[f.metric]} ${FIGURE_WORDS[f.metric]}`}</span>{/if}</a>
+				<a class="chip" href={resolve('/companies/[ticker]', { ticker: c.ticker })}>{c.name}{#if f}<span class="fig">{` ${capacity(f.value, CAPACITY_METRICS[f.metric])} ${METRIC_TEXT[f.metric].short}`}</span>{/if}</a>
 			{/snippet}
-			{#each activeHere.slice(0, SHOWN) as a (a.company.ticker)}
+			{#each activeHere.slice(0, shown) as a (a.company.ticker)}
 				{@render chip(a)}
 			{:else}
 				<span class="meta">None of the companies Leyden lists.</span>
 			{/each}
-			{#if activeHere.length > SHOWN}
+			{#if activeHere.length > shown}
 				<details class="more">
-					<summary class="chip">{activeHere.length - SHOWN} more companies</summary>
+					<summary class="chip">{activeHere.length - shown} more companies</summary>
 					<div class="more-chips">
-						{#each activeHere.slice(SHOWN) as a (a.company.ticker)}
+						{#each activeHere.slice(shown) as a (a.company.ticker)}
 							{@render chip(a)}
 						{/each}
 					</div>
 				</details>
 			{/if}
+			{#if activeHere.length && country}
+				<a class="all" href={resolve(`/companies?country=${selected}`)} data-testid="companies-here">All companies active in {country.name}, with prices →</a>
+			{/if}
 			{#if hereSources.length}
 				<div class="here-note"><SourceNote sources={data.sources} ids={hereSources} lead="Figures in this country as each company's own report splits them; the date of each is on the company's page." /></div>
 			{/if}
-		</div>
-
-		<div class="visual">
-			<noscript>
-				<p class="no-js">The globe, its map layers and the growth slider need JavaScript. The country figures, the charts with their tables and the sources work without it.</p>
-			</noscript>
-			<Globe {fillFor} {describe} {nameFor} {selected} faceSelected={untrack(() => !!own(data.countries, urlCountry))} onselect={choose} />
-			<!-- eslint-disable svelte/no-navigation-without-resolve -- srcHref() resolves -->
-			<p class="fine note" data-testid="layer-source">
-				<span class="js-only">Drag to turn.</span> Map: <a href={srcHref(srcNum('natural-earth'))}>Natural Earth [{srcNum('natural-earth')}]</a>.
-				{#if layerSources.length}
-					Layer data: {#each layerSources as s, i (s.id)}{i ? ', ' : ''}<a href={srcHref(s.n)}>{s.publisher} [{s.n}]</a>{/each}
-				{:else}
-					No layer data.
-				{/if}
-			</p>
-			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		</div>
 	</section>
 
@@ -223,9 +261,10 @@
 	#map {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-		grid-template-areas: 'copy visual' 'chips visual';
-		grid-template-rows: auto 1fr;
-		gap: 12px 48px;
+		/* The chips sit under the globe, so both columns end close together. */
+		grid-template-areas: 'head visual' 'controls visual' 'controls chips';
+		grid-template-rows: auto auto 1fr;
+		gap: 16px 48px;
 		align-items: start;
 		background: var(--night);
 		color: var(--night-ink);
@@ -247,26 +286,56 @@
 	#map .rule {
 		border-color: var(--night-rule);
 	}
-	#map a {
+	#map a,
+	#map :global(.source-note a) {
 		color: var(--night-link);
 	}
-	.copy {
-		grid-area: copy;
+	/* SourceNote's own styles are scoped to it, so its note on the dark ground is set here. */
+	#map :global(.source-note) {
+		color: var(--night-muted);
+	}
+	.head,
+	.controls {
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
 	}
+	.head {
+		grid-area: head;
+	}
+	.controls {
+		grid-area: controls;
+	}
 	.visual {
 		grid-area: visual;
 		min-width: 0;
+		position: relative;
 	}
+	/* Phones: the headline, then the globe in the first screen, then its controls and the country, then the companies. */
 	@media (max-width: 879px) {
 		#map {
 			grid-template-columns: minmax(0, 1fr);
-			grid-template-areas: 'copy' 'visual' 'chips';
+			grid-template-areas: 'head' 'visual' 'controls' 'chips';
 			grid-template-rows: auto;
 			row-gap: 24px;
+		}
+	}
+	.caption {
+		text-align: center;
+		font-size: var(--t-sm);
+		font-weight: 600;
+		min-height: 1.45em;
+	}
+	/* Beside the globe the country panel shows the same, so there the caption is for screen readers only. */
+	@media (min-width: 880px) {
+		.caption {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
 		}
 	}
 	@media (max-width: 480px) {
@@ -403,6 +472,18 @@
 	.chips .kicker,
 	.here-note {
 		flex-basis: 100%;
+	}
+	.chips h3 {
+		font-family: var(--sans);
+	}
+	.all {
+		flex-basis: 100%;
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		width: fit-content;
+		font-size: var(--t-sm);
+		font-weight: 600;
 	}
 	.chip .fig {
 		font-weight: 400;

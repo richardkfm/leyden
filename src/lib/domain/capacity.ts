@@ -1,11 +1,14 @@
 // Turns sourced company figures (data/company-capacity.csv) and fund holdings files into the figures
-// look-through uses. Pure, so the open rule about makers lives in one place.
+// look-through uses. Pure, so the rule of which figure counts for which kind of company lives in one place.
 import type { CapacityFigure, CapacityMetric, Company, FundData, Group } from '../data.ts';
 import type { FundLookThrough, RegionKey } from '../market.ts';
-import { AREAS, REGIONS, regionOf, type Area } from './lookthrough.ts';
+import { AREAS, REGIONS, regionOf, type Area } from './areas.ts';
 
 export interface CompanyCapacity {
-	/** Null: no sourced figure. 0: does not apply to this kind of company. */
+	/**
+	 * The company's capacity figure, as builtMetric(group) says: owned GW for builders and owners, GW shipped a year
+	 * for makers. Null: no sourced figure. 0: does not apply to this kind of company.
+	 */
 	builtGw: number | null;
 	pipelineGw: number | null;
 	storageGwhPerYear: number | null;
@@ -14,8 +17,9 @@ export interface CompanyCapacity {
 }
 
 /**
- * Which reported figure counts as "capacity built" by group. Owners count capacity they own; makers count what
- * they ship in a year. That makers' rule is an open decision (it double-counts with owners); change it here.
+ * Which reported figure is a company's capacity figure, by group. Owners report capacity they own (GW standing);
+ * makers report what they ship in a year (GW a year). The two are different measures and are never added together:
+ * look-through shows them apart, and the ranking and the per-person benchmark use owned capacity only.
  */
 const BUILT: Record<Group, CapacityMetric | null> = {
 	own: 'owned_gw',
@@ -28,7 +32,26 @@ const BUILT: Record<Group, CapacityMetric | null> = {
 /** Storage makers ship storage, not generation, and the grid group builds neither, so those figures are 0. */
 const STORAGE: Record<Group, boolean> = { own: false, sol: true, win: false, sto: true, grid: false, fund: false };
 
-/** The figure that best says what a company of this group builds: what counts as built, else its storage. */
+/** The capacity figure of a company of this group (see BUILT), or null when it has none. */
+export function builtMetric(group: Group): CapacityMetric | null {
+	return BUILT[group];
+}
+
+/** Whether a group's capacity figure is capacity it owns or what it ships in a year. */
+export function builtKind(group: Group): 'owned' | 'shipped' | null {
+	const m = BUILT[group];
+	return m === 'owned_gw' ? 'owned' : m ? 'shipped' : null;
+}
+
+/** How each figure is named: a label for a fact list, a short word after a value, a caption for a split by country. */
+export const METRIC_TEXT: Record<CapacityMetric, { label: string; short: string; caption: (when: string) => string }> = {
+	owned_gw: { label: 'Clean capacity owned', short: 'owned', caption: (w) => `Clean capacity owned on ${w}, by country` },
+	shipped_gw_per_year: { label: 'Shipped a year', short: 'shipped a year', caption: (w) => `Shipped in the year to ${w}, by country` },
+	pipeline_gw: { label: 'Pipeline or backlog', short: 'pipeline', caption: (w) => `Pipeline or backlog on ${w}, by country` },
+	storage_gwh_per_year: { label: 'Storage a year', short: 'storage a year', caption: (w) => `Storage shipped in the year to ${w}, by country` }
+};
+
+/** The figure that best says what a company of this group builds: its capacity figure, else its storage. */
 export function headlineMetric(group: Group): CapacityMetric | null {
 	return BUILT[group] ?? (STORAGE[group] ? 'storage_gwh_per_year' : null);
 }
@@ -69,7 +92,6 @@ export function fundLookThrough(fund: FundData, companies: Record<string, Compan
 		holdings: fund.holdings.map((h) => ({ ...h })),
 		mix: Object.fromEntries(AREAS.filter((a) => mix[a]).map((a) => [a, mix[a]!])),
 		regions: Object.fromEntries(REGIONS.filter((r) => regions[r]).map((r) => [r, regions[r]!])),
-		asOf: fund.asOf,
-		sourceId: fund.sourceId
+		source: { asOf: fund.asOf, id: fund.sourceId }
 	};
 }
