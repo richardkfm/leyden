@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CapacityFigure, Company, FundData } from '../data.ts';
-import { builtKind, builtMetric, companyCapacity, fundLookThrough, METRIC_TEXT } from './capacity.ts';
+import { builtKind, builtMetric, companyCapacity, fundLookThrough, headlineMetric, METRIC_TEXT } from './capacity.ts';
 
 const co = (ticker: string, group: Company['group']): Company => ({ ticker, name: ticker, exchange: 'X', currency: 'USD', group, role: '', countries: ['840'], sourceId: 's' });
 const fig = (value: number, sourceId = 'r'): CapacityFigure => ({ value, asOf: '2025-12-31', sourceId, note: '' });
@@ -66,5 +66,16 @@ describe('fundLookThrough', () => {
 	});
 	it('keeps the date and source', () => {
 		expect(fundLookThrough(fund, companies)).toMatchObject({ source: { asOf: '2026-12-02', id: 'f' }, holdings: fund.holdings });
+	});
+});
+
+describe('headlineMetric', () => {
+	it("is a group's capacity figure, else its storage, else none", () => {
+		expect(headlineMetric('own')).toBe('owned_gw');
+		expect(headlineMetric('sol')).toBe('shipped_gw_per_year');
+		expect(headlineMetric('win')).toBe('shipped_gw_per_year');
+		expect(headlineMetric('sto')).toBe('storage_gwh_per_year');
+		expect(headlineMetric('grid')).toBeNull();
+		expect(headlineMetric('fund')).toBeNull();
 	});
 });
