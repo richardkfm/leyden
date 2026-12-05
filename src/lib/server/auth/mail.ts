@@ -2,12 +2,7 @@
 // log so a developer can sign in locally.
 import { MAIL_FROM, SMTP_URL } from '$app/env/private';
 import nodemailer, { type Transporter } from 'nodemailer';
-import { isDevOrTest } from './mode.ts';
-
-/** Read at runtime on purpose, so a build does not freeze it. */
-export function nodeEnv(): string {
-	return process.env['NODE_ENV'] ?? 'development';
-}
+import { isDevOrTest, isTest } from './mode.ts';
 
 let transport: Transporter | null = null;
 
@@ -15,7 +10,7 @@ let transport: Transporter | null = null;
 export const testLinks = new Map<string, string>();
 
 export async function sendLoginLink(email: string, link: string): Promise<void> {
-	if (nodeEnv() === 'test') testLinks.set(email, link);
+	if (isTest()) testLinks.set(email, link);
 	if (!SMTP_URL) {
 		if (isDevOrTest()) {
 			console.log(`[auth] SMTP_URL not set. Sign-in link (dev only): ${link}`);
