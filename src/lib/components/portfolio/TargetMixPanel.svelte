@@ -66,7 +66,7 @@
 		<div class="row" data-testid="target-{r.area}">
 			<div class="name">
 				<p class="label">{label}</p>
-				{#if !empty}<p class="delta {r.status}">{delta(r)}</p>{/if}
+				{#if !empty}<p class={['delta', own && r.status]}>{delta(r)}</p>{/if}
 			</div>
 			<div class="track" aria-hidden="true">
 				<div class="fill" style:width="{Math.min(100, r.currentPct)}%" style:background={AREA_COLOUR[r.area]}></div>

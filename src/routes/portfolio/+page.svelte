@@ -103,7 +103,8 @@
 				badgeShort,
 				badgeCol,
 				share: lt.total ? formatShare(h.amount / lt.total) + ' of portfolio' : '',
-				watts: holdingLine(look, c?.exchange),
+				// The badge already says a holding outside the list adds 0 W.
+				watts: c ? holdingLine(look, c.exchange) : '',
 				zero: look.reason !== null,
 				amount: h.amount
 			};

@@ -57,7 +57,8 @@ test('each holding says what it adds, owned and shipped apart, or why it adds no
 	const watts = (name: string) => rows(page).filter({ hasText: name }).getByTestId('holding-watts');
 	await expect(watts('NextEra Energy')).toHaveText(/^\d[\d.]* (W|kW) owned/);
 	await expect(watts('LONGi')).toHaveText(/^\d[\d.]* (W|kW) shipped a year/);
-	await expect(watts('World equity ETF')).toHaveText("0 W: not in Leyden's list");
+	await expect(watts('World equity ETF')).toHaveCount(0);
+	await expect(rows(page).filter({ hasText: 'World equity ETF' })).toContainText(/Not in Leyden's list: counted as 0 W|Not in list: 0 W/);
 });
 
 test('add, edit and remove holdings', async ({ page }) => {

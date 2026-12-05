@@ -8,7 +8,7 @@
 		badgeShort: string;
 		badgeCol: string;
 		share: string;
-		/** What the holding adds in look-through, or why it adds nothing. */
+		/** What the holding adds in look-through, or why it adds nothing; empty when the badge already says. */
 		watts: string;
 		/** True when it adds nothing. */
 		zero: boolean;
@@ -172,7 +172,7 @@
 		</div>
 	</div>
 	<p class="fine cur-note" id="cur-note" data-testid="currency-note">
-		Switching converts your amounts{#if rate}{' '}at the ECB reference rate ({rate.text})<Ref n={[rate.ref]} />{/if}.
+		{#if rate}Switching converts your amounts at the ECB reference rate ({rate.text})<Ref n={[rate.ref]} />.{:else}Switching converts your amounts.{/if}
 	</p>
 
 	<div class="status" role="status" data-testid="undo-status">
@@ -188,7 +188,7 @@
 					<span class="who">
 						<span class="serif name">{h.name}</span>
 						<span class="badge" style:color={h.badgeCol} data-testid="holding-badge"><span class="label-long">{h.badge}</span><span class="label-short">{h.badgeShort}</span></span>{#if h.share}<span class="fine share">{h.share}</span>{/if}
-						<span class="fine watts" class:zero={h.zero} data-testid="holding-watts">{h.watts}</span>
+						{#if h.watts}<span class="fine watts" class:zero={h.zero} data-testid="holding-watts">{h.watts}</span>{/if}
 					</span>
 					<input
 						type="text"
@@ -245,7 +245,7 @@
 
 	<div class="import">
 		<p class="import-help" id="import-help">
-			Import a broker CSV (ticker or name, amount in {unitWord}; amounts marked in another currency are converted).{#if rows.length}{' '}You
+			Import a broker CSV (ticker or name, amount in {unitWord}; amounts marked in another currency are converted). {#if rows.length}You
 				can replace your list or add to it.{/if}
 		</p>
 		{#if pending}
