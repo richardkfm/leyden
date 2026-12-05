@@ -23,9 +23,12 @@ export const LENSES: Lens[] = [
 
 export const NO_DATA_FILL = '#2B3A4A';
 
+/** Log lenses give every value at or below this (GW), negative ones included, the lowest colour. */
+export const LOG_FLOOR = 0.1;
+
 /** Position of `v` between the domain ends, 0..1. Log lenses clamp tiny and negative values. */
 export function scale(v: number, min: number, max: number, log: boolean): number {
-	const f = (x: number) => (log ? Math.log10(Math.max(x, 0.1)) : x);
+	const f = (x: number) => (log ? Math.log10(Math.max(x, LOG_FLOOR)) : x);
 	const lo = f(min), hi = f(max);
 	if (hi === lo) return 1;
 	return Math.min(1, Math.max(0, (f(v) - lo) / (hi - lo)));
@@ -72,8 +75,12 @@ export function describeLens(l: Lens, year: number | undefined): string {
 	return l.desc.replace('{y}', String(year)).replace('{p}', String(year - 1));
 }
 
-/** Legend end labels. Linear lenses are clipped to percentiles, so their ends say so. */
+/**
+ * Legend end labels. Linear lenses are clipped to percentiles, so their ends say so. Log lenses label the low end
+ * with the floor when the smallest value is below it, since everything up to the floor shares the lowest colour.
+ */
 export function legendEnds(dom: [number, number], l: Lens): [string, string] {
 	const lo = formatValue(dom[0], l.unit), hi = formatValue(dom[1], l.unit);
-	return l.log ? [lo, hi] : ['≤ ' + lo, '≥ ' + hi];
+	if (l.log) return [dom[0] < LOG_FLOOR ? `≤ ${LOG_FLOOR} ${l.unit}` : lo, hi];
+	return ['≤ ' + lo, '≥ ' + hi];
 }

@@ -27,6 +27,15 @@ test.describe('home hero', () => {
 		for (const a of await links.all()) expect(await contrastOnNight(a)).toBeGreaterThanOrEqual(4.5);
 		expect(await contrastOnNight(page.getByTestId('layer-source'))).toBeGreaterThanOrEqual(4.5);
 	});
+
+	test('log legends label their low end with the floor the colours use (B-10)', async ({ page }) => {
+		await page.goto('/');
+		const ends = page.getByTestId('legend').locator('.ends span');
+		await expect(ends.first()).toHaveText('≤ 0.1 GW');
+		await page.getByRole('button', { name: 'Added' }).click();
+		await expect(ends.first()).toHaveText('≤ 0.1 GW');
+		await expect(ends.last()).toHaveText(/^[\d,.]+ GW$/);
+	});
 });
 
 test.describe('number formats', () => {
