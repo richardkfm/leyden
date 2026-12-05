@@ -2,7 +2,7 @@
 // Accepts a ticker or a name plus an amount, with ';', ',' or tab separators, an optional
 // header row, quoted fields, European ("1.234,56") or US ("1,234.56") numbers and currency symbols.
 import { count, nHoldings } from '../format.ts';
-import { MAX_AMOUNT, MAX_HOLDINGS } from '../portfolio.ts';
+import { cents, MAX_AMOUNT, MAX_HOLDINGS, MAX_LABEL } from '../portfolio.ts';
 import { parseCsv } from './csv.ts';
 import { addHolding } from './holdings.ts';
 import { convert, OTHER, type Currency, type Holding } from './lookthrough.ts';
@@ -55,10 +55,6 @@ export function otherLabel(label: string | undefined): string {
 
 /** The badge of a holding outside Leyden's list, long and short. */
 export const NOT_IN_LIST = ["Not in Leyden's list: counted as 0 W", 'Not in list: 0 W'] as const;
-
-/** The longest label a holding outside the list keeps; the portfolio format allows 60. */
-const MAX_LABEL = 60;
-const cents = (x: number) => Math.round(x * 100) / 100;
 
 const CURRENCY_NAMES = String.raw`€|\$|£|₹|₩|\b(?:eur|usd|gbp|chf|dkk|sek|nok|jpy|cny|hkd|inr|krw)\b`;
 /** Currency marks stripped from an amount, ¥ included. */
