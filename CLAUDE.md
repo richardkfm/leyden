@@ -20,6 +20,13 @@ them yourself:
   found), Siemens Energy (no GW figures for Siemens Gamesa), LG Energy Solution
   (no ESS GWh). BYD's storage is a lower bound ("more than 60 GWh"). Fluence
   uses FY2026 (to Sep 2026), the change in cumulative storage deployed.
+- **(open)** Company figures added in December 2026 that need the owner's eye:
+  makers report no order backlog in GW, so their pipeline is "No data"; AES has
+  no wind and solar total in its 10-K ("No data"); Brookfield is consolidated
+  (includes its partners' shares, about three times its own); Waaree's "about
+  12 GW" comes from an investor presentation; Trina's storage is a lower bound;
+  GE Vernova's GW include repowered turbines; RWE is pro rata from its capacity
+  release; EDP Renováveis' country table includes batteries, so it is not used.
 - **(open)** `sources.csv` links IRENA's general publications page; the specific
   2030 tripling report URL is unconfirmed.
 
@@ -67,6 +74,9 @@ data/                     reference data as CSV, the single source of figures
   company-capacity.csv    ticker x metric (owned_gw, shipped_gw_per_year, pipeline_gw,
                           storage_gwh_per_year), as_of, source_id, note; filled by hand
                           from annual reports, one source row per document
+  company-countries.csv   ticker x country x metric: the company figure in each country its report
+                          names; same metric and date as the total, parts never above it; a country
+                          here counts as one the company is active in
   fund-holdings.csv       fund x listed company weight, from the issuer (npm run fetch-funds)
   fund-countries.csv      fund x country weight, from the issuer
   ...                     world series, fx, companies
@@ -77,6 +87,7 @@ src/
     scenario.ts           growth path, required rate, verdict, year the target is reached
     companies.ts          upside to analyst target, price change, consensus label, country filter
     lookthrough.ts        stake -> watts built, pipeline, storage; fund look-through
+    countrysplit.ts       company figures by country for company pages and the globe panel
     horizon.ts            projection labels (keys quick / long / steady)
     targetmix.ts          current mix against target mix
     ranking.ts            watts per EUR 1,000
@@ -302,7 +313,7 @@ on "not production"; `npm start` and the Docker image set `NODE_ENV=production`.
   refuses `NODE_ENV=production`); `npm run seed:dev -- --remove` deletes them.
 - `npm run fetch-data`: refreshes `data/*.csv` from IRENA, Ember, ECB, World Bank and the fund issuers. Review the diff before committing.
 - `npm run fetch-funds`: refreshes only the fund holdings and country files (iShares CSV, Invesco JSON). It prints each matched holding for review.
-- `data/company-capacity.csv` is edited by hand: quote the figure from the company's own report, add the document to `sources.csv`, and say in `note` what the figure includes.
+- `data/company-capacity.csv` is edited by hand: quote the figure from the company's own report, add the document to `sources.csv`, and say in `note` what the figure includes. `data/company-countries.csv` likewise, only where the report names countries (regions such as "EMEA" are not split).
 - `docker compose up`: builds and serves the app on port 3000 (`PORT` to change)
   with Postgres (named volume `pgdata`). No mail server: to sign in locally run
   `docker compose -f compose.yaml -f compose.mail.yaml up` and open the email in
