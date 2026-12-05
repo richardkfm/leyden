@@ -122,9 +122,13 @@ export interface CacheFile {
 	calls: number;
 	weekly: Record<string, Entry<PricePoint[]>>;
 	overview: Record<string, Entry<Overview>>;
+	/** Calls that failed (HTTP error, timeout, unreadable body), by "kind symbol": when last, and how many in a row. */
+	failed?: Record<string, { at: string; count: number }>;
 }
 
 const HOUR = 3_600_000;
+/** After a failed call a job waits 1 hour, doubling with each further failure, up to a day. */
+const backoff = (failures: number) => Math.min(2 ** (failures - 1), 24) * HOUR;
 /** Prices are refreshed daily, overviews (market value, analysts) weekly, symbols without data weekly. */
 const MAX_AGE = {
 	weekly: 20 * HOUR,
@@ -199,7 +203,7 @@ export class AlphaVantageProvider implements MarketDataProvider {
 		this.timer = null;
 	}
 
-	/** The stalest due entry: anything never fetched first, prices before overviews. */
+	/** The stalest due entry: anything never fetched first, prices before overviews. Jobs that failed wait for their backoff. */
 	nextJob(): { kind: 'weekly' | 'overview'; symbol: string } | null {
 		const now = this.now().getTime();
 		let best: {
@@ -211,6 +215,8 @@ export class AlphaVantageProvider implements MarketDataProvider {
 			for (const c of this.companies) {
 				const symbol = symbolFor(c);
 				if (!symbol) continue;
+				const failed = this.cache.failed?.[`${kind} ${symbol}`];
+				if (failed && now < Date.parse(failed.at) + backoff(failed.count)) continue;
 				const e = this.cache[kind][symbol];
 				const overdue = e ? now - Date.parse(e.at) - (e.data ? MAX_AGE[kind] : MAX_AGE.missing) : Infinity;
 				if (overdue >= 0 && (!best || overdue > best.overdue)) best = { kind, symbol, overdue };
@@ -228,21 +234,33 @@ export class AlphaVantageProvider implements MarketDataProvider {
 		const job = this.nextJob();
 		if (!job) return false;
 		this.busy = true;
+		const key = `${job.kind} ${job.symbol}`;
 		try {
 			const fn = job.kind === 'weekly' ? 'TIME_SERIES_WEEKLY' : 'OVERVIEW';
 			const url = `https://www.alphavantage.co/query?function=${fn}&symbol=${encodeURIComponent(job.symbol)}&apikey=${encodeURIComponent(this.opts.apiKey)}`;
+			let res: Response;
+			try {
+				res = await this.fetch(url, { signal: AbortSignal.timeout(20_000) });
+			} catch (e) {
+				// A network error never reached the API and costs no call; a timeout may have.
+				if (e instanceof Error && e.name === 'TimeoutError') this.cache.calls++;
+				throw e;
+			}
 			this.cache.calls++;
-			const res = await this.fetch(url, {
-				signal: AbortSignal.timeout(20_000)
-			});
 			if (!res.ok) throw new Error(`Alpha Vantage: HTTP ${res.status}`);
 			const json: unknown = await res.json();
 			const at = this.now().toISOString();
 			if (job.kind === 'weekly') this.cache.weekly[job.symbol] = { at, data: parseWeekly(json) };
 			else this.cache.overview[job.symbol] = { at, data: parseOverview(json) };
+			delete this.cache.failed?.[key];
 			return true;
 		} catch (e) {
 			if (e instanceof LimitReached) this.cache.calls = Infinity;
+			else {
+				// Without this the same failing job would stay the most overdue and use up the whole budget.
+				const count = (this.cache.failed?.[key]?.count ?? 0) + 1;
+				this.cache.failed = { ...this.cache.failed, [key]: { at: this.now().toISOString(), count } };
+			}
 			// The key never appears in messages: errors name the function and symbol only.
 			this.log(`Alpha Vantage ${job.kind} ${job.symbol}: ${e instanceof Error ? e.message : String(e)}`);
 			return true;
