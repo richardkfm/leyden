@@ -64,6 +64,7 @@ test.describe('amount entry', () => {
 	test.beforeEach(async ({ page }) => {
 		await page.goto('/portfolio');
 		await expect(page.getByTestId('empty')).toBeVisible();
+		await page.getByLabel('Add a stock or fund').selectOption('NEE');
 	});
 
 	test('reads a decimal comma and grouped thousands', async ({ page }) => {
@@ -137,6 +138,7 @@ test.describe('broker CSV import', () => {
 
 		const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Vestas;250\nØrsted;100\n', 'utf16le')]);
 		await input(page).setInputFiles({ name: 'b.csv', mimeType: 'text/csv', buffer: utf16 });
+		await page.getByTestId('import-choice').getByRole('button', { name: 'Replace' }).click();
 		await expect(msg(page)).toHaveText('Imported 2 holdings: 2 recognised.');
 	});
 
@@ -156,11 +158,11 @@ test('a click on a donut legend entry selects it until clicked again', async ({ 
 	await expect(wind).toHaveAttribute('aria-pressed', 'true');
 	await page.mouse.move(0, 0);
 	await page.getByRole('heading', { name: /What was built/ }).click();
-	await expect(mix.getByTestId('donut')).toContainText('Wind ·');
+	await expect(mix.getByTestId('donut-label')).toContainText('Wind ·');
 	await wind.click();
 	await expect(wind).toHaveAttribute('aria-pressed', 'false');
 	await page.mouse.move(0, 0);
-	await expect(mix.getByTestId('donut')).toContainText('Total');
+	await expect(mix.getByTestId('donut-label')).toContainText('Total');
 });
 
 test('portfolio footnotes use the numbers of the Sources page', async ({ page }) => {
@@ -358,6 +360,7 @@ test('the file import is a 44px button and stays keyboard reachable', async ({ p
 test('the three portfolio column headings line up on desktop', async ({ page, isMobile }) => {
 	test.skip(isMobile, 'columns stack on phones');
 	await page.goto('/portfolio');
+	await page.getByRole('button', { name: 'Load demo portfolio' }).click();
 	const tops = await Promise.all(
 		['Your look-through share', 'Holdings', 'Analyst and 2030 projections'].map(async (t) => (await page.getByText(t, { exact: true }).boundingBox())!.y)
 	);
@@ -366,6 +369,7 @@ test('the three portfolio column headings line up on desktop', async ({ page, is
 
 test('portfolio footnote links have a 24px tap area', async ({ page }) => {
 	await page.goto('/portfolio');
+	await page.getByRole('button', { name: 'Load demo portfolio' }).click();
 	const links = page.locator('sup a');
 	await expect(links.first()).toBeVisible();
 	const ok = await links.evaluateAll((els) =>
