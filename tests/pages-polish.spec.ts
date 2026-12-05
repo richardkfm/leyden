@@ -38,6 +38,28 @@ test.describe('home hero', () => {
 	});
 });
 
+test.describe('addresses', () => {
+	test('the companies filter replaces the history entry and announces the count (U-14)', async ({ page }) => {
+		await page.goto('/sources');
+		await page.goto('/companies');
+		const select = page.getByLabel('Country where companies are active');
+		const status = page.getByRole('status').filter({ hasText: 'Showing' });
+		await expect(status).toHaveText(/^Showing all \d+ companies and funds\.$/);
+		await select.selectOption({ label: 'India' });
+		await expect(status).toHaveText(/^Showing \d+ active in India\.$/);
+		await select.selectOption({ label: 'Brazil' });
+		await expect(page).toHaveURL(/country=076/);
+		await expect(status).toHaveText(/^Showing \d+ active in Brazil\.$/);
+		// Keyboard users keep their place in the list.
+		await select.focus();
+		await page.keyboard.press('ArrowDown');
+		await expect(page).not.toHaveURL(/country=076/);
+		await expect(select).toBeFocused();
+		await page.goBack();
+		await expect(page).toHaveURL(/\/sources$/);
+	});
+});
+
 test.describe('number formats', () => {
 	test('capacities below 1 GW read in MW, on the globe chips and company bars (D-11, U-19)', async ({ page }) => {
 		await page.goto('/?country=156');
