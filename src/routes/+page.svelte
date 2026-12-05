@@ -247,8 +247,13 @@
 	#map .rule {
 		border-color: var(--night-rule);
 	}
-	#map a {
+	#map a,
+	#map :global(.source-note a) {
 		color: var(--night-link);
+	}
+	/* SourceNote's own styles are scoped to it, so its note on the dark ground is set here. */
+	#map :global(.source-note) {
+		color: var(--night-muted);
 	}
 	.copy {
 		grid-area: copy;
