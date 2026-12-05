@@ -1,10 +1,11 @@
-// The public ranking: built watts per EUR 1,000. Only the allow-listed fields below ever leave the
-// server; amounts, holdings, totals, currency, email and ids never do.
+// The public ranking: owned watts per EUR 1,000 (capacity the companies own, by stake; makers' yearly shipments are a
+// different measure and do not count). Only the allow-listed fields below ever leave the server; amounts, holdings,
+// totals, currency, email and ids never do.
 import { AREAS, type Area, type LookThrough } from './lookthrough.ts';
 
 export interface PublicRankingEntry {
 	handle: string;
-	/** Rounded to whole watts. */
+	/** Owned clean watts per EUR 1,000 of the whole portfolio, rounded to whole watts. */
 	wattsPer1000Eur: number;
 	/** Share of the transition holdings by area, in whole percent adding up to 100, or null if kept private. */
 	mix: Record<Area, number> | null;
@@ -47,17 +48,17 @@ export function sortRanking(entries: PublicRankingEntry[]): PublicRankingEntry[]
 }
 
 export interface Histogram {
-	/** Upper edge of the last bin; values above it are counted in the last bin. */
+	/** Upper edge of the last bin, at or above the largest value. */
 	max: number;
 	step: number;
 	counts: number[];
 }
 
-/** Rounds up to 1, 2 or 5 times a power of ten, so axis ticks are readable. */
+/** Rounds up to a readable axis maximum (1, 1.5, 2, 2.5, 3, 4, 5, 7.5 or 10 times a power of ten), so 2,069 becomes 2,500. */
 export function niceCeil(v: number): number {
 	if (!(v > 0)) return 1;
 	const p = 10 ** Math.floor(Math.log10(v));
-	for (const m of [1, 2, 5, 10]) if (m * p >= v) return m * p;
+	for (const m of [1, 1.5, 2, 2.5, 3, 4, 5, 7.5, 10]) if (m * p >= v) return m * p;
 	return 10 * p;
 }
 
@@ -76,6 +77,25 @@ export function competitionRanks(sortedDesc: number[]): number[] {
 		while (all[j] === -1) j--;
 		return all[j];
 	});
+}
+
+export interface RankingRow {
+	rank: number;
+	entry: PublicRankingEntry;
+	me: boolean;
+	/** True when ranks are skipped between the row before and this one, so a "…" row goes in between. */
+	gap: boolean;
+}
+
+/**
+ * The rows of the ranking table: the top of the sorted list, then the viewer's own entry if it is not among them.
+ * `top` must be the start of the full sorted list, so ranks computed on it match the full ranking.
+ */
+export function rankingRows(top: readonly PublicRankingEntry[], me: PublicRankingEntry | null, myRank: number | null): RankingRow[] {
+	const ranks = competitionRanks(top.map((e) => e.wattsPer1000Eur));
+	const rows: RankingRow[] = top.map((entry, i) => ({ rank: ranks[i], entry, me: entry.handle === me?.handle, gap: false }));
+	if (me && myRank !== null && !rows.some((r) => r.me)) rows.push({ rank: myRank, entry: me, me: true, gap: myRank > (rows.at(-1)?.rank ?? 0) + 1 });
+	return rows;
 }
 
 export interface Standing {
