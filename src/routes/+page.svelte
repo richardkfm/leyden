@@ -14,6 +14,7 @@
 	import { capacity } from '#lib/format.ts';
 	import { describeLens, domain, formatValue, legendEnds, LENS_KEYS, LENSES, lensOf, mix, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
 	import { own } from '#lib/own.ts';
+	import { sourceHref } from '#lib/sources.ts';
 
 	let { data } = $props();
 
@@ -110,13 +111,11 @@
 
 	const layerSources = $derived(
 		[...new Set(all.flatMap((c) => c.values[lensKey]?.sourceId ?? []))]
-			.map((id) => data.sources.find((s) => s.id === id)!)
-			.filter(Boolean)
+			.flatMap((id) => data.sources.find((s) => s.id === id) ?? [])
 	);
 	const builtTw = $derived(data.world.built.value.toFixed(2));
 	const targetTw = $derived(data.world.target.value);
 	const targetYear = $derived(data.world.target.year);
-	const srcHref = (n: number | undefined) => `${resolve('/sources')}#src-${n}`;
 </script>
 
 <div class="page">
@@ -142,11 +141,11 @@
 			<Globe {fillFor} {describe} {nameFor} {selected} faceSelected={untrack(() => !!own(data.countries, urlCountry))} onselect={choose} />
 			<!-- Names the country a tap chose, under the globe on phones, where the panel is out of sight; announced to screen readers everywhere. -->
 			<p class="caption js-only" aria-live="polite" data-testid="globe-caption">{country ? `${country.name} · ${describe(selected)}` : ''}</p>
-			<!-- eslint-disable svelte/no-navigation-without-resolve -- srcHref() resolves -->
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- sourceHref() resolves -->
 			<p class="fine note" data-testid="layer-source">
-				<span class="js-only">Drag to turn.</span> Map: <a href={srcHref(srcNum('natural-earth'))}>Natural Earth [{srcNum('natural-earth')}]</a>.
+				<span class="js-only">Drag to turn.</span> Map: <a href={sourceHref(srcNum('natural-earth'))}>Natural Earth [{srcNum('natural-earth')}]</a>.
 				{#if layerSources.length}
-					Layer data: {#each layerSources as s, i (s.id)}{i ? ', ' : ''}<a href={srcHref(s.n)}>{s.publisher} [{s.n}]</a>{/each}
+					Layer data: {#each layerSources as s, i (s.id)}{i ? ', ' : ''}<a href={sourceHref(s.n)}>{s.publisher} [{s.n}]</a>{/each}
 				{:else}
 					No layer data.
 				{/if}

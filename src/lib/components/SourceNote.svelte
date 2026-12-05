@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
-	import { marketSourceNumber, type Source } from '#lib/data.ts';
+	import type { Source } from '#lib/data.ts';
+	import { marketSourceNumber, sourceHref as href } from '#lib/sources.ts';
 	import type { MarketInfo } from '#lib/market.ts';
 
 	interface Props {
@@ -15,10 +15,9 @@
 	let { sources, ids, market, lead = '' }: Props = $props();
 
 	const used = $derived([...new Set(ids)].flatMap((id) => sources.find((s) => s.id === id) ?? []));
-	const href = (n: number) => `${resolve('/sources')}#src-${n}`;
 </script>
 
-<!-- eslint-disable svelte/no-navigation-without-resolve -- hrefs are resolved in href() -->
+<!-- eslint-disable svelte/no-navigation-without-resolve -- sourceHref() resolves -->
 <!-- Without a source there is nothing to cite: only the lead is shown, never an empty "Source: ." -->
 {#if used.length || market}
 	<p class="fine source-note" data-testid="source-note">

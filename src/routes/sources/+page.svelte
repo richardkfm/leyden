@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import Ref from '#lib/components/Ref.svelte';
-	import { marketSourceNumber } from '#lib/data.ts';
+	import { marketSourceNumber } from '#lib/sources.ts';
 	import { STARTING_TARGETS } from '#lib/domain/targetmix.ts';
 	import { capacity, num, power } from '#lib/format.ts';
 
