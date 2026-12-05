@@ -9,7 +9,8 @@
 	import { C, GROUP_COLORS } from '#lib/components/palette.ts';
 	import { GROUP_LABELS, HORIZON_LABELS, horizonDefinition, lastDays, RANGES, type RangeKey } from '#lib/domain/companies.ts';
 	import { AREAS, fundCoverage, horizon, REGIONS } from '#lib/domain/lookthrough.ts';
-	import { day, num } from '#lib/format.ts';
+	import { CAPACITY_METRICS } from '#lib/data.ts';
+	import { capacity, day, num } from '#lib/format.ts';
 	import type { RegionKey } from '#lib/market.ts';
 
 	let { data } = $props();
@@ -36,19 +37,27 @@
 	const pct = (v: number) => (v < 0.1 ? (Math.round(v * 1000) / 10).toFixed(1) : Math.round(v * 100)) + '%';
 	// Look-through counts only the holdings among the companies Leyden lists.
 	const coverage = $derived(fund ? fundCoverage(fund, Object.fromEntries(data.holdings.filter((h) => h.listed).map((h) => [h.ticker, true]))) : 0);
-	const SPLIT_LABELS = { owned_gw: 'Clean capacity owned', shipped_gw_per_year: 'Shipped a year', pipeline_gw: 'Pipeline or backlog', storage_gwh_per_year: 'Storage a year' } as const;
 	const countryName = (iso: string) => data.countries.find((c) => c.iso === iso)!;
 	const split = $derived(new Set(data.splits.flatMap((sp) => sp.rows.map((r) => r.iso))));
 	const unsplit = $derived(data.countries.filter((c) => !split.has(c.iso)));
+	const caption = (sp: (typeof data.splits)[number]) => {
+		const when = day(sp.total.asOf);
+		return {
+			owned_gw: `Clean capacity owned on ${when}, by country`,
+			shipped_gw_per_year: `Shipped in the year to ${when}, by country`,
+			pipeline_gw: `Pipeline or backlog on ${when}, by country`,
+			storage_gwh_per_year: `Storage shipped in the year to ${when}, by country`
+		}[sp.metric];
+	};
 	const splitRows = (sp: (typeof data.splits)[number]) => {
-		const unit = sp.metric === 'storage_gwh_per_year' ? 'GWh' : 'GW';
+		const unit = CAPACITY_METRICS[sp.metric];
 		const rows = sp.rows.map((r) => {
 			const c = countryName(r.iso);
-			return { label: c.name, value: r.value, text: `${num(r.value, 1)} ${unit}`, color: C.navy, href: c.hasData ? resolve(`/?country=${r.iso}#map`) : undefined };
+			return { label: c.name, value: r.value, text: `${capacity(r.value)} ${unit}`, color: C.navy, href: c.hasData ? resolve(`/?country=${r.iso}#map`) : undefined };
 		});
 		const n = sp.others.isos.length;
-		if (n) rows.push({ label: `${n} other countries`, value: sp.others.value, text: `${num(sp.others.value, 1)} ${unit}`, color: C.blue, href: undefined });
-		if (sp.rest) rows.push({ label: 'Not split by country', value: sp.rest, text: `${num(sp.rest, 1)} ${unit}`, color: C.pale, href: undefined });
+		if (n) rows.push({ label: `${n} other countries`, value: sp.others.value, text: `${capacity(sp.others.value)} ${unit}`, color: C.blue, href: undefined });
+		if (sp.rest) rows.push({ label: 'Not split by country', value: sp.rest, text: `${capacity(sp.rest)} ${unit}`, color: C.pale, href: undefined });
 		return rows;
 	};
 	const REGION_LABELS: Record<RegionKey, string> = { '156': 'China', '840': 'United States', EU: 'European Union', '356': 'India', R: 'Rest of world' };
@@ -163,9 +172,13 @@
 					<p class="kicker">Countries active</p>
 					{#each data.splits as sp (sp.metric)}
 						<div class="split" data-testid="split-{sp.metric}">
-							<p class="meta">{SPLIT_LABELS[sp.metric]} by country, {day(sp.total.asOf)}</p>
+							<p class="meta">{caption(sp)}</p>
 							<BarList rows={splitRows(sp)} height={8} track={C.track} />
-							<SourceNote sources={data.sources} ids={sp.sourceIds} lead="As the company's report splits {num(sp.total.value, 1)} {sp.metric === 'storage_gwh_per_year' ? 'GWh' : 'GW'} by country: {sp.total.note}." />
+							<SourceNote
+								sources={data.sources}
+								ids={sp.sourceIds}
+								lead="From the company's own report{data.marketInfo.capacityMock ? ', not mock data' : ''}. Total {capacity(sp.total.value)} {CAPACITY_METRICS[sp.metric]}, as reported: {sp.total.note}."
+							/>
 						</div>
 					{/each}
 					{#if data.splits.length && unsplit.length}<p class="meta">{data.splits.some((sp) => sp.others.isos.length) ? 'Other countries' : 'Also active in'}</p>{/if}

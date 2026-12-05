@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { axisMoney, day, money, num, signedPct } from './format.ts';
+import { axisMoney, capacity, day, money, num, signedPct } from './format.ts';
 
 describe('format', () => {
 	it('formats prices in their currency', () => {
@@ -28,5 +28,15 @@ describe('axisMoney', () => {
 	it('shortens large values', () => {
 		expect(axisMoney([400_000, 450_000], 'KRW')).toEqual(['₩400k', '₩450k']);
 		expect(axisMoney([1_250_000], 'KRW')).toEqual(['₩1.25M']);
+	});
+});
+
+describe('capacity', () => {
+	it('keeps small figures from reading as zero', () => {
+		expect(capacity(10.814)).toBe('10.8');
+		expect(capacity(0.351)).toBe('0.35');
+		expect(capacity(0.032)).toBe('0.032');
+		expect(capacity(0.005)).toBe('0.005');
+		expect(capacity(0)).toBe('0.0');
 	});
 });

@@ -32,6 +32,11 @@ export function num(v: number, digits = 0): string {
 	return v.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
+/** A sourced GW or GWh figure: one decimal from 1 up, more below so that a small figure never reads as 0. */
+export function capacity(v: number): string {
+	return num(v, v >= 1 || v === 0 ? 1 : v >= 0.1 ? 2 : 3);
+}
+
 /** "3 Dec 2026" from an ISO date. */
 export function day(iso: string): string {
 	return new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
