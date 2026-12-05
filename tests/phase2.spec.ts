@@ -94,7 +94,10 @@ test.describe('home page sections', () => {
 	test('market data is the last numbered entry in the sources', async ({ page }) => {
 		await page.goto('/sources');
 		const last = page.locator('#sources ol > li').last();
-		await expect(last).toContainText('Market data');
+		// The entry sits under its own "Market data" heading and names the provider.
+		await expect(page.locator('#sources h2', { hasText: 'Market data' })).toHaveCount(1);
+		await expect(last).toHaveAttribute('data-testid', 'src-market');
+		await expect(last).toContainText('Mock data');
 		const id = await last.getAttribute('id');
 		expect(id).toBe(`src-${await page.locator('#sources ol > li').count()}`);
 		await noOverflow(page);
