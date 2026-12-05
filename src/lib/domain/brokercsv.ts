@@ -3,7 +3,8 @@
 // header row, quoted fields, European ("1.234,56") or US ("1,234.56") numbers and currency symbols.
 import { MAX_AMOUNT, MAX_HOLDINGS } from '../portfolio.ts';
 import { parseCsv } from './csv.ts';
-import { OTHER, type Currency, type Holding } from './lookthrough.ts';
+import { addHolding } from './holdings.ts';
+import { convert, OTHER, type Currency, type Holding } from './lookthrough.ts';
 
 export type DecimalStyle = 'eu' | 'us';
 
@@ -54,12 +55,19 @@ export function otherLabel(label: string | undefined): string {
 /** The badge of a holding outside Leyden's list, long and short. */
 export const NOT_IN_LIST = ["Not in Leyden's list: counted as 0 W", 'Not in list: 0 W'] as const;
 
-const CURRENCY = /€|\$|£|¥|₹|₩|\b(?:eur|usd|gbp|chf|dkk|sek|nok|jpy|cny|hkd|inr|krw)\b/gi;
+/** The longest label a holding outside the list keeps; the portfolio format allows 60. */
+const MAX_LABEL = 60;
+const cents = (x: number) => Math.round(x * 100) / 100;
+
+const CURRENCY_NAMES = String.raw`€|\$|£|₹|₩|\b(?:eur|usd|gbp|chf|dkk|sek|nok|jpy|cny|hkd|inr|krw)\b`;
+/** Currency marks stripped from an amount, ¥ included. */
+const CURRENCY = new RegExp(CURRENCY_NAMES + '|¥', 'gi');
+const CELL_CURRENCY = new RegExp(CURRENCY_NAMES, 'i');
 const SYMBOLS: Record<string, string> = { '€': 'EUR', $: 'USD', '£': 'GBP', '₹': 'INR', '₩': 'KRW' };
 
 /** The currency an amount cell names, if it names one ("$1,800.00", "1.500 DKK"). ¥ is left out: yen or yuan. */
 export function cellCurrency(raw: string): string | null {
-	const m = raw.match(/€|\$|£|₹|₩|\b(?:eur|usd|gbp|chf|dkk|sek|nok|jpy|cny|hkd|inr|krw)\b/i);
+	const m = raw.match(CELL_CURRENCY);
 	return m ? (SYMBOLS[m[0]] ?? m[0].toUpperCase()) : null;
 }
 
@@ -294,7 +302,6 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[], op
 		holdings: [], recognised: 0, notRecognised: 0, merged: 0, capped: 0, notPositive: 0, overCap: 0, overLimit: 0, totals: 0, skipped: 0, unseparated: 0,
 		converted: {}, noRate: {}
 	};
-	const byTicker = new Map<string, Holding>();
 	for (const r of rows) {
 		let amount: number | null = null, keys: string[], amountCell = '';
 		if (keyCols && amountCol !== null) {
@@ -320,15 +327,15 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[], op
 		// A currency named in its own column or in the amount cell: convert it, or leave the row out without a rate.
 		const ccy = headerCurrency ?? (currencyCol >= 0 && /^[a-z]{3}$/i.test(r[currencyCol] ?? '') ? r[currencyCol].toUpperCase() : null) ?? cellCurrency(amountCell);
 		if (opts && ccy && ccy !== opts.currency) {
-			const from = opts.perEur[ccy], to = opts.perEur[opts.currency];
-			if (!from || !to) {
+			try {
+				amount = convert(amount, ccy, opts.currency, opts.perEur);
+			} catch {
 				res.noRate[ccy] = (res.noRate[ccy] ?? 0) + 1;
 				continue;
 			}
-			amount = (amount / from) * to;
 			res.converted[ccy] = (res.converted[ccy] ?? 0) + 1;
 		}
-		amount = Math.round(amount * 100) / 100;
+		amount = cents(amount);
 		if (!(amount > 0)) {
 			res.notPositive++;
 			continue;
@@ -338,27 +345,19 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[], op
 			continue;
 		}
 		const company = matchRow(keys, companies);
-		const seen = company && byTicker.get(company.ticker);
-		if (seen) {
-			res.merged++;
-			const sum = Math.round((seen.amount + amount) * 100) / 100;
-			if (sum > MAX_AMOUNT && seen.amount < MAX_AMOUNT) res.capped++;
-			seen.amount = Math.min(MAX_AMOUNT, sum);
-			continue;
-		}
-		if (res.holdings.length >= MAX_HOLDINGS) {
+		const seen = company && res.holdings.find((h) => h.ticker === company.ticker);
+		if (!seen && res.holdings.length >= MAX_HOLDINGS) {
 			res.overLimit++;
 			continue;
 		}
-		const label = keys.find(isNameCell) ?? keys[0];
-		const h: Holding = company
-			? { ticker: company.ticker, amount }
-			: { ticker: OTHER, amount, label: label.replace(/\s+/g, ' ').slice(0, 40).trim() };
-		if (company) {
-			byTicker.set(company.ticker, h);
-			res.recognised++;
-		} else res.notRecognised++;
-		res.holdings.push(h);
+		const label = (keys.find(isNameCell) ?? keys[0]).replace(/\s+/g, ' ').slice(0, MAX_LABEL).trim();
+		const added = addHolding(res.holdings, company ? { ticker: company.ticker, amount } : { ticker: OTHER, amount, label });
+		res.holdings = added.list;
+		if (seen) {
+			res.merged++;
+			if (added.capped && seen.amount < MAX_AMOUNT) res.capped++;
+		} else if (company) res.recognised++;
+		else res.notRecognised++;
 	}
 	return res;
 }

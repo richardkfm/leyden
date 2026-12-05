@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { MAX_HOLDINGS } from '../portfolio.ts';
+import { MAX_AMOUNT, MAX_HOLDINGS } from '../portfolio.ts';
 import { amountHeaderRank, decodeFile, detectSeparator, importSummary, matchCompany, otherLabel, parseAmount, parseBrokerCsv, parseMoneyInput, type BrokerImport } from './brokercsv.ts';
 import { parseCsvObjects } from './csv.ts';
 
@@ -185,6 +185,20 @@ describe('parseBrokerCsv', () => {
 	});
 	it('adds up repeated holdings of the same company', () => {
 		expect(parseBrokerCsv('VWS;1000\nVestas;500', companies).holdings).toEqual([{ ticker: 'VWS', amount: 1500 }]);
+	});
+	it('caps an added-up holding once, and keeps unknown names apart', () => {
+		const r = parseBrokerCsv('VWS;600000000\nVWS;600000000\nVWS;5\nFund X;10\nFund X;20', companies);
+		expect(r.holdings).toEqual([
+			{ ticker: 'VWS', amount: MAX_AMOUNT },
+			{ ticker: 'OTHER', amount: 10, label: 'Fund X' },
+			{ ticker: 'OTHER', amount: 20, label: 'Fund X' }
+		]);
+		expect(r).toMatchObject({ recognised: 1, notRecognised: 2, merged: 2, capped: 1 });
+	});
+	it('keeps a label of up to 60 characters, as the editor does', () => {
+		const name = 'A fund name of exactly sixty characters, which is the limit.';
+		expect(name).toHaveLength(60);
+		expect(parseBrokerCsv(`${name} And more;100`, companies).holdings[0].label).toBe(name);
 	});
 	it('skips total lines and lines without a name or a positive amount, and counts them', () => {
 		const r = parseBrokerCsv('Total;9999\n;1000\nVWS;0\nVWS;-5\nNEE;abc\nnotes only\n\nNEE;100', companies);
