@@ -3,17 +3,13 @@
 import { json } from '@sveltejs/kit';
 import { loadPortfolio, savePortfolio } from '#lib/server/account.ts';
 import { accountsEnabled } from '#lib/server/db/index.ts';
-import { isSameOrigin } from '#lib/server/http.ts';
+import { isSameOrigin, NO_STORE, refuse } from '#lib/server/http.ts';
+import { NOT_SET_UP } from '#lib/site.ts';
 
 const MAX_BODY_BYTES = 64 * 1024;
-const NO_STORE = { 'cache-control': 'no-store' };
-
-function refuse(status: number, message: string) {
-	return json({ error: message }, { status, headers: NO_STORE });
-}
 
 function guard(request: Request, url: URL, user: App.Locals['user']) {
-	if (!accountsEnabled) return refuse(503, 'Accounts are not set up on this server.');
+	if (!accountsEnabled) return refuse(503, NOT_SET_UP);
 	if (!isSameOrigin(request, url)) return refuse(403, 'Cross-origin requests are not allowed.');
 	if (!user) return refuse(401, 'Sign in first.');
 	return null;

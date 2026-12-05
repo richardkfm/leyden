@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NOT_SET_UP } from '#lib/site.ts';
 	import { onMount } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
@@ -66,7 +67,7 @@
 	<p class="kicker">Account</p>
 	{#if !data.enabled}
 		<h1 class="serif page-title">Accounts</h1>
-		<p class="lede" data-testid="accounts-off">Accounts are not set up on this server.</p>
+		<p class="lede" data-testid="accounts-off">{NOT_SET_UP}</p>
 		<p class="meta">Your portfolio still works: it stays in this browser.</p>
 	{:else if data.unreachable}
 		<h1 class="serif page-title">Your account can't be reached</h1>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NOT_SET_UP } from '#lib/site.ts';
 	import { resolve } from '$app/paths';
 
 	let { data, form } = $props();
@@ -15,7 +16,7 @@
 	<p class="kicker">Account</p>
 	<h1 class="serif page-title">Confirm sign-in</h1>
 	{#if !data.accountsEnabled}
-		<p data-testid="accounts-off">Accounts are not set up on this server.</p>
+		<p data-testid="accounts-off">{NOT_SET_UP}</p>
 	{:else if refused || !data.token}
 		<p class="error lede" role="alert" data-testid="verify-refused">{refused}</p>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->

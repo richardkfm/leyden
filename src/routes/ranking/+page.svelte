@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NOT_SET_UP } from '#lib/site.ts';
 	import { resolve } from '$app/paths';
 	import Disclaimer from '#lib/components/Disclaimer.svelte';
 	import MockBanner from '#lib/components/MockBanner.svelte';
@@ -42,7 +43,7 @@
 	</p>
 
 	{#if !data.enabled}
-		<p class="lede" data-testid="accounts-off">Accounts are not set up on this server.</p>
+		<p class="lede" data-testid="accounts-off">{NOT_SET_UP}</p>
 	{:else}
 		{#if data.viewer}
 			<p class="you" data-testid="you">
