@@ -33,13 +33,18 @@
 	const summary = $derived(title + ': ' + slices.map((d) => `${d.label} ${d.text} (${share(d.value)})`).join(', ') + '.');
 </script>
 
-<svg viewBox="0 0 240 240" role="img" aria-label={summary} onpointerleave={() => (peek = null)} data-testid="donut">
-	{#each slices as d, i (d.label)}
-		<path d={segs[i]} fill={d.color} opacity={active === null || active === i ? 1 : 0.3} stroke="#FBFAF7" stroke-width="2" onpointerenter={() => (peek = i)} role="presentation" />
-	{/each}
-	<text x="120" y="112" class="lab" text-anchor="middle">{active === null ? totalLabel : `${slices[active].label} · ${share(slices[active].value)}`}</text>
-	<text x="120" y="140" class="val serif" text-anchor="middle">{active === null ? totalText : slices[active].text}</text>
-</svg>
+<!-- The centre text is HTML over the chart, so it stays on the type scale whatever width the chart scales to. -->
+<div class="chart">
+	<svg viewBox="0 0 240 240" role="img" aria-label={summary} onpointerleave={() => (peek = null)} data-testid="donut">
+		{#each slices as d, i (d.label)}
+			<path d={segs[i]} fill={d.color} opacity={active === null || active === i ? 1 : 0.3} stroke="#FBFAF7" stroke-width="2" onpointerenter={() => (peek = i)} role="presentation" />
+		{/each}
+	</svg>
+	<div class="centre" aria-hidden="true">
+		<span class="lab" data-testid="donut-label">{active === null ? totalLabel : `${slices[active].label} · ${share(slices[active].value)}`}</span>
+		<span class="val serif" data-testid="donut-value">{active === null ? totalText : slices[active].text}</span>
+	</div>
+</div>
 <ul class="legend">
 	{#each slices as d, i (d.label)}
 		<li>
@@ -62,24 +67,39 @@
 </ul>
 
 <style>
-	svg {
+	.chart {
+		position: relative;
 		width: 100%;
 		max-width: 260px;
+		margin: 0 auto;
+	}
+	svg {
+		width: 100%;
 		height: auto;
 		display: block;
-		margin: 0 auto;
-		font-family: var(--sans);
+	}
+	/* Within the hole: its diameter is 128/240 of the chart's width. */
+	.centre {
+		position: absolute;
+		inset: 0;
+		margin: auto;
+		width: 50%;
+		height: 50%;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 4px;
+		text-align: center;
+		pointer-events: none;
 	}
 	.lab {
-		font-size: var(--t-sm);
-		fill: var(--muted);
+		font: var(--t-sm) / 1.2 var(--sans);
+		color: var(--muted);
 	}
-	/* Chart units: the SVG scales with its width, so this stays inside the hole on phones. */
 	.val {
-		font-size: var(--t-lg);
-		font-weight: 600;
-		fill: var(--ink);
-		font-family: var(--serif);
+		font: 600 var(--t-lg) / 1.2 var(--serif);
+		color: var(--ink);
 	}
 	.legend {
 		list-style: none;
