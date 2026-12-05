@@ -37,6 +37,7 @@
 		Ranks the clean capacity each euro owns through the companies held, by stake, so no one's wealth is visible. Only capacity
 		the companies own counts: makers' yearly shipments (solar modules, wind turbines) are a different measure and are left
 		out. Only public accounts with a saved portfolio appear. Values use the market data shown on company pages{data.mock ? ', which is mock data for now' : data.marketInfo.capacityMock ? '; company capacity is mock data for now' : ''}.
+		<a href="{resolve('/sources')}#methods-lookthrough" data-testid="methods-link">How the ranking is worked out</a>
 	</p>
 
 	{#if !data.enabled}

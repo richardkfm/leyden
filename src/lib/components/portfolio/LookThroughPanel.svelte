@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
 	import type { Currency, LookThrough } from '#lib/domain/lookthrough.ts';
 	import { formatEnergy, formatMoney, formatPower, formatShare } from '#lib/domain/units.ts';
 	import MockBanner from '#lib/components/MockBanner.svelte';
@@ -44,7 +45,7 @@
 			<p class="serif big" data-testid="owned-w">{formatPower(lt.ownedW)}</p>
 			<p class="meta">
 				of clean capacity owned by the companies you hold: your slice of what they own, by your share of each (amount ÷ market
-				value).
+				value). <a href="{resolve('/sources')}#methods-lookthrough" data-testid="methods-link">How look-through works</a>
 			</p>
 		</div>
 		<MockBanner {market} />

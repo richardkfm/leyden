@@ -305,8 +305,32 @@ test.describe('sources and methods', () => {
 		const ex = page.getByTestId('lookthrough-example');
 		await expect(ex).toContainText('NextEra Energy owns 40.8 GW');
 		await expect(ex).toContainText('408 W of owned capacity');
+		await expect(ex).toContainText('875 W shipped a year');
 		await expect(ex).toContainText('never added');
+		// The ranking counts owned capacity only, per €1,000 of everything entered.
+		await expect(ex).toContainText('own 408 W: 204 W per €1,000');
+		await expect(ex).toContainText('Makers’ shipments do not count');
+		await expect(ex).toContainText('about 1.36 kW each');
+		await expect(ex).toContainText('still counts in the share of the portfolio in the transition');
+		await expect(ex).toContainText('Not split by country');
+		await expect(page.locator('.methods')).toContainText('20% for each of the five areas');
+		await expect(page.locator('.methods')).toContainText('not a recommendation');
 		for (const href of await ex.locator('sup a').evaluateAll((as) => as.map((a) => a.getAttribute('href')))) expect(href).toMatch(/^\/sources#src-\d+$/);
+	});
+
+	test('the portfolio and the ranking link to the method (I-5)', async ({ page }) => {
+		await page.goto('/ranking');
+		await page.getByTestId('ranking-measure').getByTestId('methods-link').click();
+		await expect(page).toHaveURL(/\/sources#methods-lookthrough$/);
+		await expect(page.getByRole('heading', { name: 'Look-through and ranking' })).toBeInViewport();
+		await page.goto('/portfolio');
+		await expect(async () => {
+			await page.getByRole('button', { name: 'Load demo portfolio' }).click({ timeout: 1000 });
+			await expect(page.getByTestId('owned-w')).toBeVisible({ timeout: 1000 });
+		}).toPass();
+		await page.getByTestId('lookthrough').getByTestId('methods-link').click();
+		await expect(page).toHaveURL(/\/sources#methods-lookthrough$/);
+		await expect(page.getByRole('heading', { name: 'Look-through and ranking' })).toBeInViewport();
 	});
 });
 
