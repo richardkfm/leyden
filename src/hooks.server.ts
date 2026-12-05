@@ -23,7 +23,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 	if (!warnedOrigin && localOriginServedElsewhere(process.env['ORIGIN'], event.request.headers.get('host'))) {
 		warnedOrigin = true;
 		console.warn(
-			`[config] ORIGIN is ${process.env['ORIGIN']}, but requests arrive under another host name. ` +
+			`[config] ORIGIN is ${process.env['ORIGIN']}, but requests arrive under another host name or port. ` +
 				'Sign-in links and CSRF checks use ORIGIN: set it to the public URL of this site.'
 		);
 	}
