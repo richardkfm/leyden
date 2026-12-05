@@ -1,11 +1,31 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
+
+	/** email: what was typed, kept after an error. */
+	let { email = '', error = '' }: { email?: string; error?: string } = $props();
+
+	let input: HTMLInputElement;
+	onMount(() => {
+		if (error) input.focus();
+	});
 </script>
 
 <form class="signin" method="post" action={resolve('/auth/request')}>
+	{#if error}<p class="error" id="signin-error" role="alert">{error}</p>{/if}
 	<label>
 		Email
-		<input type="email" name="email" required autocomplete="email" placeholder="you@example.com" />
+		<input
+			bind:this={input}
+			type="email"
+			name="email"
+			value={email}
+			required
+			autocomplete="email"
+			placeholder="you@example.com"
+			aria-invalid={error ? 'true' : undefined}
+			aria-describedby={error ? 'signin-error' : undefined}
+		/>
 	</label>
 	<button class="btn dark" type="submit">Email me a sign-in link</button>
 	<p class="meta">No password. Your holdings stay private unless you choose otherwise.</p>
@@ -26,5 +46,9 @@
 		display: block;
 		width: 100%;
 		margin-top: 4px;
+	}
+	.error {
+		color: var(--rust);
+		font-weight: 600;
 	}
 </style>
