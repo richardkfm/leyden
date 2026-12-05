@@ -38,6 +38,9 @@ interface Msg {
 	handleSaved?: boolean;
 	visibilityError?: string;
 	deleteError?: string;
+	forgetError?: string;
+	forgotten?: boolean;
+	wasPublic?: boolean;
 }
 const msg = (m: Msg): Msg => m;
 
@@ -69,11 +72,13 @@ export const actions = {
 		await setVisibility(user.id, { showMix: (await request.formData()).get('show_mix') === 'on' });
 		return msg({});
 	},
-	forgetPortfolio: async ({ locals }) => {
+	forgetPortfolio: async ({ request, locals }) => {
 		const user = signedIn(locals);
-		if (!user) return fail(401, msg({}));
+		if (!user) return fail(401, msg({ forgetError: 'Sign in first.' }));
+		if ((await request.formData()).get('confirm') !== 'yes') return fail(400, msg({ forgetError: 'Tick the box to confirm.' }));
+		const wasPublic = (await accountSettings(user.id))?.isPublic ?? false;
 		await deletePortfolio(user.id);
-		return msg({});
+		return msg({ forgotten: true, wasPublic });
 	},
 	signOutEverywhere: async ({ locals, cookies }) => {
 		const user = signedIn(locals);
