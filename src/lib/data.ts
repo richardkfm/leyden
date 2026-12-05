@@ -54,7 +54,7 @@ export interface Company {
 
 /**
  * Company figures from annual reports. Owned capacity and yearly shipments are kept apart: which of them
- * counts as "capacity built" for look-through is decided in domain/capacity.ts.
+ * is a company's capacity figure for look-through is decided in domain/capacity.ts (they are never added together).
  */
 export const CAPACITY_METRICS = {
 	owned_gw: 'GW',

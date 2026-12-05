@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CapacityFigure, Company, FundData } from '../data.ts';
-import { companyCapacity, fundLookThrough } from './capacity.ts';
+import { builtKind, builtMetric, companyCapacity, fundLookThrough, METRIC_TEXT } from './capacity.ts';
 
 const co = (ticker: string, group: Company['group']): Company => ({ ticker, name: ticker, exchange: 'X', currency: 'USD', group, role: '', countries: ['840'], sourceId: 's' });
 const fig = (value: number, sourceId = 'r'): CapacityFigure => ({ value, asOf: '2025-12-31', sourceId, note: '' });
@@ -14,7 +14,7 @@ describe('companyCapacity', () => {
 			sourceIds: ['r', 'q']
 		});
 	});
-	it('counts yearly shipments for makers (the open rule) and keeps owned capacity out', () => {
+	it("gives makers' yearly shipments as their capacity figure and keeps owned capacity out", () => {
 		expect(companyCapacity(co('W', 'win'), { owned_gw: fig(10), shipped_gw_per_year: fig(26) }).builtGw).toBe(26);
 	});
 	it('gives null for a missing figure and 0 where it does not apply', () => {
@@ -23,6 +23,25 @@ describe('companyCapacity', () => {
 		expect(companyCapacity(co('G', 'grid'))).toEqual({ builtGw: 0, pipelineGw: 0, storageGwhPerYear: 0, sourceIds: [] });
 		// Solar makers' storage is a side line: unreported means it does not apply.
 		expect(companyCapacity(co('P', 'sol')).storageGwhPerYear).toBe(0);
+	});
+});
+
+describe('builtMetric and builtKind', () => {
+	it('say which figure is a group\'s capacity and whether it is owned or shipped', () => {
+		expect(builtMetric('own')).toBe('owned_gw');
+		expect(builtMetric('sol')).toBe('shipped_gw_per_year');
+		expect(builtMetric('win')).toBe('shipped_gw_per_year');
+		for (const g of ['sto', 'grid', 'fund'] as const) {
+			expect(builtMetric(g)).toBeNull();
+			expect(builtKind(g)).toBeNull();
+		}
+		expect(builtKind('own')).toBe('owned');
+		expect(builtKind('sol')).toBe('shipped');
+	});
+	it('name every metric', () => {
+		expect(METRIC_TEXT.owned_gw.short).toBe('owned');
+		expect(METRIC_TEXT.shipped_gw_per_year.label).toBe('Shipped a year');
+		expect(METRIC_TEXT.pipeline_gw.caption('31 Dec 2025')).toBe('Pipeline or backlog on 31 Dec 2025, by country');
 	});
 });
 

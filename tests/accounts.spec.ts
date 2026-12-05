@@ -97,6 +97,22 @@ test.describe('database down', () => {
 		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
 		await expect(page.getByRole('alert')).toContainText('Sign-in is unavailable right now');
 	});
+
+	test('signed in, the account says it cannot be reached; signing out still clears the cookie', async ({ page }) => {
+		await page.context().addCookies([{ name: 'leyden_session', value: randomBytes(32).toString('base64url'), url: DB_DOWN }]);
+		await page.goto('/account');
+		await expect(page.getByTestId('account-unreachable')).toContainText('stay in this browser only');
+		await expect(page.getByRole('button', { name: 'Email me a sign-in link' })).toHaveCount(0);
+		// The cookie is kept while the database is down.
+		expect((await page.context().cookies()).find((c) => c.name === 'leyden_session')).toBeDefined();
+		await page.goto('/portfolio');
+		await expect(page.getByTestId('account-unreachable')).toContainText('stay in this browser only');
+		await page.goto('/account');
+		await page.getByRole('button', { name: 'Sign out of this browser' }).click();
+		await page.goto('/account');
+		await expect(page.getByRole('button', { name: 'Email me a sign-in link' })).toBeVisible();
+		expect((await page.context().cookies()).find((c) => c.name === 'leyden_session')).toBeUndefined();
+	});
 });
 
 test.describe('accounts', () => {
@@ -126,9 +142,48 @@ test.describe('accounts', () => {
 		expect(cookie.httpOnly).toBe(true);
 		expect(cookie.sameSite).toBe('Lax');
 
+		// A first sign-in gets a random name, and the page says it can be changed.
+		await expect(page.getByTestId('random-name')).toContainText(`Leyden gave you the random name ${handle}`);
+
 		await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click();
 		await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
+		await expect(page).toHaveURL(/\/account\?signedout$/);
+		await expect(page.getByTestId('signed-out-note')).toContainText('Signed out. This browser shows its own portfolio again');
 		expect((await page.context().cookies()).find((c) => c.name === 'leyden_session')).toBeUndefined();
+	});
+
+	test('signing in from a page returns to it, and signing out there stays on it', async ({ page }) => {
+		const email = `back.${uid()}@example.org`;
+		await page.goto('/portfolio');
+		await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click();
+		await expect(page).toHaveURL(/\/account$/);
+		await page.getByLabel('Email').fill(email);
+		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+		await expect(page.getByTestId('check-inbox')).toBeVisible();
+		const link = await linkFor(page.request, email);
+		expect(new URL(link).searchParams.get('next')).toBe('/portfolio');
+		await page.goto(link);
+		await page.getByRole('button', { name: 'Sign in to Leyden' }).click();
+		await expect(page).toHaveURL(/\/portfolio$/);
+		await expect(page.getByTestId('sync-status')).toContainText('Changes are saved to your account.');
+
+		await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click();
+		await expect(page).toHaveURL(/\/portfolio\?signedout$/);
+		await expect(page.getByTestId('signed-out-note')).toContainText('This browser shows its own portfolio again');
+	});
+
+	test('a next path to another site is ignored', async ({ page }) => {
+		const email = `evil.${uid()}@example.org`;
+		await page.goto('/auth/request?next=//evil.example/');
+		await page.getByLabel('Email').fill(email);
+		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+		await expect(page.getByTestId('check-inbox')).toBeVisible();
+		const link = new URL(await linkFor(page.request, email));
+		expect(link.searchParams.has('next')).toBe(false);
+		link.searchParams.set('next', '/\\evil.example');
+		await page.goto(link.href);
+		await page.getByRole('button', { name: 'Sign in to Leyden' }).click();
+		await expect(page).toHaveURL(/\/account$/);
 	});
 
 	test('the reply does not reveal whether an account exists', async ({ browser }) => {
@@ -139,9 +194,10 @@ test.describe('accounts', () => {
 		await sql.end();
 		const other = await browser.newPage({ extraHTTPHeaders: { 'x-forwarded-for': randomIp() } });
 		await requestLink(other, email);
-		const known = await other.getByTestId('check-inbox').textContent();
-		await requestLink(other, `nobody.${uid()}@example.org`);
-		expect(await other.getByTestId('check-inbox').textContent()).toBe(known);
+		const known = (await other.getByTestId('check-inbox').textContent())!.replace(email, 'ADDRESS');
+		const nobody = `nobody.${uid()}@example.org`;
+		await requestLink(other, nobody);
+		expect((await other.getByTestId('check-inbox').textContent())!.replace(nobody, 'ADDRESS')).toBe(known);
 		await other.close();
 	});
 
@@ -161,7 +217,7 @@ test.describe('accounts', () => {
 		await expect(page).toHaveURL(/\/account$/);
 	});
 
-	test('a link works only once', async ({ page, browser }) => {
+	test('a link works only once', async ({ page }) => {
 		const email = `once.${uid()}@example.org`;
 		await requestLink(page, email);
 		const link = await linkFor(page.request, email);
@@ -169,12 +225,41 @@ test.describe('accounts', () => {
 		await page.getByRole('button', { name: 'Sign in to Leyden' }).click();
 		await expect(page).toHaveURL(/\/account$/);
 
-		const other = await browser.newPage();
-		await other.goto(link);
-		await other.getByRole('button', { name: 'Sign in to Leyden' }).click();
-		await expect(other.getByRole('alert')).toContainText('invalid, already used or expired');
-		expect((await other.context().cookies()).find((c) => c.name === 'leyden_session')).toBeUndefined();
-		await other.close();
+		await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click();
+		await page.goto(link);
+		await expect(page.getByRole('alert')).toContainText('invalid, already used or expired');
+		await expect(page.getByRole('button', { name: 'Sign in to Leyden' })).toHaveCount(0);
+		expect((await page.context().cookies()).find((c) => c.name === 'leyden_session')).toBeUndefined();
+	});
+
+	test('a link works only in the browser that asked for it, and names the address', async ({ page, browser }) => {
+		// Mallory asks for a link to her own account and sends it to a victim.
+		const email = `mallory.${uid()}@example.org`;
+		await requestLink(page, email);
+		const nonce = (await page.context().cookies()).find((c) => c.name === 'leyden_signin')!;
+		expect(nonce.httpOnly).toBe(true);
+		expect(nonce.sameSite).toBe('Lax');
+		expect(nonce.path).toBe('/auth');
+		const link = await linkFor(page.request, email);
+
+		const victim = await browser.newPage({ extraHTTPHeaders: { 'x-forwarded-for': randomIp() } });
+		await victim.goto(link);
+		await expect(victim.getByRole('alert')).toContainText('asked for in another browser or on another device');
+		await expect(victim.getByRole('button', { name: 'Sign in to Leyden' })).toHaveCount(0);
+		await expect(victim.getByText(email.slice(1))).toHaveCount(0);
+		// Posting the form by hand does not work either.
+		const token = new URL(link).searchParams.get('token')!;
+		const forged = await victim.request.post(link, { form: { token }, headers: { origin: BASE }, maxRedirects: 0 });
+		expect(forged.headers()['set-cookie'] ?? '').not.toContain('leyden_session');
+		expect((await victim.context().cookies()).find((c) => c.name === 'leyden_session')).toBeUndefined();
+		await victim.close();
+
+		// The link was not used up: it still works where it was asked for, and shows the address masked.
+		await page.goto(link);
+		await expect(page.getByTestId('verify-email')).toHaveText(`m•••••${email.slice(email.indexOf('@') - 1)}`);
+		await page.getByRole('button', { name: 'Sign in to Leyden' }).click();
+		await expect(page).toHaveURL(/\/account$/);
+		expect((await page.context().cookies()).find((c) => c.name === 'leyden_signin')).toBeUndefined();
 	});
 
 	test('an expired link is refused', async ({ page }) => {
@@ -185,8 +270,8 @@ test.describe('accounts', () => {
 		await sql`update login_tokens set expires_at = now() - interval '1 second' where email = ${email}`;
 		await sql.end();
 		await page.goto(link);
-		await page.getByRole('button', { name: 'Sign in to Leyden' }).click();
 		await expect(page.getByRole('alert')).toContainText('expired');
+		await expect(page.getByRole('button', { name: 'Sign in to Leyden' })).toHaveCount(0);
 	});
 
 	test('only hashes are stored', async ({ page }) => {
@@ -194,20 +279,40 @@ test.describe('accounts', () => {
 		await requestLink(page, email);
 		const token = new URL(await linkFor(page.request, email)).searchParams.get('token')!;
 		const sql = postgres(DB!, { max: 1 });
-		const rows = await sql`select token_hash from login_tokens where email = ${email}`;
+		const rows = await sql`select token_hash, browser_hash from login_tokens where email = ${email}`;
 		await sql.end();
 		expect(rows).toHaveLength(1);
 		expect(rows[0].token_hash).toMatch(/^[0-9a-f]{64}$/);
 		expect(rows[0].token_hash).not.toBe(token);
+		const nonce = (await page.context().cookies()).find((c) => c.name === 'leyden_signin')!.value;
+		expect(rows[0].browser_hash).toBe(createHash('sha256').update(nonce).digest('hex'));
 	});
 
-	test('a second request for one address within a minute is limited', async ({ page }) => {
+	test('the inbox step repeats the address; a second request within a minute says a link was just sent', async ({ page }) => {
 		const email = `flood.${uid()}@example.org`;
 		await requestLink(page, email);
+		await expect(page.getByTestId('sent-to')).toHaveText(email);
+		await expect(page.getByTestId('check-inbox')).toContainText('spam folder');
 		await page.goto('/account');
-		await page.getByLabel('Email').fill(email);
+		// A +tag reaches the same inbox, so it shares the limit.
+		const tagged = email.replace('@', '+again@');
+		await page.getByLabel('Email').fill(tagged);
 		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
-		await expect(page.getByRole('alert')).toContainText('Too many sign-in requests');
+		await expect(page.getByRole('alert')).toContainText('A link was sent to this address less than a minute ago');
+		// The address is kept, focused and tied to the message.
+		const field = page.getByLabel('Email');
+		await expect(field).toHaveValue(tagged);
+		await expect(field).toBeFocused();
+		await expect(field).toHaveAttribute('aria-describedby', 'signin-error');
+	});
+
+	test('an invalid address keeps what was typed', async ({ page }) => {
+		await page.goto('/auth/request');
+		const field = page.getByLabel('Email');
+		await field.fill('a@b');
+		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+		await expect(page.getByRole('alert')).toHaveText('Enter a valid email address.');
+		await expect(field).toHaveValue('a@b');
 	});
 
 	test('visibility switch, ranking shows a public user without amounts and hides a private one', async ({ page, browser }) => {
@@ -239,7 +344,8 @@ test.describe('accounts', () => {
 		await expect(page.getByTestId('you')).toContainText('Your value:');
 		await expect(page.getByTestId('mock-banner')).toBeVisible();
 		await expect(page.getByTestId('disclaimer')).toBeVisible();
-		await expect(page.getByTestId('source-note')).toContainText('Built watts per €1,000');
+		await expect(page.getByTestId('source-note')).toContainText('Owned watts per €1,000');
+		await expect(page.getByTestId('ranking-table').getByRole('columnheader')).toHaveText(['#', 'Name', 'Mix', 'W per €1k']);
 		const row = page.getByTestId('ranking-row').filter({ hasText: pub });
 		await expect(row.getByRole('img')).toHaveAttribute('aria-label', /^Mix: Solar \d+%, Wind \d+%/);
 
@@ -299,12 +405,70 @@ test.describe('accounts', () => {
 		expect(((await (await page.request.get('/api/portfolio')).json()) as { portfolio: unknown }).portfolio).toEqual(PORTFOLIO);
 	});
 
-	test('saving the browser portfolio from the account page', async ({ page }) => {
-		await signIn(page);
+	test('saving the browser portfolio from the account page takes a button that names the account', async ({ page }) => {
+		const { handle } = await signIn(page);
 		await page.evaluate((p) => localStorage.setItem('leyden-portfolio', JSON.stringify(p)), PORTFOLIO);
-		await page.getByRole('button', { name: 'Save my portfolio to my account' }).click();
-		await expect(page.getByTestId('sync-note')).toHaveText('Saved to your account.');
+		await page.reload();
+		await expect(page.getByTestId('browser-copy')).toContainText('This browser has a portfolio with 3 holdings.');
+		await page.getByRole('button', { name: `Save this browser's portfolio to account ${handle}` }).click();
+		await expect(page.getByTestId('sync-note')).toHaveText(`Saved this browser's portfolio to account ${handle}.`);
 		await expect(page.getByTestId('saved-status')).toContainText('3 holdings');
+		await expect(page.getByTestId('browser-copy')).toHaveCount(0);
+	});
+
+	test('replacing the saved portfolio with this browser\'s asks first', async ({ page }) => {
+		const { handle } = await signIn(page);
+		expect((await putPortfolio(page)).status()).toBe(200);
+		await page.evaluate((p) => localStorage.setItem('leyden-portfolio', JSON.stringify(p)), { ...PORTFOLIO, holdings: [{ ticker: 'VWS', amount: 777 }] });
+		await page.reload();
+		await page.getByRole('button', { name: "Replace saved portfolio with this browser's" }).click();
+		await expect(page.getByTestId('browser-copy')).toContainText(`Replace the 3 holdings saved in account ${handle} with this browser's 1 holding?`);
+		await page.getByRole('button', { name: 'Cancel' }).click();
+		await expect(page.getByTestId('saved-status')).toContainText('3 holdings');
+		await page.getByRole('button', { name: "Replace saved portfolio with this browser's" }).click();
+		await page.getByRole('button', { name: 'Replace', exact: true }).click();
+		await expect(page.getByTestId('saved-status')).toContainText('1 holding.');
+	});
+
+	test('after sign-in the browser portfolio is never saved to the account on its own', async ({ page }) => {
+		// Someone else's account (a link they sent) or a new one: the browser copy must not move into it unasked.
+		await page.goto('/portfolio');
+		await page.evaluate((p) => localStorage.setItem('leyden-portfolio', JSON.stringify(p)), PORTFOLIO);
+		const { handle } = await signIn(page);
+		await page.goto('/portfolio');
+		const holdings = page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem');
+		await expect(page.getByTestId('browser-copy')).toContainText(`Your account ${handle} has none saved yet`);
+		await expect(holdings).toHaveCount(0);
+		await page.getByLabel('Add a stock or fund').selectOption('FLNC');
+		await page.getByLabel(/^Amount,/).fill('500');
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
+		await expect(page.getByTestId('sync-status')).toContainText('Saved to your account.');
+		const saved = (await (await page.request.get('/api/portfolio')).json()) as { portfolio: { holdings: { ticker: string }[] } };
+		expect(saved.portfolio.holdings.map((h) => h.ticker)).toEqual(['FLNC']);
+
+		// Now the account has its own portfolio: using the browser's replaces it, after a confirmation.
+		await expect(page.getByTestId('browser-copy')).toContainText(`different portfolio (3 holdings) from the one saved in your account ${handle} (1 holding)`);
+		await page.getByRole('button', { name: "Use this browser's portfolio" }).click();
+		await expect(page.getByTestId('browser-copy')).toContainText(`Replace the 1 holding saved in account ${handle} with this browser's 3 holdings?`);
+		await page.getByRole('button', { name: 'Replace', exact: true }).click();
+		await expect(page.getByTestId('browser-copy-done')).toHaveText(`This browser's portfolio is now saved in account ${handle}.`);
+		await expect(holdings).toHaveCount(3);
+		await expect(page.getByTestId('browser-copy')).toHaveCount(0);
+		expect(((await (await page.request.get('/api/portfolio')).json()) as { portfolio: unknown }).portfolio).toEqual(PORTFOLIO);
+	});
+
+	test('keeping the account\'s portfolio stops the offer until the browser copy changes', async ({ page }) => {
+		await signIn(page);
+		expect((await putPortfolio(page)).status()).toBe(200);
+		await page.evaluate((p) => localStorage.setItem('leyden-portfolio', JSON.stringify(p)), { ...PORTFOLIO, holdings: [{ ticker: 'VWS', amount: 777 }] });
+		await page.goto('/portfolio');
+		await page.getByRole('button', { name: "Keep the account's" }).click();
+		await expect(page.getByTestId('browser-copy')).toHaveCount(0);
+		await page.reload();
+		await expect(page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem')).toHaveCount(3);
+		await expect(page.getByTestId('browser-copy')).toHaveCount(0);
+		// The browser's own copy is untouched.
+		expect(JSON.parse((await page.evaluate(() => localStorage.getItem('leyden-portfolio')))!).holdings).toEqual([{ ticker: 'VWS', amount: 777 }]);
 	});
 
 	test('signed in, the portfolio page loads from and saves to the account, not this browser', async ({ page }) => {
@@ -364,7 +528,29 @@ test.describe('accounts', () => {
 		await expect(page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem')).toHaveCount(0);
 		await page.goto('/account');
 		await expect(page.getByTestId('saved-status')).toContainText('could not be read');
-		await expect(page.getByRole('button', { name: 'Save my portfolio to my account' })).toHaveCount(0);
+		await expect(page.getByTestId('browser-copy')).toHaveCount(0);
+	});
+
+	test('removing the saved portfolio asks first and says what happened', async ({ page }) => {
+		await signIn(page);
+		const name = `rm_${uid()}`;
+		await rename(page, name);
+		expect((await putPortfolio(page)).status()).toBe(200);
+		await page.getByRole('button', { name: 'Public' }).click();
+		await expect(page.getByRole('button', { name: 'Public' })).toHaveAttribute('aria-pressed', 'true');
+		expect(await (await page.request.get('/api/ranking')).text()).toContain(name);
+
+		await accountReady(page);
+		await page.getByRole('button', { name: 'Remove saved portfolio' }).click();
+		// The required box stops the form; nothing is removed.
+		await expect(page.getByTestId('saved-status')).toContainText('3 holdings');
+		await page.getByLabel('Remove the copy saved in my account').check();
+		await page.getByRole('button', { name: 'Remove saved portfolio' }).click();
+		await expect(page.getByTestId('forgotten')).toHaveText(
+			'Saved portfolio removed. The copy in this browser, if any, is unchanged. You are no longer in the ranking; save a portfolio again to be ranked.'
+		);
+		await expect(page.getByTestId('saved-status')).toContainText('Nothing saved');
+		expect(await (await page.request.get('/api/ranking')).text()).not.toContain(name);
 	});
 
 	test('delete account removes the user and all data', async ({ page }) => {
@@ -397,6 +583,7 @@ test.describe('accounts', () => {
 		// Signed in, /account shows no form; /auth/request still does.
 		const email = `again.${uid()}@example.org`;
 		await page.goto('/auth/request');
+		await expect(page.getByTestId('signed-in-as')).toContainText('You are signed in as');
 		await page.getByLabel('Email').fill(email);
 		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
 		await expect(page.getByTestId('check-inbox')).toBeVisible();
@@ -429,6 +616,7 @@ test.describe('accounts', () => {
 
 		await page.getByRole('button', { name: 'Sign out everywhere' }).click();
 		await expect(page.getByRole('button', { name: 'Email me a sign-in link' })).toBeVisible();
+		await expect(page.getByTestId('signed-out-note')).toHaveText('Signed out on all your devices, including this one.');
 		await other.reload();
 		await expect(other.getByRole('button', { name: 'Email me a sign-in link' })).toBeVisible();
 		const [{ n }] = await sql`select count(*) as n from sessions s join users u on u.id = s.user_id where u.handle = ${handle}`;
@@ -443,5 +631,26 @@ test.describe('accounts', () => {
 		await page.getByLabel('Name', { exact: true }).fill('No Spaces!');
 		await page.getByRole('button', { name: 'Change name' }).click();
 		await expect(page.getByRole('alert')).toContainText('3 to 24 lower-case letters');
+	});
+
+	test('a taken name keeps what was typed, the focus and the scroll position', async ({ page, browser }) => {
+		const other = await browser.newPage({ extraHTTPHeaders: { 'x-forwarded-for': randomIp() } });
+		await signIn(other);
+		const taken = `taken_${uid()}`;
+		await rename(other, taken);
+		await other.close();
+
+		await signIn(page);
+		const field = page.getByLabel('Name', { exact: true });
+		await field.scrollIntoViewIfNeeded();
+		const y = await page.evaluate(() => scrollY);
+		await field.fill(taken);
+		await page.getByRole('button', { name: 'Change name' }).click();
+		await expect(page.getByRole('alert')).toHaveText('That name is taken.');
+		await expect(field).toHaveValue(taken);
+		await expect(field).toBeFocused();
+		await expect(field).toHaveAttribute('aria-describedby', 'handle-error handle-hint');
+		await expect(page).toHaveURL(/\/account$/);
+		expect(await page.evaluate(() => scrollY)).toBe(y);
 	});
 });

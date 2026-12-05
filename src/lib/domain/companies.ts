@@ -1,25 +1,9 @@
 // Figures derived from market snapshots for the company list and company pages.
 import type { Company, Group } from '../data.ts';
 import type { Consensus, CompanySnapshot, PricePoint } from '../market.ts';
-import type { Horizon } from './lookthrough.ts';
 
-// Neutral descriptions of what each projection label means, so none reads like a buy signal.
-export const HORIZON_LABELS: Record<Horizon, string> = { quick: 'Analyst target ≥15% above price', long: '2030 projection ≥60%', steady: 'Neither' };
-/** Short forms for narrow screens. */
-export const HORIZON_SHORT: Record<Horizon, string> = { quick: 'Target ≥15%', long: '2030 ≥60%', steady: 'Neither' };
-/**
- * What the labels mean, shown next to their first use on each page. `with2030` is false when the market data
- * provider has no 2030 projections, so the "2030 projection ≥60%" label is never given.
- */
-export function horizonDefinition(with2030: boolean): string {
-	return (
-		'Analyst target ≥15% above price: the mean 12-month analyst target is at least 15% above today’s price. ' +
-		(with2030
-			? '2030 projection ≥60%: otherwise, a projected gain of 60% or more by 2030. Neither: the rest. '
-			: 'Neither: the rest, including companies without analyst cover. The 2030 projection label is not used: the market data provider has no 2030 projections. ') +
-		'These describe projections, which are often wrong; they are not advice.'
-	);
-}
+// Projection labels live in horizon.ts; re-exported here for the company pages.
+export { HORIZON_LABELS, HORIZON_SHORT, horizonDefinition, upsidePct } from './horizon.ts';
 
 export const GROUP_LABELS: Record<Group, string> = {
 	own: 'Builders and owners',
@@ -38,11 +22,6 @@ export const RANGES = [
 	{ key: '5Y', days: 1260 }
 ] as const;
 export type RangeKey = (typeof RANGES)[number]['key'];
-
-/** Mean 12-month analyst target against the price now, in %. Null without analyst cover. */
-export function upsidePct(s: CompanySnapshot): number | null {
-	return s.consensus ? (s.consensus.targetMean / s.price - 1) * 100 : null;
-}
 
 /** Price change over the last year, in %. */
 export function yearChangePct(s: CompanySnapshot): number {
