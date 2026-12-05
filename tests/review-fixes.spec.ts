@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { globeReady } from './ready.ts';
 
 test.describe('home page country parameter', () => {
 	for (const bad of ['toString', '__proto__', 'valueOf', 'constructor', 'hasOwnProperty']) {
@@ -12,6 +13,7 @@ test.describe('home page country parameter', () => {
 	test('Back after leaving the page restores the country chosen last', async ({ page }) => {
 		await page.goto('/?country=276#map');
 		await expect(page.getByTestId('selected-name')).toHaveText('Germany');
+		await globeReady(page);
 		await page.getByRole('combobox', { name: 'Choose a country' }).selectOption('250');
 		await expect(page.getByTestId('selected-name')).toHaveText('France');
 		await expect(page).toHaveURL(/\/\?country=250#map$/);
@@ -329,6 +331,7 @@ test('the globe does not move when the company chips change', async ({ page }) =
 	const canvas = page.locator('#map canvas');
 	const top = async () => (await canvas.boundingBox())!.y + (await page.evaluate(() => scrollY));
 	await expect(page.getByTestId('active-here').locator('a.chip').first()).toBeVisible();
+	await globeReady(page);
 	const before = await top();
 	await page.getByLabel('Choose a country').selectOption({ label: 'Iceland' });
 	await expect(page.getByTestId('active-here')).toContainText('None of the companies');
@@ -405,6 +408,7 @@ test('market figures link to the numbered market data source', async ({ page }) 
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');
+	await globeReady(page);
 	await page.getByLabel('Choose a country').selectOption({ label: 'France' });
 	await expect(page.getByTestId('selected-name')).toHaveText('France');
 	await expect(page).toHaveURL(/[?&]country=250/);

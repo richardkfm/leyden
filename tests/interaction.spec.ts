@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator } from '@playwright/test';
+import { globeReady } from './ready.ts';
 
 // The rows of sources.csv plus the market data provider, which is listed last.
 const SOURCE_COUNT = readFileSync(new URL('../data/sources.csv', import.meta.url), 'utf8').trim().split('\n').length - 1 + 1;
@@ -23,6 +24,7 @@ const painted = (canvas: Locator) =>
 test.describe('keyboard', () => {
 	test.beforeEach(async ({ page }) => {
 		await page.goto('/');
+		await globeReady(page);
 	});
 
 	test('layer buttons work with Tab, Enter and Space', async ({ page }) => {
@@ -52,6 +54,7 @@ test.describe('keyboard', () => {
 test.describe('layers and panel', () => {
 	test.beforeEach(async ({ page }) => {
 		await page.goto('/');
+		await globeReady(page);
 	});
 
 	test('Demand legend runs from a negative to a positive end', async ({ page }) => {

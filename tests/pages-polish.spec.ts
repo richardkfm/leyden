@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { globeReady } from './ready.ts';
 
 // Fixes from the December 2026 design, usability and investor reviews: home, companies, company pages, sources.
 
@@ -30,6 +31,7 @@ test.describe('home hero', () => {
 
 	test('log legends label their low end with the floor the colours use (B-10)', async ({ page }) => {
 		await page.goto('/');
+		await globeReady(page);
 		const ends = page.getByTestId('legend').locator('.ends span');
 		await expect(ends.first()).toHaveText('≤ 0.1 GW');
 		await page.getByRole('button', { name: 'Added' }).click();
@@ -41,11 +43,13 @@ test.describe('home hero', () => {
 test.describe('addresses', () => {
 	test('the globe layer is kept in the URL next to the country (U-18)', async ({ page }) => {
 		await page.goto('/#map');
+		await globeReady(page);
 		await page.getByRole('button', { name: 'Added' }).click();
 		await expect(page).toHaveURL(/\/\?layer=added#map$/);
 		await page.getByLabel('Choose a country').selectOption({ label: 'Germany' });
 		await expect(page).toHaveURL(/\/\?country=276&layer=added#map$/);
 		await page.reload();
+		await globeReady(page);
 		await expect(page.getByRole('button', { name: 'Added' })).toHaveAttribute('aria-pressed', 'true');
 		await expect(page.getByTestId('selected-name')).toHaveText('Germany');
 		await expect(page.getByTestId('legend')).toContainText('Net renewable capacity added');
@@ -55,6 +59,7 @@ test.describe('addresses', () => {
 		await page.getByRole('button', { name: 'Demand' }).click();
 		await page.goto('/companies');
 		await page.goBack();
+		await globeReady(page);
 		await expect(page.getByRole('button', { name: 'Demand' })).toHaveAttribute('aria-pressed', 'true');
 		await expect(page.getByTestId('selected-name')).toHaveText('Germany');
 	});
