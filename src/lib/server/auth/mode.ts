@@ -28,9 +28,9 @@ export function linkOrigin(url: URL, env: Env = process.env, viteDev: boolean = 
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 
-function hostname(value: string): string | null {
+function parse(value: string): URL | null {
 	try {
-		return new URL(value).hostname;
+		return new URL(value);
 	} catch {
 		return null;
 	}
@@ -38,11 +38,13 @@ function hostname(value: string): string | null {
 
 /**
  * True when ORIGIN is a loopback address (the compose default) but a request came in under another
- * host name: the site is served elsewhere while sign-in links still point at localhost.
+ * host name or port: the site is served elsewhere while sign-in links and CSRF checks still use ORIGIN.
  */
 export function localOriginServedElsewhere(origin: string | undefined, hostHeader: string | null): boolean {
 	if (!origin || !hostHeader) return false;
-	const configured = hostname(origin);
-	const requested = hostname(`http://${hostHeader}`);
-	return configured !== null && requested !== null && LOOPBACK.has(configured) && !LOOPBACK.has(requested);
+	const configured = parse(origin);
+	if (!configured || !LOOPBACK.has(configured.hostname)) return false;
+	// Parsed with ORIGIN's scheme, so a default port reads the same with or without it.
+	const requested = parse(`${configured.protocol}//${hostHeader}`);
+	return requested !== null && (!LOOPBACK.has(requested.hostname) || requested.port !== configured.port);
 }

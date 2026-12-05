@@ -7,6 +7,13 @@ describe('localOriginServedElsewhere', () => {
 		expect(localOriginServedElsewhere('http://127.0.0.1:3000', '203.0.113.7:3000')).toBe(true);
 	});
 
+	it('flags a localhost ORIGIN reached on another port', () => {
+		expect(localOriginServedElsewhere('http://localhost:3000', 'localhost:8080')).toBe(true);
+		expect(localOriginServedElsewhere('http://localhost', 'localhost:3000')).toBe(true);
+		expect(localOriginServedElsewhere('http://localhost', 'localhost:80')).toBe(false);
+		expect(localOriginServedElsewhere('https://localhost', 'localhost:443')).toBe(false);
+	});
+
 	it('stays quiet for loopback requests or a real ORIGIN', () => {
 		expect(localOriginServedElsewhere('http://localhost:3000', 'localhost:3000')).toBe(false);
 		expect(localOriginServedElsewhere('http://localhost:3000', '127.0.0.1:3000')).toBe(false);
