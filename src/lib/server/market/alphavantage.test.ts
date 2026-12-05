@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Company } from '#lib/data.ts';
-import { AlphaVantageProvider, parseOverview, parseWeekly, symbolFor, toConsensus } from './alphavantage.ts';
+import { AlphaVantageProvider, type CacheFile, parseOverview, parseWeekly, symbolFor, toConsensus } from './alphavantage.ts';
 
 const co = (ticker: string, exchange: string, over: Partial<Company> = {}): Company => ({ ticker, name: ticker, exchange, currency: 'USD', group: 'sol', role: '', countries: ['840'], sourceId: 's', ...over });
 
@@ -64,11 +64,13 @@ describe('AlphaVantageProvider', () => {
 			fetch: (async (input: string | URL | Request) => {
 				const url = new URL(String(input));
 				calls.push(`${url.searchParams.get('function')} ${url.searchParams.get('symbol')}`);
-				return new Response(JSON.stringify(respond(url)));
+				const body = respond(url);
+				return body instanceof Response ? body : new Response(JSON.stringify(body));
 			}) as typeof fetch
 		};
 		const p = new AlphaVantageProvider(companies, opts);
-		return { p, calls, cacheFile, opts, advance: (h: number) => (now = new Date(now.getTime() + h * 3_600_000)) };
+		const cache = () => JSON.parse(readFileSync(cacheFile, 'utf8')) as CacheFile;
+		return { p, calls, cacheFile, cache, opts, advance: (h: number) => (now = new Date(now.getTime() + h * 3_600_000)) };
 	}
 
 	const closes = { '2025-11-28': 100, '2025-12-05': 110, '2026-11-27': 120, '2026-12-03': 150 };
@@ -112,5 +114,37 @@ describe('AlphaVantageProvider', () => {
 		while (await p.refreshOne());
 		expect(calls).toHaveLength(1);
 		expect(await p.snapshot(companies[0])).toBeNull();
+	});
+
+	it('backs off a failing symbol so it cannot use up the budget of the others', async () => {
+		const { p, calls, cache, advance } = setup((url) =>
+			url.searchParams.get('symbol') === 'FSLR' ? new Response('<html>Bad gateway</html>', { status: 502 }) : respond(url)
+		);
+		while (await p.refreshOne());
+		// FSLR failed once and waits; the budget went to ENR.DEX.
+		expect(calls).toEqual(['TIME_SERIES_WEEKLY FSLR', 'TIME_SERIES_WEEKLY ENR.DEX', 'OVERVIEW FSLR']);
+		expect(await p.snapshot(companies[1])).not.toBeNull();
+		expect(cache().failed).toMatchObject({ 'weekly FSLR': { count: 1 }, 'overview FSLR': { count: 1 } });
+		// A day later (budget reset), FSLR is retried once per job; the waits then double.
+		advance(24);
+		while (await p.refreshOne());
+		expect(calls.slice(3)).toEqual(['TIME_SERIES_WEEKLY FSLR', 'OVERVIEW FSLR', 'OVERVIEW ENR.DEX']);
+		expect(cache().failed?.['weekly FSLR']?.count).toBe(2);
+	});
+
+	it('clears the failure once the symbol answers again, and does not count network errors as calls', async () => {
+		let down = true;
+		const { p, calls, cache, advance } = setup((url) => {
+			if (down) throw new TypeError('fetch failed');
+			return respond(url);
+		});
+		expect(await p.refreshOne()).toBe(true);
+		expect(cache()).toMatchObject({ calls: 0, failed: { 'weekly FSLR': { count: 1 } } });
+		down = false;
+		advance(1);
+		while (await p.refreshOne());
+		expect(calls.filter((c) => c === 'TIME_SERIES_WEEKLY FSLR')).toHaveLength(2);
+		expect(cache().failed?.['weekly FSLR']).toBeUndefined();
+		expect(await p.snapshot(companies[0])).not.toBeNull();
 	});
 });
