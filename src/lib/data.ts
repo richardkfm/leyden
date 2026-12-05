@@ -120,7 +120,7 @@ const WORLD_UNITS: [RegExp, string][] = [
 	[/^[a-z_]+_growth$/, 'TWh'],
 	[/^population$/, 'people']
 ];
-export const GROUPS: Group[] = ['own', 'sol', 'win', 'sto', 'grid', 'fund'];
+const GROUPS: Group[] = ['own', 'sol', 'win', 'sto', 'grid', 'fund'];
 
 const METRICS: LensKey[] = ['built', 'added', 'planned', 'batteries', 'demand', 'gap'];
 

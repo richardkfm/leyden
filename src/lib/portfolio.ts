@@ -24,7 +24,7 @@ export const MAX_AMOUNT = 1e9;
  * Largest amount a stored holding may have. Above MAX_AMOUNT because converting a capped amount to another
  * currency is never capped again (that would lose money); twice the cap covers any EUR/USD rate.
  */
-export const MAX_STORED_AMOUNT = 2 * MAX_AMOUNT;
+const MAX_STORED_AMOUNT = 2 * MAX_AMOUNT;
 
 export function emptyPortfolio(): Portfolio {
 	return { currency: 'EUR', holdings: [], targets: null };

@@ -26,10 +26,6 @@ export function expiresAt(now: Date, ttlMs: number): Date {
 	return new Date(now.getTime() + ttlMs);
 }
 
-export function isExpired(expires: Date, now: Date): boolean {
-	return expires.getTime() <= now.getTime();
-}
-
 /** Lower-cased email if it is plausible and of sane length, else null. */
 export function normalizeEmail(input: unknown): string | null {
 	if (typeof input !== 'string') return null;
