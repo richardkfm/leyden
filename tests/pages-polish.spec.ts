@@ -65,6 +65,15 @@ test.describe('company pages with a real provider', () => {
 		for (const text of await page.getByTestId('source-note').allTextContents()) expect(text).not.toMatch(/Sources?:\s*\./);
 	});
 
+	test('an exchange the provider does not cover is named plainly; a covered one waits for data (I-2)', async ({ page }) => {
+		await page.goto(AV + '/companies/VWS');
+		await expect(page.getByTestId('no-data')).toContainText('Alpha Vantage does not cover listings in Copenhagen');
+		await expect(page.getByTestId('no-data')).toContainText("not counted in a portfolio's look-through");
+		await expect(page.getByTestId('no-data')).not.toContainText('within a day');
+		await page.goto(AV + '/companies/NEE');
+		await expect(page.getByTestId('no-data')).toContainText('Alpha Vantage has not sent prices for this listing');
+	});
+
 	test('"No data" in the facts is quiet: 14px sans at 400, muted (D-7)', async ({ page }) => {
 		await page.goto(AV + '/companies/IBE');
 		const none = page.locator('.facts dd', { hasText: 'No data' }).first();

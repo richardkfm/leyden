@@ -115,7 +115,13 @@
 					<SourceNote sources={data.sources} ids={[]} market={data.marketInfo} lead="{data.marketInfo.priceInterval === 'week' ? 'Weekly' : 'Daily'} closing prices in {s.currency}." />
 
 				{:else}
-					<p class="meta" data-testid="no-data">No price data: {data.marketInfo.provider} has no prices for this listing yet. Data for a newly added company arrives within a day; some exchanges are not covered.</p>
+					<p class="meta" data-testid="no-data">
+						{#if data.covered}
+							No price data yet: {data.marketInfo.provider} has not sent prices for this listing. Data for a newly added company arrives within a day.
+						{:else}
+							No price data: {data.marketInfo.provider} does not cover listings in {co.exchange}, so Leyden has no price or market value for {co.name}. Without a market value, a holding in {co.name} is not counted in a portfolio's look-through.
+						{/if}
+					</p>
 				{/if}
 				<dl class="facts">
 					<!-- In US dollars whatever the listing's currency, as look-through uses it. -->
