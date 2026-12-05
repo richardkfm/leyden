@@ -24,12 +24,12 @@
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
 	import Ref from '#lib/components/Ref.svelte';
-	import { parseMoneyInput } from '#lib/domain/brokercsv.ts';
+	import { otherLabel, parseMoneyInput } from '#lib/domain/brokercsv.ts';
 	import { horizonDefinition } from '#lib/domain/horizon.ts';
 	import { amountText, checkAmount, type AmountCheck } from '#lib/domain/holdings.ts';
 	import { OTHER, type Currency } from '#lib/domain/lookthrough.ts';
 	import { money, nHoldings } from '#lib/format.ts';
-	import { MAX_AMOUNT } from '#lib/portfolio.ts';
+	import { MAX_AMOUNT, MAX_LABEL } from '#lib/portfolio.ts';
 
 	interface Option {
 		ticker: string;
@@ -116,9 +116,9 @@
 			return;
 		}
 		addAmount = amountText(c.amount);
-		const label = addTicker === OTHER ? addLabel.trim().slice(0, 60) || 'Other holding' : undefined;
+		const label = addTicker === OTHER ? addLabel.trim().slice(0, MAX_LABEL) || undefined : undefined;
 		const r = onadd(addTicker, c.amount, label);
-		const name = label ?? nameOf(addTicker);
+		const name = addTicker === OTHER ? otherLabel(label) : nameOf(addTicker);
 		addMsg = r.capped
 			? `Added to the holding you already had, which is now capped at ${cap}.`
 			: c.capped

@@ -1,7 +1,7 @@
 // Edits to a list of holdings. Pure: each returns a new list.
 // Amounts the user types are rounded to cents and capped at MAX_AMOUNT. Amounts derived from them (currency
 // conversion) keep full precision and are rounded only for display, so switching back and forth loses nothing.
-import { MAX_AMOUNT, MAX_HOLDINGS } from '../portfolio.ts';
+import { cents, MAX_AMOUNT, MAX_HOLDINGS } from '../portfolio.ts';
 import { convert, OTHER, type Currency, type Holding } from './lookthrough.ts';
 
 export type AmountCheck =
@@ -16,7 +16,7 @@ export type AmountCheck =
 export function checkAmount(v: number | null, allowZero = false): AmountCheck {
 	if (v === null || !Number.isFinite(v)) return { ok: false, reason: 'invalid' };
 	if (v < 0) return { ok: false, reason: 'negative' };
-	const amount = Math.round(v * 100) / 100;
+	const amount = cents(v);
 	if (amount === 0 && !allowZero) return { ok: false, reason: 'zero' };
 	return amount > MAX_AMOUNT ? { ok: true, amount: MAX_AMOUNT, capped: true } : { ok: true, amount, capped: false };
 }
@@ -68,5 +68,5 @@ export function convertHoldings(list: Holding[], from: Currency, to: Currency, p
 
 /** An amount as it shows in an input field: at most two decimals, no grouping. */
 export function amountText(v: number): string {
-	return String(Math.round(v * 100) / 100);
+	return String(cents(v));
 }

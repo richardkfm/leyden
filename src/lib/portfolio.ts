@@ -20,6 +20,9 @@ const OLD_DEFAULT_TARGETS: Record<Area, number> = { sol: 25, win: 20, sto: 20, g
 export const MAX_HOLDINGS = 200;
 /** Largest amount a user can enter for one holding. */
 export const MAX_AMOUNT = 1e9;
+/** Longest label of a holding outside Leyden's list. */
+export const MAX_LABEL = 60;
+export const cents = (x: number) => Math.round(x * 100) / 100;
 /**
  * Largest amount a stored holding may have. Above MAX_AMOUNT because converting a capped amount to another
  * currency is never capped again (that would lose money); twice the cap covers any EUR/USD rate.
@@ -35,7 +38,7 @@ function parseHolding(h: unknown): Holding | null {
 	const { ticker, amount, label } = h as Record<string, unknown>;
 	if (typeof ticker !== 'string' || !/^[A-Z0-9.]{1,12}$/.test(ticker)) return null;
 	if (typeof amount !== 'number' || !Number.isFinite(amount) || amount < 0 || amount > MAX_STORED_AMOUNT) return null;
-	if (label !== undefined && (typeof label !== 'string' || label.length > 60)) return null;
+	if (label !== undefined && (typeof label !== 'string' || label.length > MAX_LABEL)) return null;
 	return label === undefined ? { ticker, amount } : { ticker, amount, label };
 }
 
