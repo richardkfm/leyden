@@ -44,7 +44,8 @@
 		const none = missing.length ? ` No data for ${missing.join(' or ')}: ${why} ${missing.length > 1 ? 'these figures' : 'this figure'} in one.` : '';
 		return notes.join('. ') + '.' + none;
 	});
-	let range: Range = $state(RANGES[2]);
+	// Raw, so the chosen entry stays the same object as in RANGES and compares equal.
+	let range: Range = $state.raw(RANGES[2]);
 	const series = $derived(lastDays(data.history, range.days));
 	const hz = $derived(s && horizon(s));
 	/** Bar rows for shares of a whole, with one precision per list. */
