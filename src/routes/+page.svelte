@@ -26,6 +26,9 @@
 	const isLens = (k: string | null): k is LensKey => LENS_KEYS.includes(k as LensKey);
 	let lensKey: LensKey = $state(untrack(() => (isLens(urlLayer) ? urlLayer : 'built')));
 	let selected = $state(untrack(() => (own(data.countries, urlCountry) ? urlCountry! : '156')));
+	// A country picked in the server-rendered list before the page became interactive: hydration would reset the list
+	// to the server's choice, so it is read here, before the template runs, and applied once the page has mounted.
+	let early = typeof document === 'undefined' ? null : (document.querySelector<HTMLSelectElement>('#map select[name="country"]')?.value ?? null);
 	/** Records the country (when one was chosen) and the layer in the URL, replacing the entry, so a reload, Back or a shared link keeps them. */
 	function record(country: string | null, layer: LensKey) {
 		const q = [country && `country=${country}`, layer !== 'built' && `layer=${layer}`].filter(Boolean);
@@ -38,6 +41,9 @@
 	$effect(() => {
 		const c = urlCountry, l = urlLayer;
 		untrack(() => {
+			const pick = early;
+			early = null;
+			if (pick !== selected && own(data.countries, pick)) return choose(pick!);
 			const knownCountry = !!own(data.countries, c);
 			if (knownCountry) selected = c!;
 			if (isLens(l)) lensKey = l;
@@ -154,20 +160,27 @@
 		</div>
 
 		<div class="controls">
-			<div class="lenses js-only" role="group" aria-label="Map layer">
+			<!-- A plain GET form, so a layer pressed before the page is interactive still loads that layer. -->
+			<form method="get" class="lenses js-only" role="group" aria-label="Map layer">
+				{#if own(data.countries, urlCountry)}<input type="hidden" name="country" value={urlCountry} />{/if}
 				{#each lensButtons as l (l.key)}
 					<button
 						class="btn"
 						class:on={l.key === lensKey}
 						class:empty={l.empty}
 						aria-pressed={l.key === lensKey}
-						onclick={() => chooseLayer(l.key)}
+						name="layer"
+						value={l.key}
+						onclick={(e) => {
+							e.preventDefault();
+							chooseLayer(l.key);
+						}}
 					>
 						{l.label}
 						{#if l.empty}<span class="nd">No data yet</span>{/if}
 					</button>
 				{/each}
-			</div>
+			</form>
 			<div class="legend" data-testid="legend">
 				<p class="meta strong">{lensDesc}</p>
 				{#if hasData}
