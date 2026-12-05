@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { arcPath } from '#lib/chart.ts';
+	import { share } from '#lib/format.ts';
 	import { C } from './palette.ts';
 
 	interface Slice {
@@ -22,7 +23,6 @@
 	let pinned: number | null = $state(null);
 	const active = $derived(peek ?? pinned);
 	const total = $derived(slices.reduce((s, d) => s + d.value, 0));
-	const share = (v: number) => Math.round((v / total) * 100) + '%';
 	const segs = $derived.by(() => {
 		let a = 0;
 		return slices.map((d) => {
@@ -31,7 +31,7 @@
 			return arcPath(120, 120, 64, 108, a0, a);
 		});
 	});
-	const summary = $derived(title + ': ' + slices.map((d) => `${d.label} ${d.text} (${share(d.value)})`).join(', ') + '.');
+	const summary = $derived(title + ': ' + slices.map((d) => `${d.label} ${d.text} (${share(d.value / total)})`).join(', ') + '.');
 </script>
 
 <!-- The centre text is HTML over the chart, so it stays on the type scale whatever width the chart scales to. -->

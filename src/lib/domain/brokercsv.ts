@@ -1,6 +1,7 @@
 // Broker CSV import. Runs in the browser only: the file never leaves the user's device.
 // Accepts a ticker or a name plus an amount, with ';', ',' or tab separators, an optional
 // header row, quoted fields, European ("1.234,56") or US ("1,234.56") numbers and currency symbols.
+import { count, nHoldings } from '../format.ts';
 import { MAX_AMOUNT, MAX_HOLDINGS } from '../portfolio.ts';
 import { parseCsv } from './csv.ts';
 import { addHolding } from './holdings.ts';
@@ -362,15 +363,13 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[], op
 	return res;
 }
 
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 /** What an import did, in words that add up: holdings = recognised + not recognised, and every other row is accounted for. */
 export function importSummary(r: BrokerImport, cap: string): string {
 	const out: string[] = [];
 	if (r.holdings.length) {
 		const parts = [`${r.recognised} recognised`];
 		if (r.notRecognised) parts.push(`${r.notRecognised} not in Leyden's list and counted as 0 W`);
-		out.push(`Imported ${count(r.holdings.length, 'holding', 'holdings')}: ${parts.join(', ')}.`);
+		out.push(`Imported ${nHoldings(r.holdings.length)}: ${parts.join(', ')}.`);
 	} else out.push('No rows with a name and an amount above zero were found. Nothing was changed.');
 	const conv = Object.entries(r.converted ?? {});
 	if (conv.length) out.push(`Converted at ECB reference rates: ${conv.map(([c, n]) => `${count(n, 'row', 'rows')} from ${c}`).join(', ')}.`);

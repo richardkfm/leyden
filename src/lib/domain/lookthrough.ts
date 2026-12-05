@@ -6,7 +6,7 @@ import { own } from '../own.ts';
 import { AREAS, REGIONS, type Area } from './areas.ts';
 import { builtKind } from './capacity.ts';
 import { horizon, type Horizon } from './horizon.ts';
-import { formatEnergy, formatPower } from './units.ts';
+import { energy, power } from '../format.ts';
 
 export { AREAS, REGIONS, regionOf, type Area } from './areas.ts';
 export { horizon, type Horizon } from './horizon.ts';
@@ -239,10 +239,10 @@ export function holdingLine(h: HoldingLook, exchange = ''): string {
 		return '0 W: ' + why[h.reason];
 	}
 	const parts = [
-		h.ownedW > 0 && `${formatPower(h.ownedW)} owned`,
-		h.shippedWPerYear > 0 && `${formatPower(h.shippedWPerYear)} shipped a year`,
-		h.pipelineW > 0 && `${formatPower(h.pipelineW)} pipeline`,
-		h.storageWhPerYear > 0 && `${formatEnergy(h.storageWhPerYear)} storage a year`
+		h.ownedW > 0 && `${power(h.ownedW)} owned`,
+		h.shippedWPerYear > 0 && `${power(h.shippedWPerYear)} shipped a year`,
+		h.pipelineW > 0 && `${power(h.pipelineW)} pipeline`,
+		h.storageWhPerYear > 0 && `${energy(h.storageWhPerYear)} storage a year`
 	].filter(Boolean);
 	return parts.length ? parts.join(' · ') : '0 W';
 }
