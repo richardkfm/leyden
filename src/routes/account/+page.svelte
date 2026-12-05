@@ -5,7 +5,7 @@
 	import { resolve } from '$app/paths';
 	import SignInForm from '#lib/components/SignInForm.svelte';
 	import { browserCopyToOffer, type BrowserCopy } from '#lib/account-backend.ts';
-	import { HANDLE_PATTERN } from '#lib/handle.ts';
+	import { HANDLE_PATTERN, isRandomHandle } from '#lib/handle.ts';
 	import { localBackend } from '#lib/portfolio-store.svelte.ts';
 	import { loadFromAccount, saveToAccount } from '#lib/portfolio-sync.ts';
 
@@ -80,8 +80,16 @@
 	{:else if !data.account}
 		<h1 class="serif page-title">Sign in or create an account</h1>
 		{#if data.deleted}<p role="status" data-testid="deleted">Your account and all its data have been deleted.</p>{/if}
+		{#if data.signedOut === 'all'}
+			<p role="status" data-testid="signed-out-note">Signed out on all your devices, including this one.</p>
+		{:else if data.signedOut}
+			<p role="status" data-testid="signed-out-note">
+				Signed out. This browser shows its own portfolio again, the one it had before you signed in; what you changed
+				while signed in is kept in your account.
+			</p>
+		{/if}
 		<p class="lede">Sign in to save your portfolio across devices and to join the ranking.</p>
-		<SignInForm />
+		<SignInForm next={data.next} />
 	{:else}
 		{@const a = data.account}
 		<h1 class="serif page-title">Signed in as <span data-testid="account-handle">{a.handle}</span></h1>
@@ -155,6 +163,9 @@
 			</form>
 			{#if form?.handleError}<p class="error" id="handle-error" role="alert">{form.handleError}</p>{/if}
 			{#if form?.handleSaved}<p role="status">Name changed.</p>{/if}
+			{#if isRandomHandle(a.handle)}
+				<p data-testid="random-name">Leyden gave you the random name {a.handle} when you signed up. Change it to any name you like.</p>
+			{/if}
 			<p class="meta" id="handle-hint">3 to 24 lower-case letters, digits or underscores. Shown in the ranking if you are public.</p>
 		</section>
 

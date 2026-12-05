@@ -9,6 +9,11 @@ export function normalizeHandle(input: unknown): string | null {
 	return HANDLE_RE.test(h) ? h : null;
 }
 
+/** True for a handle randomHandle could have made, i.e. one the user has not chosen. */
+export function isRandomHandle(handle: string): boolean {
+	return /^member_[a-z0-9]{6}$/.test(handle);
+}
+
 /** A random handle such as "member_k3x9q2", given random bytes (at least 6). */
 export function randomHandle(bytes: Uint8Array): string {
 	const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';

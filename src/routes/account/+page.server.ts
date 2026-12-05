@@ -9,21 +9,28 @@ import {
 } from '#lib/server/account.ts';
 import { clearSessionCookie } from '#lib/server/auth/cookie.ts';
 import { endAllSessions } from '#lib/server/auth/index.ts';
+import { refererPath, safeNext } from '#lib/server/auth/next.ts';
 import { accountsEnabled } from '#lib/server/db/index.ts';
 
-export async function load({ locals, url, setHeaders }) {
+export async function load({ locals, url, request, setHeaders }) {
 	setHeaders({ 'cache-control': 'no-store' });
-	if (!accountsEnabled) return { enabled: false, account: null, deleted: false, unreachable: false };
+	if (!accountsEnabled) return { enabled: false, account: null, deleted: false, unreachable: false, signedOut: null, next: null };
 	const deleted = url.searchParams.has('deleted');
+	const signedOut = url.searchParams.get('signedout') === 'all' ? 'all' : url.searchParams.has('signedout') ? 'here' : null;
+	// After signing in, back to the page the user came from (an explicit ?next= wins), else this page.
+	const from = safeNext(url.searchParams.get('next')) ?? refererPath(request.headers.get('referer'), url.origin);
+	const next = from?.split(/[?#]/)[0] === '/account' ? null : from;
 	const unreachable = locals.accountUnreachable;
 	const user = locals.user;
 	const settings = user ? await accountSettings(user.id) : null;
-	if (!user || !settings) return { enabled: true, account: null, deleted, unreachable };
+	if (!user || !settings) return { enabled: true, account: null, deleted, unreachable, signedOut, next };
 	const saved = await loadPortfolio(user.id);
 	return {
 		enabled: true,
 		deleted,
 		unreachable,
+		signedOut: null,
+		next: null,
 		account: {
 			...settings,
 			saved: typeof saved === 'object' ? { holdings: saved.portfolio.holdings.length, updatedAt: saved.updatedAt.toISOString() } : null,
@@ -89,7 +96,7 @@ export const actions = {
 		if (!user) return fail(401, msg({}));
 		await endAllSessions(user.id);
 		clearSessionCookie(cookies);
-		redirect(303, '/account');
+		redirect(303, '/account?signedout=all');
 	},
 	delete: async ({ request, locals, cookies }) => {
 		const user = signedIn(locals);

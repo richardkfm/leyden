@@ -142,9 +142,48 @@ test.describe('accounts', () => {
 		expect(cookie.httpOnly).toBe(true);
 		expect(cookie.sameSite).toBe('Lax');
 
+		// A first sign-in gets a random name, and the page says it can be changed.
+		await expect(page.getByTestId('random-name')).toContainText(`Leyden gave you the random name ${handle}`);
+
 		await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click();
 		await expect(page.getByRole('banner').getByRole('link', { name: 'Sign in' })).toBeVisible();
+		await expect(page).toHaveURL(/\/account\?signedout$/);
+		await expect(page.getByTestId('signed-out-note')).toContainText('Signed out. This browser shows its own portfolio again');
 		expect((await page.context().cookies()).find((c) => c.name === 'leyden_session')).toBeUndefined();
+	});
+
+	test('signing in from a page returns to it, and signing out there stays on it', async ({ page }) => {
+		const email = `back.${uid()}@example.org`;
+		await page.goto('/portfolio');
+		await page.getByRole('banner').getByRole('link', { name: 'Sign in' }).click();
+		await expect(page).toHaveURL(/\/account$/);
+		await page.getByLabel('Email').fill(email);
+		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+		await expect(page.getByTestId('check-inbox')).toBeVisible();
+		const link = await linkFor(page.request, email);
+		expect(new URL(link).searchParams.get('next')).toBe('/portfolio');
+		await page.goto(link);
+		await page.getByRole('button', { name: 'Sign in to Leyden' }).click();
+		await expect(page).toHaveURL(/\/portfolio$/);
+		await expect(page.getByTestId('sync-status')).toContainText('Changes are saved to your account.');
+
+		await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click();
+		await expect(page).toHaveURL(/\/portfolio\?signedout$/);
+		await expect(page.getByTestId('signed-out-note')).toContainText('This browser shows its own portfolio again');
+	});
+
+	test('a next path to another site is ignored', async ({ page }) => {
+		const email = `evil.${uid()}@example.org`;
+		await page.goto('/auth/request?next=//evil.example/');
+		await page.getByLabel('Email').fill(email);
+		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+		await expect(page.getByTestId('check-inbox')).toBeVisible();
+		const link = new URL(await linkFor(page.request, email));
+		expect(link.searchParams.has('next')).toBe(false);
+		link.searchParams.set('next', '/\\evil.example');
+		await page.goto(link.href);
+		await page.getByRole('button', { name: 'Sign in to Leyden' }).click();
+		await expect(page).toHaveURL(/\/account$/);
 	});
 
 	test('the reply does not reveal whether an account exists', async ({ browser }) => {
@@ -543,6 +582,7 @@ test.describe('accounts', () => {
 		// Signed in, /account shows no form; /auth/request still does.
 		const email = `again.${uid()}@example.org`;
 		await page.goto('/auth/request');
+		await expect(page.getByTestId('signed-in-as')).toContainText('You are signed in as');
 		await page.getByLabel('Email').fill(email);
 		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
 		await expect(page.getByTestId('check-inbox')).toBeVisible();
@@ -575,6 +615,7 @@ test.describe('accounts', () => {
 
 		await page.getByRole('button', { name: 'Sign out everywhere' }).click();
 		await expect(page.getByRole('button', { name: 'Email me a sign-in link' })).toBeVisible();
+		await expect(page.getByTestId('signed-out-note')).toHaveText('Signed out on all your devices, including this one.');
 		await other.reload();
 		await expect(other.getByRole('button', { name: 'Email me a sign-in link' })).toBeVisible();
 		const [{ n }] = await sql`select count(*) as n from sessions s join users u on u.id = s.user_id where u.handle = ${handle}`;

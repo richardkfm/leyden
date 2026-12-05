@@ -17,11 +17,12 @@ describe('POST /auth/signout', () => {
 		const log = vi.spyOn(console, 'error').mockImplementation(() => {});
 		let thrown: unknown;
 		try {
-			await POST({ cookies } as never);
+			const request = new Request('http://localhost:4173/auth/signout', { method: 'POST', headers: { referer: 'http://localhost:4173/portfolio' } });
+			await POST({ cookies, request, url: new URL(request.url) } as never);
 		} catch (e) {
 			thrown = e;
 		}
-		expect(isRedirect(thrown)).toBe(true);
+		expect(isRedirect(thrown) && thrown.location).toBe('/portfolio?signedout');
 		expect(deleted).toEqual(['leyden_session']);
 		expect(log).toHaveBeenCalledWith('[auth] ending a session failed: Error code=ECONNREFUSED');
 		log.mockRestore();
