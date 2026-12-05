@@ -120,8 +120,14 @@ describe('legend text', () => {
 	it('drops the year when a layer has no data', () => {
 		expect(describeLens(LENSES[3], undefined)).toBe('Battery storage installed, GW');
 	});
-	it('marks clipped ends on linear lenses only', () => {
+	it('marks clipped ends on linear lenses', () => {
 		expect(legendEnds([-6, 12.8], demand)).toEqual(['≤ -6.0% a year', '≥ +12.8% a year']);
-		expect(legendEnds([0, 2258], built)).toEqual(['0 GW', '2,258 GW']);
+	});
+	it('labels the low end of a log lens with its floor when the minimum is below it', () => {
+		expect(legendEnds([0, 2258], built)).toEqual(['≤ 0.1 GW', '2,258 GW']);
+		expect(legendEnds([-0.042, 440], LENSES[1])).toEqual(['≤ 0.1 GW', '440 GW']);
+		expect(scale(-0.042, -0.042, 440, true)).toBe(scale(0.1, -0.042, 440, true));
+		expect(legendEnds([0.1, 300], built)).toEqual(['0.100 GW', '300 GW']);
+		expect(legendEnds([1.5, 300], built)).toEqual(['1.50 GW', '300 GW']);
 	});
 });
