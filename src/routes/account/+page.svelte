@@ -3,9 +3,10 @@
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import SignInForm from '#lib/components/SignInForm.svelte';
+	import { browserCopyToOffer, type BrowserCopy } from '#lib/account-backend.ts';
 	import { HANDLE_PATTERN } from '#lib/handle.ts';
-	import { STORAGE_KEY, parsePortfolio } from '#lib/portfolio.ts';
-	import { saveToAccount } from '#lib/portfolio-sync.ts';
+	import { localBackend } from '#lib/portfolio-store.svelte.ts';
+	import { loadFromAccount, saveToAccount } from '#lib/portfolio-sync.ts';
 
 	let { data, form } = $props();
 
@@ -15,33 +16,44 @@
 		hydrated = true;
 	});
 
-	function localPortfolio() {
-		try {
-			return parsePortfolio(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null'));
-		} catch {
-			return null;
-		}
+	// This browser's own portfolio, offered when it differs from the account's. Read as /portfolio reads it.
+	let offer = $state<BrowserCopy | null>(null);
+	let confirming = $state(false);
+	// The account version the offer was compared with: a save replaces only that one.
+	let base: string | null = null;
+	const savedAt = $derived(data.account?.saved?.updatedAt ?? null);
+	$effect(() => {
+		if (data.account && !data.account.unreadable) void readBrowserCopy(savedAt);
+	});
+
+	/** savedAt: the saved portfolio's version as the page shows it, null if none is saved. */
+	async function readBrowserCopy(savedAt: string | null) {
+		const local = (await localBackend().load()).portfolio;
+		offer = null;
+		if (!local?.holdings.length) return;
+		// Only a saved portfolio has to be fetched, to tell whether the browser's differs from it.
+		const r = savedAt === null ? null : await loadFromAccount();
+		if (r && !r.ok) return;
+		base = r?.value?.updatedAt ?? null;
+		// Offered here even if declined on /portfolio: this is where the saved portfolio is managed.
+		offer = browserCopyToOffer(local, r?.value?.portfolio ?? null, null);
 	}
 
-	async function saveLocal() {
-		const p = localPortfolio();
-		if (!p || p.holdings.length === 0) {
-			syncNote = 'There is no portfolio in this browser yet. Enter one under Your Portfolio first.';
-			return;
-		}
+	async function saveLocal(c: BrowserCopy) {
 		syncNote = 'Saving…';
-		// Only into an empty account: a portfolio saved meanwhile (another tab) is never replaced.
-		const r = await saveToAccount(p, null);
+		const r = await saveToAccount(c.portfolio, base);
+		confirming = false;
 		syncNote = r.ok
-			? 'Saved to your account.'
+			? `Saved this browser's portfolio to account ${data.account?.handle}.`
 			: r.error === 'signed-out'
 				? 'Your session ended. Sign in again.'
 				: r.error === 'conflict'
-					? 'Your account already has a saved portfolio; it was not replaced.'
+					? 'Your saved portfolio changed meanwhile (another tab or device), so nothing was replaced. Check it and try again.'
 					: 'Could not save. Try again later.';
-		if (r.ok) await invalidateAll();
+		if (r.ok || r.error === 'conflict') await invalidateAll();
 	}
 
+	const count = (n: number) => `${n} ${n === 1 ? 'holding' : 'holdings'}`;
 	const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 </script>
 
@@ -131,13 +143,32 @@
 				{:else if a.saved}
 					Saved {when(a.saved.updatedAt)}, {a.saved.holdings} {a.saved.holdings === 1 ? 'holding' : 'holdings'}. Only you can read it.
 				{:else}
-					Nothing saved to your account yet. Signed out, your portfolio lives only in this browser.
+					Nothing saved to your account yet. Signed in, what you enter under Your portfolio is saved here.
 				{/if}
 			</p>
+			{#if offer}
+				{@const c = offer}
+				<div class="offer" data-testid="browser-copy">
+					{#if c.accountHoldings === null}
+						<p>This browser has a portfolio with {count(c.portfolio.holdings.length)}. It is not in your account unless you save it.</p>
+						<button class="btn dark" type="button" onclick={() => saveLocal(c)}>Save this browser's portfolio to account {a.handle}</button>
+					{:else if confirming}
+						<p>
+							Replace the {count(c.accountHoldings)} saved in account {a.handle} with this browser's {count(c.portfolio.holdings.length)}?
+							The saved portfolio is not kept.
+						</p>
+						<div class="row">
+							<button class="btn dark" type="button" onclick={() => saveLocal(c)}>Replace</button>
+							<button class="btn" type="button" onclick={() => (confirming = false)}>Cancel</button>
+						</div>
+					{:else}
+						<p>This browser has a different portfolio, with {count(c.portfolio.holdings.length)}.</p>
+						<button class="btn" type="button" onclick={() => (confirming = true)}>Replace saved portfolio with this browser's</button>
+					{/if}
+					<p class="meta">Signed out, this browser shows its own portfolio; while you are signed in, Leyden shows your account's.</p>
+				</div>
+			{/if}
 			<div class="row">
-				{#if !a.saved && !a.unreadable}
-					<button class="btn dark" type="button" disabled={!hydrated} onclick={saveLocal}>Save my portfolio to my account</button>
-				{/if}
 				{#if a.saved || a.unreadable}
 					<form method="post" action="?/forgetPortfolio">
 						<button class="btn" type="submit">Remove saved portfolio</button>
@@ -216,5 +247,11 @@
 	}
 	.hair {
 		padding-top: 12px;
+	}
+	.offer {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		align-items: flex-start;
 	}
 </style>

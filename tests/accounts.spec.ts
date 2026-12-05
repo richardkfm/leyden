@@ -105,6 +105,9 @@ test.describe('database down', () => {
 		await expect(page.getByRole('button', { name: 'Email me a sign-in link' })).toHaveCount(0);
 		// The cookie is kept while the database is down.
 		expect((await page.context().cookies()).find((c) => c.name === 'leyden_session')).toBeDefined();
+		await page.goto('/portfolio');
+		await expect(page.getByTestId('account-unreachable')).toContainText('stay in this browser only');
+		await page.goto('/account');
 		await page.getByRole('button', { name: 'Sign out of this browser' }).click();
 		await page.goto('/account');
 		await expect(page.getByRole('button', { name: 'Email me a sign-in link' })).toBeVisible();
@@ -362,12 +365,70 @@ test.describe('accounts', () => {
 		expect(((await (await page.request.get('/api/portfolio')).json()) as { portfolio: unknown }).portfolio).toEqual(PORTFOLIO);
 	});
 
-	test('saving the browser portfolio from the account page', async ({ page }) => {
-		await signIn(page);
+	test('saving the browser portfolio from the account page takes a button that names the account', async ({ page }) => {
+		const { handle } = await signIn(page);
 		await page.evaluate((p) => localStorage.setItem('leyden-portfolio', JSON.stringify(p)), PORTFOLIO);
-		await page.getByRole('button', { name: 'Save my portfolio to my account' }).click();
-		await expect(page.getByTestId('sync-note')).toHaveText('Saved to your account.');
+		await page.reload();
+		await expect(page.getByTestId('browser-copy')).toContainText('This browser has a portfolio with 3 holdings.');
+		await page.getByRole('button', { name: `Save this browser's portfolio to account ${handle}` }).click();
+		await expect(page.getByTestId('sync-note')).toHaveText(`Saved this browser's portfolio to account ${handle}.`);
 		await expect(page.getByTestId('saved-status')).toContainText('3 holdings');
+		await expect(page.getByTestId('browser-copy')).toHaveCount(0);
+	});
+
+	test('replacing the saved portfolio with this browser\'s asks first', async ({ page }) => {
+		const { handle } = await signIn(page);
+		expect((await putPortfolio(page)).status()).toBe(200);
+		await page.evaluate((p) => localStorage.setItem('leyden-portfolio', JSON.stringify(p)), { ...PORTFOLIO, holdings: [{ ticker: 'VWS', amount: 777 }] });
+		await page.reload();
+		await page.getByRole('button', { name: "Replace saved portfolio with this browser's" }).click();
+		await expect(page.getByTestId('browser-copy')).toContainText(`Replace the 3 holdings saved in account ${handle} with this browser's 1 holding?`);
+		await page.getByRole('button', { name: 'Cancel' }).click();
+		await expect(page.getByTestId('saved-status')).toContainText('3 holdings');
+		await page.getByRole('button', { name: "Replace saved portfolio with this browser's" }).click();
+		await page.getByRole('button', { name: 'Replace', exact: true }).click();
+		await expect(page.getByTestId('saved-status')).toContainText('1 holding.');
+	});
+
+	test('after sign-in the browser portfolio is never saved to the account on its own', async ({ page }) => {
+		// Someone else's account (a link they sent) or a new one: the browser copy must not move into it unasked.
+		await page.goto('/portfolio');
+		await page.evaluate((p) => localStorage.setItem('leyden-portfolio', JSON.stringify(p)), PORTFOLIO);
+		const { handle } = await signIn(page);
+		await page.goto('/portfolio');
+		const holdings = page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem');
+		await expect(page.getByTestId('browser-copy')).toContainText(`Your account ${handle} has none saved yet`);
+		await expect(holdings).toHaveCount(0);
+		await page.getByLabel('Add a stock or fund').selectOption('FLNC');
+		await page.getByLabel(/^Amount,/).fill('500');
+		await page.getByRole('button', { name: 'Add', exact: true }).click();
+		await expect(page.getByTestId('sync-status')).toContainText('Saved to your account.');
+		const saved = (await (await page.request.get('/api/portfolio')).json()) as { portfolio: { holdings: { ticker: string }[] } };
+		expect(saved.portfolio.holdings.map((h) => h.ticker)).toEqual(['FLNC']);
+
+		// Now the account has its own portfolio: using the browser's replaces it, after a confirmation.
+		await expect(page.getByTestId('browser-copy')).toContainText(`different portfolio (3 holdings) from the one saved in your account ${handle} (1 holding)`);
+		await page.getByRole('button', { name: "Use this browser's portfolio" }).click();
+		await expect(page.getByTestId('browser-copy')).toContainText(`Replace the 1 holding saved in account ${handle} with this browser's 3 holdings?`);
+		await page.getByRole('button', { name: 'Replace', exact: true }).click();
+		await expect(page.getByTestId('browser-copy-done')).toHaveText(`This browser's portfolio is now saved in account ${handle}.`);
+		await expect(holdings).toHaveCount(3);
+		await expect(page.getByTestId('browser-copy')).toHaveCount(0);
+		expect(((await (await page.request.get('/api/portfolio')).json()) as { portfolio: unknown }).portfolio).toEqual(PORTFOLIO);
+	});
+
+	test('keeping the account\'s portfolio stops the offer until the browser copy changes', async ({ page }) => {
+		await signIn(page);
+		expect((await putPortfolio(page)).status()).toBe(200);
+		await page.evaluate((p) => localStorage.setItem('leyden-portfolio', JSON.stringify(p)), { ...PORTFOLIO, holdings: [{ ticker: 'VWS', amount: 777 }] });
+		await page.goto('/portfolio');
+		await page.getByRole('button', { name: "Keep the account's" }).click();
+		await expect(page.getByTestId('browser-copy')).toHaveCount(0);
+		await page.reload();
+		await expect(page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem')).toHaveCount(3);
+		await expect(page.getByTestId('browser-copy')).toHaveCount(0);
+		// The browser's own copy is untouched.
+		expect(JSON.parse((await page.evaluate(() => localStorage.getItem('leyden-portfolio')))!).holdings).toEqual([{ ticker: 'VWS', amount: 777 }]);
 	});
 
 	test('signed in, the portfolio page loads from and saves to the account, not this browser', async ({ page }) => {
@@ -427,7 +488,7 @@ test.describe('accounts', () => {
 		await expect(page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem')).toHaveCount(0);
 		await page.goto('/account');
 		await expect(page.getByTestId('saved-status')).toContainText('could not be read');
-		await expect(page.getByRole('button', { name: 'Save my portfolio to my account' })).toHaveCount(0);
+		await expect(page.getByTestId('browser-copy')).toHaveCount(0);
 	});
 
 	test('delete account removes the user and all data', async ({ page }) => {
