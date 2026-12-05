@@ -24,6 +24,8 @@ export class RateLimiter {
 	}
 }
 
+export type CooldownResult = 'ok' | 'cooldown' | 'cap';
+
 /**
  * Per-key cooldown plus a cap over a sliding window, counting only allowed hits. Refused attempts
  * do not extend anything, so someone requesting links for another person's address cannot keep
@@ -38,17 +40,22 @@ export class CooldownLimiter {
 		private readonly windowMs: number
 	) {}
 
-	take(key: string, now = Date.now()): boolean {
+	/** 'ok' counts a hit at `now`; release(key, now) takes it back if the action then failed. */
+	take(key: string, now = Date.now()): CooldownResult {
 		if (this.sent.size > 10_000) this.sweep(now);
 		const times = (this.sent.get(key) ?? []).filter((t) => t > now - this.windowMs);
-		const last = times.at(-1);
-		if ((last !== undefined && now - last < this.cooldownMs) || times.length >= this.max) {
-			this.sent.set(key, times);
-			return false;
-		}
-		times.push(now);
 		this.sent.set(key, times);
-		return true;
+		const last = times.at(-1);
+		if (last !== undefined && now - last < this.cooldownMs) return 'cooldown';
+		if (times.length >= this.max) return 'cap';
+		times.push(now);
+		return 'ok';
+	}
+
+	release(key: string, at: number): void {
+		const times = this.sent.get(key);
+		const i = times?.lastIndexOf(at) ?? -1;
+		if (i >= 0) times!.splice(i, 1);
 	}
 
 	private sweep(now: number) {

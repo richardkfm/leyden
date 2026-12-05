@@ -25,7 +25,9 @@ export const loginTokens = pgTable(
 		tokenHash: text('token_hash').primaryKey(),
 		email: text('email').notNull(),
 		expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-		usedAt: timestamp('used_at', { withTimezone: true })
+		usedAt: timestamp('used_at', { withTimezone: true }),
+		/** Hash of the nonce cookie of the browser that asked for the link; only that browser can use it. */
+		browserHash: text('browser_hash')
 	},
 	(t) => [index('login_tokens_email_idx').on(t.email)]
 );

@@ -5,6 +5,8 @@ import { createHash, randomBytes } from 'node:crypto';
 export const LOGIN_TOKEN_TTL_MS = 15 * 60 * 1000;
 export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const SESSION_COOKIE = 'leyden_session';
+/** A random nonce set by the browser that asks for a sign-in link; the link works only there. */
+export const SIGNIN_COOKIE = 'leyden_signin';
 
 /** 32 random bytes, base64url: safe in URLs and cookies. */
 export function newSecret(): string {
@@ -34,4 +36,26 @@ export function normalizeEmail(input: unknown): string | null {
 	const e = input.trim().toLowerCase();
 	if (e.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return null;
 	return e;
+}
+
+/** The key the per-address limit counts under. "a+1@x" reaches the same inbox as "a@x", so the tag is dropped. */
+export function rateLimitKey(email: string): string {
+	const at = email.lastIndexOf('@');
+	return email.slice(0, at).replace(/\+.*$/, '') + email.slice(at);
+}
+
+/**
+ * "mallory@example.com" -> "m•••••y@example.com": enough to recognise one's own address, or to see a stranger's.
+ * Three to five dots, so a long name does not run off a phone screen.
+ */
+export function maskEmail(email: string): string {
+	const at = email.lastIndexOf('@');
+	const local = email.slice(0, at);
+	const last = local.length > 2 ? local.at(-1) : '';
+	return local[0] + '•'.repeat(Math.min(5, Math.max(3, local.length - 2))) + last + email.slice(at);
+}
+
+/** True when the browser's nonce cookie is the one the link was requested with. */
+export function sameBrowser(storedHash: string | null, nonce: string | undefined): boolean {
+	return storedHash !== null && isWellFormedSecret(nonce) && hashSecret(nonce) === storedHash;
 }
