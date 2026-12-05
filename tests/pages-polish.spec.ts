@@ -39,6 +39,32 @@ test.describe('home hero', () => {
 });
 
 test.describe('addresses', () => {
+	test('the globe layer is kept in the URL next to the country (U-18)', async ({ page }) => {
+		await page.goto('/#map');
+		await page.getByRole('button', { name: 'Added' }).click();
+		await expect(page).toHaveURL(/\/\?layer=added#map$/);
+		await page.getByLabel('Choose a country').selectOption({ label: 'Germany' });
+		await expect(page).toHaveURL(/\/\?country=276&layer=added#map$/);
+		await page.reload();
+		await expect(page.getByRole('button', { name: 'Added' })).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.getByTestId('selected-name')).toHaveText('Germany');
+		await expect(page.getByTestId('legend')).toContainText('Net renewable capacity added');
+		await page.getByRole('button', { name: 'Built' }).click();
+		await expect(page).toHaveURL(/\/\?country=276#map$/);
+		// Back from another page restores both.
+		await page.getByRole('button', { name: 'Demand' }).click();
+		await page.goto('/companies');
+		await page.goBack();
+		await expect(page.getByRole('button', { name: 'Demand' })).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.getByTestId('selected-name')).toHaveText('Germany');
+	});
+
+	test('an unknown layer is dropped from the address and Built is shown (U-18)', async ({ page }) => {
+		await page.goto('/?country=276&layer=nope');
+		await expect(page).toHaveURL(/\/\?country=276$/);
+		await expect(page.getByRole('button', { name: 'Built' })).toHaveAttribute('aria-pressed', 'true');
+	});
+
 	test('the companies filter replaces the history entry and announces the count (U-14)', async ({ page }) => {
 		await page.goto('/sources');
 		await page.goto('/companies');
