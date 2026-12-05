@@ -39,7 +39,7 @@
 		</div>
 		<MockBanner market={data.marketInfo} />
 
-		<form method="get" class="filter field" data-sveltekit-keepfocus data-sveltekit-noscroll>
+		<form method="get" class="filter field" data-sveltekit-reset="false" data-sveltekit-replacestate>
 			<label for="country">Country where companies are active</label>
 			<div class="row">
 				<select
@@ -48,7 +48,8 @@
 					value={data.country ?? ''}
 					onchange={(e) => {
 						const v = e.currentTarget.value;
-						goto(v ? resolve(`/companies?country=${v}`) : resolve('/companies'), { reset: false });
+						// Each change replaces the entry, so Back leaves the page instead of stepping through countries.
+						goto(v ? resolve(`/companies?country=${v}`) : resolve('/companies'), { replace: true, reset: false });
 					}}
 				>
 					<option value="">All countries</option>
@@ -58,12 +59,11 @@
 				</select>
 				<noscript><button class="btn" type="submit">Filter</button></noscript>
 			</div>
-			{#if countryName}
-				<p class="meta" data-testid="filter-note">
-					Showing {data.companies.length} active in {countryName}.
-					<a href={resolve('/companies')}>Show all</a>
-				</p>
-			{/if}
+			<!-- A status region, so a screen reader hears the new count after each change of the filter. -->
+			<p class="meta" data-testid="filter-note">
+				<span role="status" class:visually-hidden={!countryName}>{countryName ? `Showing ${data.companies.length} active in ${countryName}.` : `Showing all ${data.companies.length} companies and funds.`}</span>
+				{#if countryName}<a href={resolve('/companies')}>Show all</a>{/if}
+			</p>
 		</form>
 
 		<div class="grid">
