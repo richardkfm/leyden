@@ -1,4 +1,5 @@
 import type { Company } from '#lib/data.ts';
+import { shiftDays } from '#lib/domain/dates.ts';
 import type { CompanySnapshot, FundLookThrough, PricePoint } from '#lib/market.ts';
 import type { CapacityPart, MarketDataProvider } from './provider.ts';
 
@@ -74,11 +75,10 @@ export class MockProvider implements MarketDataProvider {
 
 	async history(c: Company, tradingDays: number): Promise<PricePoint[]> {
 		const closes = this.closes(c, tradingDays);
-		const end = new Date(this.asOf + 'T00:00:00Z');
 		const dates: string[] = [];
-		for (const d = new Date(end); dates.length < tradingDays; d.setUTCDate(d.getUTCDate() - 1)) {
-			const wd = d.getUTCDay();
-			if (wd !== 0 && wd !== 6) dates.push(d.toISOString().slice(0, 10));
+		for (let d = this.asOf; dates.length < tradingDays; d = shiftDays(d, -1)) {
+			const wd = new Date(d).getUTCDay();
+			if (wd !== 0 && wd !== 6) dates.push(d);
 		}
 		dates.reverse();
 		return closes.map((close, i) => ({ date: dates[i], close }));
