@@ -5,6 +5,7 @@ import { safeNext } from '#lib/server/auth/next.ts';
 import { SESSION_COOKIE, SIGNIN_COOKIE, maskEmail } from '#lib/server/auth/token.ts';
 import { accountsEnabled } from '#lib/server/db/index.ts';
 import { logError } from '#lib/server/errorlog.ts';
+import { NOT_SET_UP } from '#lib/site.ts';
 
 const REFUSED: Record<TokenRefusal | 'unavailable', string> = {
 	invalid: 'This sign-in link is invalid, already used or expired. Ask for a new one.',
@@ -33,7 +34,7 @@ export async function load({ url, cookies, setHeaders }) {
 
 export const actions = {
 	default: async ({ request, cookies }) => {
-		if (!accountsEnabled) return fail(503, { error: 'Accounts are not set up on this server.' });
+		if (!accountsEnabled) return fail(503, { error: NOT_SET_UP });
 		const form = await request.formData();
 		let result: Awaited<ReturnType<typeof consumeLoginToken>>;
 		try {

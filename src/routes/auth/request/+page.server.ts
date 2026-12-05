@@ -4,6 +4,7 @@ import { signInNonce } from '#lib/server/auth/cookie.ts';
 import { refererPath, safeNext } from '#lib/server/auth/next.ts';
 import { accountsEnabled } from '#lib/server/db/index.ts';
 import { logError } from '#lib/server/errorlog.ts';
+import { NOT_SET_UP } from '#lib/site.ts';
 
 export function load({ url, request }) {
 	return { accountsEnabled, next: safeNext(url.searchParams.get('next')) ?? refererPath(request.headers.get('referer'), url.origin) };
@@ -22,7 +23,7 @@ export const actions = {
 		// Echoed back into the field, so an error never costs the user what they typed.
 		const email = String(form.get('email') ?? '').slice(0, 254);
 		const next = safeNext(form.get('next'));
-		if (!accountsEnabled) return fail(503, { email, next, error: 'Accounts are not set up on this server.' });
+		if (!accountsEnabled) return fail(503, { email, next, error: NOT_SET_UP });
 		const origin = linkOrigin(url);
 		if (!origin) {
 			console.error('[auth] set ORIGIN (e.g. https://leyden.example.org) to send sign-in links.');

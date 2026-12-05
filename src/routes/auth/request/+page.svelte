@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { NOT_SET_UP } from '#lib/site.ts';
 	import { resolve } from '$app/paths';
 	import SignInForm from '#lib/components/SignInForm.svelte';
 
@@ -13,7 +14,7 @@
 	<p class="kicker">Account</p>
 	<h1 class="serif page-title">Sign in or create an account</h1>
 	{#if !data.accountsEnabled}
-		<p class="lede" data-testid="accounts-off">Accounts are not set up on this server.</p>
+		<p class="lede" data-testid="accounts-off">{NOT_SET_UP}</p>
 	{:else if form?.sent}
 		<div role="status" data-testid="check-inbox">
 			<p class="lede">Check your inbox. If <strong data-testid="sent-to">{form.email}</strong> can receive mail, a sign-in link is on its way. It works once, for 15 minutes.</p>
