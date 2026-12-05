@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { replaceState } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
@@ -16,27 +16,41 @@
 
 	let { data } = $props();
 
-	let lensKey: LensKey = $state('built');
-	// After a shallow replaceState, page.url keeps the address the page was loaded with and the
+	// After a shallow navigation, page.url keeps the address the page was loaded with and the
 	// address bar is in page.shallow.url; Back from another page restores it the same way.
-	// A string, so it only changes when the search parameter does, not on hash changes such as #pace.
+	// Strings, so they only change when a search parameter does, not on hash changes such as #pace.
 	const urlCountry = $derived((page.shallow?.url ?? page.url).searchParams.get('country'));
+	const urlLayer = $derived((page.shallow?.url ?? page.url).searchParams.get('layer'));
+	const isLens = (k: string | null): k is LensKey => LENSES.some((l) => l.key === k);
+	let lensKey: LensKey = $state(untrack(() => (isLens(urlLayer) ? urlLayer : 'built')));
 	let selected = $state(untrack(() => (own(data.countries, urlCountry) ? urlCountry! : '156')));
-	// Links such as /?country=276#map (from a company page) select that country.
+	/** Records the country (when one was chosen) and the layer in the URL, replacing the entry, so a reload, Back or a shared link keeps them. */
+	function record(country: string | null, layer: LensKey) {
+		const q = [country && `country=${country}`, layer !== 'built' && `layer=${layer}`].filter(Boolean);
+		if ((q.length ? '?' + q.join('&') : '') === location.search) return;
+		// The path comes from resolve(); only the in-page anchor (#pace) is kept from the current address.
+		// eslint-disable-next-line svelte/no-navigation-without-resolve
+		goto((q.length ? resolve(`/?${q.join('&')}`) : resolve('/')) + location.hash, { shallow: true, replace: true, state: page.state });
+	}
+	// Links such as /?country=276&layer=added#map (from a company page, or shared) select that country and layer.
 	$effect(() => {
-		const c = urlCountry;
-		if (c && own(data.countries, c)) untrack(() => (selected = c));
-		// An unknown code would leave a shared link claiming a country the page does not show.
-		else if (c !== null)
-			// The path comes from resolve(); only the in-page anchor (#pace) is kept from the current address.
-			// eslint-disable-next-line svelte/no-navigation-without-resolve
-			untrack(() => replaceState(resolve('/') + location.hash, page.state));
+		const c = urlCountry, l = urlLayer;
+		untrack(() => {
+			const knownCountry = !!own(data.countries, c);
+			if (knownCountry) selected = c!;
+			if (isLens(l)) lensKey = l;
+			// An unknown code would leave a shared link claiming a country or layer the page does not show.
+			if ((c !== null && !knownCountry) || (l !== null && !isLens(l))) record(knownCountry ? c : null, isLens(l) ? l : 'built');
+		});
 	});
-	/** Selects a country and records it in the URL (replacing the entry), so a reload or shared link keeps it. */
 	function choose(id: string) {
 		if (!own(data.countries, id)) return;
 		selected = id;
-		if (urlCountry !== id) replaceState(resolve(`/?country=${id}${location.hash}`), page.state);
+		record(id, lensKey);
+	}
+	function chooseLayer(k: LensKey) {
+		lensKey = k;
+		record(own(data.countries, urlCountry) ? urlCountry : null, k);
 	}
 
 	const lens = $derived(LENSES.find((l) => l.key === lensKey)!);
@@ -123,7 +137,7 @@
 						class:on={l.key === lensKey}
 						class:empty={l.empty}
 						aria-pressed={l.key === lensKey}
-						onclick={() => (lensKey = l.key)}
+						onclick={() => chooseLayer(l.key)}
 					>
 						{l.label}
 						{#if l.empty}<span class="nd">No data yet</span>{/if}
@@ -144,12 +158,13 @@
 				<div class="panel-head">
 					<h2 class="serif" data-testid="selected-name">{country?.name ?? 'No data'}</h2>
 					<!-- A plain GET form, so the country list also works without JavaScript. -->
-					<form method="get" class="pick" data-sveltekit-keepfocus data-sveltekit-noscroll>
+					<form method="get" class="pick" data-sveltekit-reset="false" data-sveltekit-replacestate>
 						<select name="country" value={selected} aria-label="Choose a country" onchange={(e) => choose(e.currentTarget.value)}>
 							{#each options as c (c.isoNum)}
 								<option value={c.isoNum}>{c.name}</option>
 							{/each}
 						</select>
+						{#if lensKey !== 'built'}<input type="hidden" name="layer" value={lensKey} />{/if}
 						<noscript><button class="btn" type="submit">Show</button></noscript>
 					</form>
 				</div>
