@@ -38,7 +38,7 @@ export async function px(table: string, pick: Record<string, (text: string) => b
 	};
 	const codes = meta.variables.map((v) => v.code);
 	return body.data.map((d) => ({
-		...Object.fromEntries(codes.map((c, i) => [c, d.key[i]])),
+		codes: Object.fromEntries(codes.map((c, i) => [c, d.key[i]])),
 		labels: Object.fromEntries(codes.map((c, i) => [c, text(c, d.key[i])])),
 		value: Number(d.values[0])
 	}));
@@ -87,7 +87,7 @@ async function main() {
 	const byIso = new Map<string, { name: string; y: Record<number, number> }>();
 	for (const c of cap) {
 		if (!Number.isFinite(c.value)) continue;
-		const iso3 = c['Country/area'];
+		const iso3 = c.codes['Country/area'];
 		const e = byIso.get(iso3) ?? { name: c.labels['Country/area'], y: {} };
 		e.y[Number(c.labels.Year)] = c.value;
 		byIso.set(iso3, e);
