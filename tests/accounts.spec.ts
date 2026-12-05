@@ -256,7 +256,7 @@ test.describe('accounts', () => {
 
 		// The link was not used up: it still works where it was asked for, and shows the address masked.
 		await page.goto(link);
-		await expect(page.getByTestId('verify-email')).toHaveText(`m${'•'.repeat(email.indexOf('@') - 2)}${email.slice(email.indexOf('@') - 1)}`);
+		await expect(page.getByTestId('verify-email')).toHaveText(`m•••••${email.slice(email.indexOf('@') - 1)}`);
 		await page.getByRole('button', { name: 'Sign in to Leyden' }).click();
 		await expect(page).toHaveURL(/\/account$/);
 		expect((await page.context().cookies()).find((c) => c.name === 'leyden_signin')).toBeUndefined();

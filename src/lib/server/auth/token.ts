@@ -44,12 +44,15 @@ export function rateLimitKey(email: string): string {
 	return email.slice(0, at).replace(/\+.*$/, '') + email.slice(at);
 }
 
-/** "mallory@example.com" -> "m•••••y@example.com": enough to recognise one's own address, or to see a stranger's. */
+/**
+ * "mallory@example.com" -> "m•••••y@example.com": enough to recognise one's own address, or to see a stranger's.
+ * Three to five dots, so a long name does not run off a phone screen.
+ */
 export function maskEmail(email: string): string {
 	const at = email.lastIndexOf('@');
 	const local = email.slice(0, at);
 	const last = local.length > 2 ? local.at(-1) : '';
-	return local[0] + '•'.repeat(Math.max(3, local.length - 2)) + last + email.slice(at);
+	return local[0] + '•'.repeat(Math.min(5, Math.max(3, local.length - 2))) + last + email.slice(at);
 }
 
 /** True when the browser's nonce cookie is the one the link was requested with. */

@@ -67,6 +67,7 @@ describe('maskEmail', () => {
 	it('keeps the first and last letter of the name and the whole domain', () => {
 		expect(maskEmail('mallory@example.com')).toBe('m•••••y@example.com');
 		expect(maskEmail('ana@example.org')).toBe('a•••a@example.org');
+		expect(maskEmail('sebastian.siebert@example.org')).toBe('s•••••t@example.org');
 	});
 	it('never shows a short name whole', () => {
 		expect(maskEmail('ab@x.org')).toBe('a•••@x.org');
