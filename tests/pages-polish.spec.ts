@@ -216,6 +216,31 @@ test.describe('company pages with a real provider', () => {
 	});
 });
 
+test.describe('company pages', () => {
+	test('a long list of other countries folds into a disclosure (D-5)', async ({ page }) => {
+		await page.goto('/companies/VWS');
+		const others = page.getByTestId('other-countries');
+		await expect(others.locator('summary')).toHaveText(/^\d+ other countries$/);
+		await expect(others.locator('.chip').first()).toBeHidden();
+		expect((await others.locator('summary').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+		await others.locator('summary').click();
+		await expect(others.locator('.chip').first()).toBeVisible();
+		// A short list stays as chips.
+		await page.goto('/companies/FSLR');
+		await expect(page.getByTestId('other-countries')).toHaveCount(0);
+		await expect(page.getByTestId('countries').locator('.chip').first()).toBeVisible();
+	});
+
+	test('section labels are headings on the companies, company and fund pages (U-11)', async ({ page }) => {
+		await page.goto('/companies');
+		await expect(page.getByRole('heading', { level: 2, name: 'Watchlist' })).toBeVisible();
+		await page.goto('/companies/FSLR');
+		for (const name of ['Share price', /^Analyst ratings/, '12-month price targets', 'Countries active']) await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+		await page.goto('/companies/ICLN');
+		for (const name of ['Look-through holdings', /^By area/, 'By region, whole fund']) await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+	});
+});
+
 test.describe('analyst panel', () => {
 	test('ratings are plain counts in one neutral hue, with no verdict (I-8)', async ({ page }) => {
 		await page.goto(AV + '/companies/FSLR');
