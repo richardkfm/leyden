@@ -53,6 +53,15 @@
 		<h1 class="serif page-title">Accounts</h1>
 		<p class="lede" data-testid="accounts-off">Accounts are not set up on this server.</p>
 		<p class="meta">Your portfolio still works: it stays in this browser.</p>
+	{:else if data.unreachable}
+		<h1 class="serif page-title">Your account can't be reached</h1>
+		<p class="lede" role="status" data-testid="account-unreachable">
+			Leyden's database is not answering, so your account can't be reached right now. Changes you make on this site stay
+			in this browser only until it is back. Try again in a few minutes.
+		</p>
+		<form method="post" action={resolve('/auth/signout')}>
+			<button class="btn" type="submit">Sign out of this browser</button>
+		</form>
 	{:else if !data.account}
 		<h1 class="serif page-title">Sign in or create an account</h1>
 		{#if data.deleted}<p role="status" data-testid="deleted">Your account and all its data have been deleted.</p>{/if}

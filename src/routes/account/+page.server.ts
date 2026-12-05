@@ -13,15 +13,17 @@ import { accountsEnabled } from '#lib/server/db/index.ts';
 
 export async function load({ locals, url, setHeaders }) {
 	setHeaders({ 'cache-control': 'no-store' });
-	if (!accountsEnabled) return { enabled: false, account: null, deleted: false };
+	if (!accountsEnabled) return { enabled: false, account: null, deleted: false, unreachable: false };
 	const deleted = url.searchParams.has('deleted');
+	const unreachable = locals.accountUnreachable;
 	const user = locals.user;
 	const settings = user ? await accountSettings(user.id) : null;
-	if (!user || !settings) return { enabled: true, account: null, deleted };
+	if (!user || !settings) return { enabled: true, account: null, deleted, unreachable };
 	const saved = await loadPortfolio(user.id);
 	return {
 		enabled: true,
 		deleted,
+		unreachable,
 		account: {
 			...settings,
 			saved: typeof saved === 'object' ? { holdings: saved.portfolio.holdings.length, updatedAt: saved.updatedAt.toISOString() } : null,

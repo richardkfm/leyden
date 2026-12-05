@@ -97,6 +97,19 @@ test.describe('database down', () => {
 		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
 		await expect(page.getByRole('alert')).toContainText('Sign-in is unavailable right now');
 	});
+
+	test('signed in, the account says it cannot be reached; signing out still clears the cookie', async ({ page }) => {
+		await page.context().addCookies([{ name: 'leyden_session', value: randomBytes(32).toString('base64url'), url: DB_DOWN }]);
+		await page.goto('/account');
+		await expect(page.getByTestId('account-unreachable')).toContainText('stay in this browser only');
+		await expect(page.getByRole('button', { name: 'Email me a sign-in link' })).toHaveCount(0);
+		// The cookie is kept while the database is down.
+		expect((await page.context().cookies()).find((c) => c.name === 'leyden_session')).toBeDefined();
+		await page.getByRole('button', { name: 'Sign out of this browser' }).click();
+		await page.goto('/account');
+		await expect(page.getByRole('button', { name: 'Email me a sign-in link' })).toBeVisible();
+		expect((await page.context().cookies()).find((c) => c.name === 'leyden_session')).toBeUndefined();
+	});
 });
 
 test.describe('accounts', () => {
