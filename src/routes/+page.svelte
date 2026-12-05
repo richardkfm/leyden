@@ -104,8 +104,8 @@
 	const activeHere = $derived(activeInCountry(data.companies, data.countryFigures, selected));
 	const hereSources = $derived(activeHere.flatMap((a) => (a.figure ? [a.figure.sourceId] : [])));
 	const FIGURE_WORDS = { owned_gw: 'owned', shipped_gw_per_year: 'shipped a year', pipeline_gw: 'pipeline', storage_gwh_per_year: 'storage a year' } as const;
-	// Enough chips to show every company with a figure here; the rest fold away so a long list leaves no empty column beside the globe.
-	const SHOWN = $derived(Math.max(8, activeHere.filter((a) => a.figure).length));
+	// Up to 8 chips show; a longer list shows 6 and folds the rest, so the hero stays about as tall as the globe.
+	const shown = $derived(activeHere.length > 8 ? 6 : 8);
 	const options = $derived([...all].sort((a, b) => a.name.localeCompare(b.name)));
 
 	const layerSources = $derived(
@@ -122,14 +122,39 @@
 <div class="page">
 
 	<section id="map" aria-labelledby="hero-title">
-		<div class="copy">
+		<div class="head">
 			<p class="kicker" style:color="var(--accent)">The {targetYear} target</p>
 			<h1 id="hero-title" class="serif">
 				The world built {builtTw} terawatts of renewables. It needs {targetTw} by {targetYear}.<Ref n={[srcNum(data.world.built.sourceId), srcNum(data.world.target.sourceId)]} />
 			</h1>
-			<p class="lede">
-				Spin the globe to see where demand is rising, what is built and what was added last year. Select a country for details.
+			<p class="lede" data-testid="hero-lede">
+				Leyden shows where renewable power is built, which <a href={resolve('/companies')}>listed companies</a> build it, and how much of it
+				<a href={resolve('/portfolio')}>your portfolio</a> owns.
+				<span class="label-long">Turn the globe to see where demand is rising, what is built and what was added last year; select a country for details.</span>
+				<span class="label-short">Select a country below for its figures.</span>
 			</p>
+		</div>
+
+		<div class="visual">
+			<noscript>
+				<p class="no-js">The globe, its map layers and the growth slider need JavaScript. The country figures, the charts with their tables and the sources work without it.</p>
+			</noscript>
+			<Globe {fillFor} {describe} {nameFor} {selected} faceSelected={untrack(() => !!own(data.countries, urlCountry))} onselect={choose} />
+			<!-- Names the country a tap chose, under the globe on phones, where the panel is out of sight; announced to screen readers everywhere. -->
+			<p class="caption js-only" aria-live="polite" data-testid="globe-caption">{country ? `${country.name} · ${describe(selected)}` : ''}</p>
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- srcHref() resolves -->
+			<p class="fine note" data-testid="layer-source">
+				<span class="js-only">Drag to turn.</span> Map: <a href={srcHref(srcNum('natural-earth'))}>Natural Earth [{srcNum('natural-earth')}]</a>.
+				{#if layerSources.length}
+					Layer data: {#each layerSources as s, i (s.id)}{i ? ', ' : ''}<a href={srcHref(s.n)}>{s.publisher} [{s.n}]</a>{/each}
+				{:else}
+					No layer data.
+				{/if}
+			</p>
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+		</div>
+
+		<div class="controls">
 			<div class="lenses js-only" role="group" aria-label="Map layer">
 				{#each lensButtons as l (l.key)}
 					<button
@@ -179,47 +204,33 @@
 			</div>
 		</div>
 
-		<!-- Outside .copy so that on phones it sits below the globe and a change in its height never moves the globe. -->
+		<!-- Its own grid area, so a change in its height never moves the globe. -->
 		<div class="hair chips" data-testid="active-here">
-			<span class="kicker">Listed companies active here</span>
+			<h3 class="kicker">Listed companies active in {country?.name ?? 'this country'}</h3>
 			{#snippet chip({ company: c, figure: f }: (typeof activeHere)[number])}
 				<a class="chip" href={resolve('/companies/[ticker]', { ticker: c.ticker })}>{c.name}{#if f}<span class="fig">{` ${capacity(f.value, CAPACITY_METRICS[f.metric])} ${FIGURE_WORDS[f.metric]}`}</span>{/if}</a>
 			{/snippet}
-			{#each activeHere.slice(0, SHOWN) as a (a.company.ticker)}
+			{#each activeHere.slice(0, shown) as a (a.company.ticker)}
 				{@render chip(a)}
 			{:else}
 				<span class="meta">None of the companies Leyden lists.</span>
 			{/each}
-			{#if activeHere.length > SHOWN}
+			{#if activeHere.length > shown}
 				<details class="more">
-					<summary class="chip">{activeHere.length - SHOWN} more companies</summary>
+					<summary class="chip">{activeHere.length - shown} more companies</summary>
 					<div class="more-chips">
-						{#each activeHere.slice(SHOWN) as a (a.company.ticker)}
+						{#each activeHere.slice(shown) as a (a.company.ticker)}
 							{@render chip(a)}
 						{/each}
 					</div>
 				</details>
 			{/if}
+			{#if activeHere.length && country}
+				<a class="all" href={resolve(`/companies?country=${selected}`)} data-testid="companies-here">All companies active in {country.name}, with prices →</a>
+			{/if}
 			{#if hereSources.length}
 				<div class="here-note"><SourceNote sources={data.sources} ids={hereSources} lead="Figures in this country as each company's own report splits them; the date of each is on the company's page." /></div>
 			{/if}
-		</div>
-
-		<div class="visual">
-			<noscript>
-				<p class="no-js">The globe, its map layers and the growth slider need JavaScript. The country figures, the charts with their tables and the sources work without it.</p>
-			</noscript>
-			<Globe {fillFor} {describe} {nameFor} {selected} faceSelected={untrack(() => !!own(data.countries, urlCountry))} onselect={choose} />
-			<!-- eslint-disable svelte/no-navigation-without-resolve -- srcHref() resolves -->
-			<p class="fine note" data-testid="layer-source">
-				<span class="js-only">Drag to turn.</span> Map: <a href={srcHref(srcNum('natural-earth'))}>Natural Earth [{srcNum('natural-earth')}]</a>.
-				{#if layerSources.length}
-					Layer data: {#each layerSources as s, i (s.id)}{i ? ', ' : ''}<a href={srcHref(s.n)}>{s.publisher} [{s.n}]</a>{/each}
-				{:else}
-					No layer data.
-				{/if}
-			</p>
-			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		</div>
 	</section>
 
@@ -238,9 +249,10 @@
 	#map {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
-		grid-template-areas: 'copy visual' 'chips visual';
-		grid-template-rows: auto 1fr;
-		gap: 12px 48px;
+		/* The chips sit under the globe, so both columns end close together. */
+		grid-template-areas: 'head visual' 'controls visual' 'controls chips';
+		grid-template-rows: auto auto 1fr;
+		gap: 16px 48px;
 		align-items: start;
 		background: var(--night);
 		color: var(--night-ink);
@@ -270,23 +282,48 @@
 	#map :global(.source-note) {
 		color: var(--night-muted);
 	}
-	.copy {
-		grid-area: copy;
+	.head,
+	.controls {
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 16px;
 	}
+	.head {
+		grid-area: head;
+	}
+	.controls {
+		grid-area: controls;
+	}
 	.visual {
 		grid-area: visual;
 		min-width: 0;
+		position: relative;
 	}
+	/* Phones: the headline, then the globe in the first screen, then its controls and the country, then the companies. */
 	@media (max-width: 879px) {
 		#map {
 			grid-template-columns: minmax(0, 1fr);
-			grid-template-areas: 'copy' 'visual' 'chips';
+			grid-template-areas: 'head' 'visual' 'controls' 'chips';
 			grid-template-rows: auto;
 			row-gap: 24px;
+		}
+	}
+	.caption {
+		text-align: center;
+		font-size: var(--t-sm);
+		font-weight: 600;
+		min-height: 1.45em;
+	}
+	/* Beside the globe the country panel shows the same, so there the caption is for screen readers only. */
+	@media (min-width: 880px) {
+		.caption {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
 		}
 	}
 	@media (max-width: 480px) {
@@ -423,6 +460,18 @@
 	.chips .kicker,
 	.here-note {
 		flex-basis: 100%;
+	}
+	.chips h3 {
+		font-family: var(--sans);
+	}
+	.all {
+		flex-basis: 100%;
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+		width: fit-content;
+		font-size: var(--t-sm);
+		font-weight: 600;
 	}
 	.chip .fig {
 		font-weight: 400;
