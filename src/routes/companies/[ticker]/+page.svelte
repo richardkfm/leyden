@@ -105,6 +105,7 @@
 		<div class="cols">
 			<div class="main">
 				{#if s}
+					<h2 class="kicker">Share price</h2>
 					<noscript><p class="no-js">Showing one year. The other ranges and reading single prices need JavaScript.</p></noscript>
 					<div class="seg js-only" role="group" aria-label="Price range">
 						{#each RANGES as r (r.key)}
@@ -123,6 +124,7 @@
 						{/if}
 					</p>
 				{/if}
+				<h2 class="visually-hidden">Key figures</h2>
 				<dl class="facts">
 					<!-- In US dollars whatever the listing's currency, as look-through uses it. -->
 					{#if s}<div data-testid="market-value"><dt>Market value, USD</dt><dd class:none={s.marketCapUsdBn === null}>{s.marketCapUsdBn === null ? 'No data' : usdBn(s.marketCapUsdBn)}</dd></div>{/if}
@@ -143,7 +145,7 @@
 			<aside class="side">
 				{#if fund}
 					<div data-testid="fund-holdings">
-						<p class="kicker">Look-through holdings</p>
+						<h2 class="kicker">Look-through holdings</h2>
 						<p class="meta">Funds have no analyst ratings. These are the fund's holdings among the companies Leyden lists, by weight.</p>
 						<ul class="holdings">
 							{#each data.holdings as h, i (h.ticker)}
@@ -157,11 +159,11 @@
 					</div>
 					<div>
 						<!-- Sourced holdings cover only the companies Leyden lists, so the area split cannot speak for the whole fund. -->
-						<p class="kicker">{fund.sourceId ? 'By area, holdings Leyden lists' : 'By area, whole fund'}</p>
+						<h2 class="kicker">{fund.sourceId ? 'By area, holdings Leyden lists' : 'By area, whole fund'}</h2>
 						<BarList rows={shareRows(AREAS.filter((a) => fund!.mix[a]).map((a) => ({ label: GROUP_LABELS[a], value: fund!.mix[a]!, color: GROUP_COLORS[a] })))} max={1} height={12} track={C.track} />
 					</div>
 					<div>
-						<p class="kicker">By region, whole fund</p>
+						<h2 class="kicker">By region, whole fund</h2>
 						<BarList
 							rows={shareRows(REGIONS.filter((r) => fund!.regions[r]).map((r) => ({ label: REGION_LABELS[r], value: fund!.regions[r]!, color: C.blue })))}
 							max={1}
@@ -182,14 +184,14 @@
 
 				{#if plan}
 					<div data-testid="plan">
-						<p class="kicker">{plan.title}</p>
+						<h2 class="kicker">{plan.title}</h2>
 						<BarList rows={plan.rows} max={plan.rows[0].value} height={12} track={C.track} />
 						<p class="meta">{plan.note}</p>
 					</div>
 				{/if}
 
 				<div data-testid="countries">
-					<p class="kicker">Countries active</p>
+					<h2 class="kicker">Countries active</h2>
 					{#each data.splits as sp (sp.metric)}
 						<div class="split" data-testid="split-{sp.metric}">
 							<p class="meta">{caption(sp)}</p>
@@ -201,18 +203,29 @@
 							/>
 						</div>
 					{/each}
-					{#if data.splits.length && unsplit.length}<p class="meta">{data.splits.some((sp) => sp.others.isos.length) ? 'Other countries' : 'Also active in'}</p>{/if}
-					<ul class="chips">
-						{#each unsplit as c (c.iso)}
-							<li>
-								{#if c.hasData}
-									<a class="chip" href={resolve(`/?country=${c.iso}#map`)}>{c.name}</a>
-								{:else}
-									<span class="chip">{c.name}</span>
-								{/if}
-							</li>
-						{/each}
-					</ul>
+					{#snippet chips()}
+						<ul class="chips">
+							{#each unsplit as c (c.iso)}
+								<li>
+									{#if c.hasData}
+										<a class="chip" href={resolve(`/?country=${c.iso}#map`)}>{c.name}</a>
+									{:else}
+										<span class="chip">{c.name}</span>
+									{/if}
+								</li>
+							{/each}
+						</ul>
+					{/snippet}
+					<!-- A long list folds away, so the sidebar does not run far below the main column. -->
+					{#if unsplit.length > 8}
+						<details class="others" data-testid="other-countries">
+							<summary>{unsplit.length} {data.splits.length ? 'other countries' : 'countries'}</summary>
+							{@render chips()}
+						</details>
+					{:else}
+						{#if data.splits.length && unsplit.length}<p class="meta">{data.splits.some((sp) => sp.others.isos.length) ? 'Other countries' : 'Also active in'}</p>{/if}
+						{@render chips()}
+					{/if}
 				</div>
 				<SourceNote sources={data.sources} ids={[co.sourceId]} market={data.marketInfo} lead={data.marketInfo.capacityMock ? `Role and countries from the company's annual report; all other figures in this panel${data.splits.length ? ', apart from the split by country,' : ''} from the market data provider.` : "Role and countries from the company's annual report; analyst figures from the market data provider."} />
 			</aside>
@@ -331,6 +344,16 @@
 	}
 	span.chip {
 		color: var(--muted);
+	}
+	/* Keeps the disclosure marker; the padding makes it a 44px target. */
+	.others summary {
+		padding: 12px 0;
+		line-height: 20px;
+		width: fit-content;
+		cursor: pointer;
+		font-size: var(--t-sm);
+		font-weight: 600;
+		color: var(--navy);
 	}
 	@media (max-width: 600px) {
 		.main,
