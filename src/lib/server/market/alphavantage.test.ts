@@ -147,4 +147,40 @@ describe('AlphaVantageProvider', () => {
 		expect(cache().failed?.['weekly FSLR']).toBeUndefined();
 		expect(await p.snapshot(companies[0])).not.toBeNull();
 	});
+
+	it('spreads a free key over 27 symbols: prices refreshed about every 30 hours, overviews about every 10 days', async () => {
+		const many = Array.from({ length: 27 }, (_, i) => co(`S${i}`, 'NYSE'));
+		let now = new Date('2026-12-04T00:00:00Z');
+		const cacheFile = join(mkdtempSync(join(tmpdir(), 'leyden-av-')), 'market.json');
+		const perDay: Record<string, number> = {};
+		const p = new AlphaVantageProvider(many, {
+			apiKey: 'KEY',
+			cacheFile,
+			perEur,
+			dailyCalls: 25,
+			capacity: () => ({ builtGw: null, pipelineGw: null, storageGwhPerYear: null, plan: null, fund: null, capacitySourceIds: [] }),
+			now: () => now,
+			log: () => {},
+			fetch: (async (input: string | URL | Request) => {
+				const day = now.toISOString().slice(0, 10);
+				perDay[day] = (perDay[day] ?? 0) + 1;
+				return new Response(JSON.stringify(new URL(String(input)).searchParams.get('function') === 'OVERVIEW' ? overviewJson : weeklyJson(closes)));
+			}) as typeof fetch
+		});
+		const oldest = { weekly: 0, overview: 0 };
+		const HOUR = 3_600_000;
+		// 40 days, one tick a minute; ages are measured hourly over the last 10, once the first fetches have spread out
+		// (in the first weeks of a fresh cache they reach about 37 hours and 13 days).
+		for (let minute = 0; minute < 60 * 24 * 40; minute++) {
+			await p.refreshOne();
+			now = new Date(now.getTime() + 60_000);
+			if (minute < 60 * 24 * 30 || minute % 60) continue;
+			const c = JSON.parse(readFileSync(cacheFile, 'utf8')) as CacheFile;
+			for (const kind of ['weekly', 'overview'] as const)
+				for (const e of Object.values(c[kind])) oldest[kind] = Math.max(oldest[kind], now.getTime() - Date.parse(e.at));
+		}
+		expect(Math.max(...Object.values(perDay))).toBe(25);
+		expect(oldest.weekly).toBeLessThanOrEqual(32 * HOUR);
+		expect(oldest.overview).toBeLessThanOrEqual(11 * 24 * HOUR);
+	});
 });

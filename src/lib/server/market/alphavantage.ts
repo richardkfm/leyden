@@ -1,5 +1,5 @@
 // Alpha Vantage (free key: 25 calls a day, 5 a minute). Pages never wait for the API: they read a cache on disk,
-// and a background refresher spends the daily budget on the stalest entries, one call at a time.
+// and a background refresher spends the daily budget, spread over the day, on the stalest entries, one call at a time.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Company } from '#lib/data.ts';
@@ -129,11 +129,17 @@ export interface CacheFile {
 const HOUR = 3_600_000;
 /** After a failed call a job waits 1 hour, doubling with each further failure, up to a day. */
 const backoff = (failures: number) => Math.min(2 ** (failures - 1), 24) * HOUR;
-/** Prices are refreshed daily, overviews (market value, analysts) weekly, symbols without data weekly. */
+const DAY = 24 * HOUR;
+/**
+ * Prices are due daily, overviews (market value, analysts) and symbols without data weekly. When the budget cannot keep
+ * up, the job most late relative to its age goes first, so all ages stretch by about the same factor: on a free key
+ * (25 calls) with 27 symbols, prices are refreshed about every 30 hours and overviews about every 10 days (see the
+ * simulation in the tests).
+ */
 const MAX_AGE = {
 	weekly: 20 * HOUR,
-	overview: 7 * 24 * HOUR,
-	missing: 7 * 24 * HOUR
+	overview: 7 * DAY,
+	missing: 7 * DAY
 };
 
 export interface Options {
@@ -203,8 +209,8 @@ export class AlphaVantageProvider implements MarketDataProvider {
 		this.timer = null;
 	}
 
-	/** The stalest due entry: anything never fetched first, prices before overviews. Jobs that failed wait for their backoff. */
-	nextJob(): { kind: 'weekly' | 'overview'; symbol: string } | null {
+	/** The latest due entry relative to its age: anything never fetched first, prices before overviews. Failed jobs wait for their backoff. */
+	nextJob(): { kind: 'weekly' | 'overview'; symbol: string; overdue: number } | null {
 		const now = this.now().getTime();
 		let best: {
 			kind: 'weekly' | 'overview';
@@ -218,11 +224,11 @@ export class AlphaVantageProvider implements MarketDataProvider {
 				const failed = this.cache.failed?.[`${kind} ${symbol}`];
 				if (failed && now < Date.parse(failed.at) + backoff(failed.count)) continue;
 				const e = this.cache[kind][symbol];
-				const overdue = e ? now - Date.parse(e.at) - (e.data ? MAX_AGE[kind] : MAX_AGE.missing) : Infinity;
+				const overdue = e ? (now - Date.parse(e.at)) / (e.data ? MAX_AGE[kind] : MAX_AGE.missing) - 1 : Infinity;
 				if (overdue >= 0 && (!best || overdue > best.overdue)) best = { kind, symbol, overdue };
 			}
 		}
-		return best && { kind: best.kind, symbol: best.symbol };
+		return best;
 	}
 
 	/** Makes one API call if the daily budget allows and something is due. Returns whether it called. */
@@ -230,9 +236,14 @@ export class AlphaVantageProvider implements MarketDataProvider {
 		if (this.busy) return false;
 		const today = this.now().toISOString().slice(0, 10);
 		if (this.cache.day !== today) this.cache = { ...this.cache, day: today, calls: 0 };
-		if (this.cache.calls >= (this.opts.dailyCalls ?? 25)) return false;
+		const budget = this.opts.dailyCalls ?? 25;
+		if (this.cache.calls >= budget) return false;
 		const job = this.nextJob();
 		if (!job) return false;
+		// Calls are spread over the day, so a symbol skipped at one refresh is not left waiting until the next midnight.
+		// Entries never fetched may use the whole budget at once, so a fresh cache fills within minutes.
+		const dayPassed = (this.now().getTime() - Date.parse(today)) / DAY;
+		if (job.overdue !== Infinity && this.cache.calls >= Math.ceil(budget * dayPassed)) return false;
 		this.busy = true;
 		const key = `${job.kind} ${job.symbol}`;
 		try {
