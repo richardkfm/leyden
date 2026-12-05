@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
+	import { sourceHref } from '#lib/sources.ts';
 
 	/** Numbers in the list on /sources. */
 	let { n }: { n: (number | undefined)[] } = $props();
@@ -7,8 +7,8 @@
 </script>
 
 <!-- A footnote mark: [1] or [1] [3], each number linking to its entry on the Sources page. -->
-<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved -->
-{#if nums.length}<sup class="ref">{#each nums as x, i (x)}{i ? ' ' : ''}[<a href="{resolve('/sources')}#src-{x}" aria-label="Source {x}">{x}</a>]{/each}</sup>{/if}
+<!-- eslint-disable svelte/no-navigation-without-resolve -- sourceHref() resolves -->
+{#if nums.length}<sup class="ref">{#each nums as x, i (x)}{i ? ' ' : ''}[<a href={sourceHref(x)} aria-label="Source {x}">{x}</a>]{/each}</sup>{/if}
 <!-- eslint-enable svelte/no-navigation-without-resolve -->
 
 <style>

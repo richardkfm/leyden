@@ -13,12 +13,6 @@ export interface Source {
 	usedFor: string;
 }
 
-/**
- * Number of the market data provider in the Sources list. It comes after the entries of sources.csv, because the
- * provider is chosen at run time (MARKET_PROVIDER) rather than listed in the CSV.
- */
-export const marketSourceNumber = (sources: Source[]) => sources.length + 1;
-
 export interface Datum {
 	value: number;
 	year: number;

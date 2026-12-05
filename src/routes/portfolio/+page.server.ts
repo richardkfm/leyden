@@ -1,6 +1,6 @@
 // Public data only. The portfolio never goes through this load: signed out it lives in the browser, signed in
 // the page fetches it from /api/portfolio. Either way the look-through is computed in the browser.
-import { marketSourceNumber } from '#lib/data.ts';
+import { marketSourceNumber } from '#lib/sources.ts';
 import { regionShares } from '#lib/domain/countrysplit.ts';
 import { dataset } from '#lib/server/dataset.ts';
 import { symbolFor } from '#lib/server/market/alphavantage.ts';
