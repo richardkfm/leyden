@@ -2,7 +2,7 @@ import { error, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import { activeCountries, RANGES } from '#lib/domain/companies.ts';
 import { countrySplits } from '#lib/domain/countrysplit.ts';
-import { dataset } from '#lib/server/dataset.ts';
+import { companyByTicker as byTicker, dataset } from '#lib/server/dataset.ts';
 import { AlphaVantageProvider, symbolFor } from '#lib/server/market/alphavantage.ts';
 import { market, marketInfo, sourcedCapacity } from '#lib/server/market/index.ts';
 
@@ -16,7 +16,6 @@ export async function load({ params, url }) {
 	}
 	const longest = Math.max(...RANGES.map((r) => r.days));
 	const [snapshot, history] = await Promise.all([market.snapshot(company), market.history(company, longest)]);
-	const byTicker = Object.fromEntries(dataset.companies.map((c) => [c.ticker, c]));
 	// Sourced figures show even when the provider has no price for the listing; mock figures come with the snapshot.
 	const capacity = snapshot ?? (marketInfo.capacityMock ? null : sourcedCapacity(company));
 	const figures = marketInfo.capacityMock ? {} : (dataset.capacity[company.ticker] ?? {});
