@@ -64,6 +64,18 @@ test.describe('company pages with a real provider', () => {
 		await expect(note).not.toContainText('Source');
 		for (const text of await page.getByTestId('source-note').allTextContents()) expect(text).not.toMatch(/Sources?:\s*\./);
 	});
+
+	test('"No data" in the facts is quiet: 14px sans at 400, muted (D-7)', async ({ page }) => {
+		await page.goto(AV + '/companies/IBE');
+		const none = page.locator('.facts dd', { hasText: 'No data' }).first();
+		await expect(none).toBeVisible();
+		const style = await none.evaluate((el) => {
+			const cs = getComputedStyle(el);
+			return { size: cs.fontSize, weight: cs.fontWeight, family: cs.fontFamily, color: cs.color };
+		});
+		expect(style).toMatchObject({ size: '14px', weight: '400', color: 'rgb(90, 90, 90)' });
+		expect(style.family).toContain('Libre Franklin');
+	});
 });
 
 test.describe('error page', () => {
