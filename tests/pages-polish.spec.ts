@@ -283,6 +283,33 @@ test('the masthead home link is only as wide as the wordmark (D-13)', async ({ p
 	expect(Math.abs(a.x + a.width / 2 - vw / 2)).toBeLessThan(2);
 });
 
+test.describe('sources and methods', () => {
+	test('sources are grouped, titles underline on hover only and have tall tap targets (D-14)', async ({ page }) => {
+		await page.goto('/sources');
+		await expect(page.locator('#sources h2.group')).toHaveText(['Datasets', 'Company reports', 'Fund holdings', 'Market data']);
+		const irena = page.locator('#sources li', { hasText: 'IRENA' }).first();
+		await expect(irena).toContainText('Published 2026');
+		const title = irena.locator('a.title');
+		await expect(title).toHaveCSS('text-decoration-line', 'none');
+		expect((await title.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+		await title.hover();
+		await expect(title).toHaveCSS('text-decoration-line', 'underline');
+		// Footnote numbers still lead to their entries.
+		await expect(page.locator('#src-1')).toHaveCount(1);
+		await expect(page.getByTestId('src-market')).toBeVisible();
+	});
+
+	test('the look-through method has an anchor and a worked example from sourced figures (I-5)', async ({ page }) => {
+		await page.goto('/sources#methods-lookthrough');
+		await expect(page.getByRole('heading', { name: 'Look-through and ranking' })).toBeInViewport();
+		const ex = page.getByTestId('lookthrough-example');
+		await expect(ex).toContainText('NextEra Energy owns 40.8 GW');
+		await expect(ex).toContainText('408 W of owned capacity');
+		await expect(ex).toContainText('never added');
+		for (const href of await ex.locator('sup a').evaluateAll((as) => as.map((a) => a.getAttribute('href')))) expect(href).toMatch(/^\/sources#src-\d+$/);
+	});
+});
+
 test.describe('error page', () => {
 	test('an unknown address gets a styled page with ways back (D-2)', async ({ page }) => {
 		const res = await page.goto('/no-such-page');
