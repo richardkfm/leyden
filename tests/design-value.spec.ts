@@ -105,6 +105,14 @@ test('horizon labels are neutral and defined where they are used', async ({ page
 	for (const b of badges) expect(b.replace(/\s+/g, ' ').trim()).toMatch(allowed);
 });
 
+test('the donut centre text stays on the type scale at any width', async ({ page }) => {
+	await page.goto('/#mix');
+	const mix = page.getByTestId('chart-mix');
+	const size = (id: string) => mix.getByTestId(id).evaluate((e) => getComputedStyle(e).fontSize);
+	expect(await size('donut-label')).toBe('14px');
+	expect(await size('donut-value')).toBe('20px');
+});
+
 test('fund page says how much of the fund is looked through', async ({ page }) => {
 	await page.goto('/companies/ICLN');
 	await expect(page.getByTestId('fund-coverage')).toHaveText("Looked through: 36% of ICLN's weight; the rest is not counted.");
@@ -116,11 +124,11 @@ test('portfolio: coverage per fund, benchmark framing and the demo banner beside
 	await page.getByRole('button', { name: 'Load demo portfolio' }).click();
 	const panel = page.getByTestId('lookthrough');
 	await expect(panel.getByTestId('mock-banner')).toBeVisible();
-	const big = (await page.getByTestId('built-w').boundingBox())!;
+	const big = (await page.getByTestId('owned-w').boundingBox())!;
 	const banner = (await panel.getByTestId('mock-banner').boundingBox())!;
 	expect(banner.y - (big.y + big.height)).toBeLessThan(120);
 	await expect(page.getByTestId('benchmark-framing')).toHaveText(
-		"Your look-through share of built capacity, compared with an equal share of the 2030 target per person. Most of the world's capacity is not owned through listed shares."
+		"Your look-through share of capacity the companies own, compared with an equal share of the 2030 target per person. Most of the world's capacity is not owned through listed shares."
 	);
 
 	await page.getByLabel('Add a stock or fund').selectOption('ICLN');
