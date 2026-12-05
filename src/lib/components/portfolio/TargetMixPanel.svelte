@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { AREA_COLOUR, AREA_LABEL } from '#lib/area-style.ts';
+	import { GROUP_COLORS } from '#lib/components/palette.ts';
+	import { GROUP_LABELS } from '#lib/domain/areas.ts';
 	import type { Area, Currency } from '#lib/domain/lookthrough.ts';
 	import type { MixRow } from '#lib/domain/targetmix.ts';
 	import { formatMoney } from '#lib/domain/units.ts';
@@ -62,14 +63,14 @@
 		<p class="meta strong" data-testid="targetmix-empty">Add holdings in listed companies or funds to compare your mix with these targets.</p>
 	{/if}
 	{#each rows as r (r.area)}
-		{@const label = AREA_LABEL[r.area]}
+		{@const label = GROUP_LABELS[r.area]}
 		<div class="row" data-testid="target-{r.area}">
 			<div class="name">
 				<p class="label">{label}</p>
 				{#if !empty}<p class={['delta', own && r.status]}>{delta(r)}</p>{/if}
 			</div>
 			<div class="track" aria-hidden="true">
-				<div class="fill" style:width="{Math.min(100, r.currentPct)}%" style:background={AREA_COLOUR[r.area]}></div>
+				<div class="fill" style:width="{Math.min(100, r.currentPct)}%" style:background={GROUP_COLORS[r.area]}></div>
 				<div class="mark" style:left="{Math.min(100, r.targetPct)}%"></div>
 			</div>
 			<div class="step">
@@ -100,7 +101,7 @@
 		color: var(--rust);
 	}
 	.sum.ok {
-		color: #1c6b3c;
+		color: var(--up);
 	}
 	.sum.start {
 		color: var(--muted);
@@ -127,7 +128,7 @@
 		color: var(--navy);
 	}
 	.delta.on {
-		color: #1c6b3c;
+		color: var(--up);
 	}
 	.delta.over {
 		color: #9a5b00;

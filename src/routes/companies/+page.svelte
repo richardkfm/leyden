@@ -7,7 +7,8 @@
 	import SourceNote from '#lib/components/SourceNote.svelte';
 	import Sparkline from '#lib/components/Sparkline.svelte';
 	import { C, GROUP_COLORS } from '#lib/components/palette.ts';
-	import { GROUP_LABELS, HORIZON_LABELS, HORIZON_SHORT, horizonDefinition, upsidePct, yearChangePct } from '#lib/domain/companies.ts';
+	import { GROUP_LABELS } from '#lib/domain/areas.ts';
+	import { HORIZON_LABELS, HORIZON_SHORT, horizonDefinition, upsidePct, yearChangePct } from '#lib/domain/companies.ts';
 	import { horizon } from '#lib/domain/lookthrough.ts';
 	import { money, signedPct } from '#lib/format.ts';
 

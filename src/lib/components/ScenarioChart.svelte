@@ -108,7 +108,7 @@
 		<text x={w - m.r + 4} y={endY + 4} class="end" fill={C.blue}>{end.toFixed(1)} {unit}</text>
 		{#if hy !== null}
 			{@const v = valueAt(hy)!}
-			<line x1={x(hy)} x2={x(hy)} y1={m.t} y2={h - m.b} stroke="#121212" />
+			<line x1={x(hy)} x2={x(hy)} y1={m.t} y2={h - m.b} stroke={C.ink} />
 			<circle cx={x(hy)} cy={y(Math.min(v, yMax))} r="5" fill={hy <= base.year ? C.navy : C.blue} stroke="#fff" stroke-width="2" />
 		{/if}
 	</svg>

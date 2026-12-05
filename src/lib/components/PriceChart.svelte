@@ -69,7 +69,7 @@
 		<path d={area} fill={C.navy} fill-opacity="0.08" />
 		<path d={line} fill="none" stroke={C.navy} stroke-width="2" data-testid="price-line" />
 		{#if cursor !== null}
-			<line x1={x(at)} x2={x(at)} y1={m.t} y2={h - m.b} stroke="#121212" />
+			<line x1={x(at)} x2={x(at)} y1={m.t} y2={h - m.b} stroke={C.ink} />
 			<circle cx={x(at)} cy={y(series[at].close)} r="4.5" fill={C.navy} stroke="#fff" stroke-width="2" />
 		{/if}
 	</svg>

@@ -1,13 +1,12 @@
 <script lang="ts">
-	import { REGIONS } from '#lib/domain/lookthrough.ts';
+	import { REGION_LABELS, REGIONS } from '#lib/domain/areas.ts';
 	import { formatShare } from '#lib/domain/units.ts';
 	import type { RegionKey } from '#lib/market.ts';
 
 	let { regions, unsplit }: { regions: Record<RegionKey, number>; unsplit: number } = $props();
 
-	const NAMES: Record<RegionKey, string> = { '156': 'China', '840': 'United States', EU: 'European Union', '356': 'India', R: 'Rest of world' };
 	const rows = $derived([
-		...REGIONS.map((r) => ({ key: r as string, name: NAMES[r], share: regions[r], unsplit: false })),
+		...REGIONS.map((r) => ({ key: r as string, name: REGION_LABELS[r], share: regions[r], unsplit: false })),
 		{ key: 'unsplit', name: 'Not split by country', share: unsplit, unsplit: true }
 	]);
 	const max = $derived(Math.max(0, ...rows.map((r) => r.share)));
@@ -39,7 +38,7 @@
 	}
 	.bar {
 		height: 12px;
-		background: #3e6c96;
+		background: var(--blue);
 	}
 	.unsplit {
 		border-top: 1px solid var(--hair);
@@ -48,6 +47,6 @@
 	}
 	/* Grey: a gap in the data, not a region. */
 	.unsplit .bar {
-		background: #c9c5bb;
+		background: var(--stone);
 	}
 </style>
