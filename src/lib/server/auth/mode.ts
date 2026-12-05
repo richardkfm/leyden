@@ -4,9 +4,13 @@
 
 type Env = Record<string, string | undefined>;
 
-/** Read at runtime on purpose, so a build does not freeze NODE_ENV. */
+/** NODE_ENV=test, read at runtime on purpose, so a build does not freeze it. */
+export function isTest(env: Env = process.env): boolean {
+	return env['NODE_ENV'] === 'test';
+}
+
 export function isDevOrTest(env: Env = process.env, viteDev: boolean = import.meta.env.DEV): boolean {
-	return viteDev || env['NODE_ENV'] === 'test';
+	return viteDev || isTest(env);
 }
 
 /**
