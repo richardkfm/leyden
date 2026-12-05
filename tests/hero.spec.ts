@@ -71,7 +71,8 @@ test('globe draws and can be dragged', async ({ page }) => {
 test('clicking a country on the globe selects it', async ({ page }) => {
 	await page.emulateMedia({ reducedMotion: 'reduce' });
 	await page.reload();
-	await page.getByLabel('Choose a country').selectOption({ label: 'Germany' });
+	// China is selected at first, so a click on India changes the selection.
+	await expect(page.getByTestId('selected-name')).toHaveText('China');
 	const canvas = page.locator('#map canvas');
 	const box = (await canvas.boundingBox())!;
 	// The view starts centred on 70°E 18°N. Central India (78°E 22°N) projects

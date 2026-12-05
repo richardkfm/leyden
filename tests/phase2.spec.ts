@@ -1,16 +1,16 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
+const csvLines = (file: string) => readFileSync(new URL(`../data/${file}`, import.meta.url), 'utf8').trim().split('\n').slice(1);
+/** Countries each company has a figure in (data/company-countries.csv); the app counts the company as active there too. */
+const SPLIT_COUNTRIES = csvLines('company-countries.csv').map((line) => line.split(',').slice(0, 2));
 /** Ticker, name, group and countries of each row of data/companies.csv (the first fields hold no quoted commas). */
-const COMPANIES = readFileSync(new URL('../data/companies.csv', import.meta.url), 'utf8')
-	.trim()
-	.split('\n')
-	.slice(1)
-	.map((line) => {
-		const [ticker, name] = line.split(',');
-		const tail = line.split(',').slice(-2);
-		return { ticker, name, group: line.split(',')[4], countries: tail[0].split(' ') };
-	});
+const COMPANIES = csvLines('companies.csv').map((line) => {
+	const [ticker, name] = line.split(',');
+	const listed = line.split(',').slice(-2)[0].split(' ');
+	const split = SPLIT_COUNTRIES.filter(([t]) => t === ticker).map(([, iso]) => iso);
+	return { ticker, name, group: line.split(',')[4], countries: [...new Set([...listed, ...split])] };
+});
 
 async function noOverflow(page: Page) {
 	const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -78,7 +78,7 @@ test.describe('home page sections', () => {
 	});
 
 	test('country panel lists companies active there, linking to their pages', async ({ page }) => {
-		const chips = page.getByTestId('active-here').getByRole('link');
+		const chips = page.getByTestId('active-here').locator('a.chip');
 		const expected = COMPANIES.filter((c) => c.group !== 'fund' && c.countries.includes('156'));
 		await expect(chips).toHaveCount(expected.length);
 		await chips.first().click();
@@ -168,6 +168,33 @@ test.describe('company pages', () => {
 		await page.goto('/companies/VWS');
 		await page.getByTestId('countries').getByRole('link', { name: 'Germany' }).click();
 		await expect(page.getByTestId('selected-name')).toHaveText('Germany');
+	});
+
+	test('a split by country shows each country as a bar that links to the globe', async ({ page }) => {
+		await page.goto('/companies/ORSTED');
+		const split = page.getByTestId('split-owned_gw');
+		await expect(split.getByRole('link', { name: 'United States' })).toHaveAttribute('href', /\/\?country=840#map$/);
+		await expect(split.getByTestId('source-note')).toContainText('Ørsted');
+		await expect(split).not.toContainText('Not split by country');
+		await noOverflow(page);
+	});
+
+	test('a long split keeps the largest countries and sums the rest', async ({ page }) => {
+		await page.goto('/companies/VWS');
+		const split = page.getByTestId('split-shipped_gw_per_year');
+		const bars = split.getByRole('listitem');
+		await expect(bars.getByRole('link')).toHaveCount(7);
+		await expect(bars.last()).toContainText(/\d+ other countries/);
+		const bar = await bars.getByRole('link').first().boundingBox();
+		expect(bar!.height).toBeGreaterThanOrEqual(44);
+		await noOverflow(page);
+	});
+
+	test('the country panel gives each company its figure there, with the source', async ({ page }) => {
+		await page.goto('/?country=826#map');
+		const panel = page.getByTestId('active-here');
+		await expect(panel.getByRole('link', { name: /Ørsted.*GW owned/ })).toBeVisible();
+		await expect(panel.getByTestId('source-note')).toContainText('Ørsted');
 	});
 
 	test('unknown ticker is a 404', async ({ page }) => {

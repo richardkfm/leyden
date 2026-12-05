@@ -128,6 +128,20 @@ test.describe('globe motion', () => {
 			await expect(tip).toHaveCount(0);
 		});
 
+		test('a link to a country opens the globe facing it, and choosing another turns to that (desktop)', async ({ page, isMobile }) => {
+			test.skip(isMobile, 'no hover on touch screens');
+			await page.goto('/?country=840#map');
+			const canvas = page.locator('#map canvas');
+			await expect.poll(() => painted(canvas)).toBeGreaterThan(1000);
+			const { x, y, box } = await at(canvas, 0, 0);
+			await page.mouse.move(box.x + x, box.y + y);
+			await expect(page.locator('.tip')).toContainText('United States');
+			await page.mouse.move(0, 0);
+			await page.getByLabel('Choose a country').selectOption({ label: 'Brazil' });
+			await page.mouse.move(box.x + x, box.y + y);
+			await expect(page.locator('.tip')).toContainText('Brazil');
+		});
+
 		test('tooltip uses the data name, not the atlas name (desktop)', async ({ page, isMobile }) => {
 			test.skip(isMobile, 'no hover on touch screens');
 			await page.goto('/');

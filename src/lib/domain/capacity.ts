@@ -28,6 +28,11 @@ const BUILT: Record<Group, CapacityMetric | null> = {
 /** Storage makers ship storage, not generation, and the grid group builds neither, so those figures are 0. */
 const STORAGE: Record<Group, boolean> = { own: false, sol: true, win: false, sto: true, grid: false, fund: false };
 
+/** The figure that best says what a company of this group builds: what counts as built, else its storage. */
+export function headlineMetric(group: Group): CapacityMetric | null {
+	return BUILT[group] ?? (STORAGE[group] ? 'storage_gwh_per_year' : null);
+}
+
 export function companyCapacity(c: Company, figs: Partial<Record<CapacityMetric, CapacityFigure>> = {}): CompanyCapacity {
 	const used: CapacityFigure[] = [];
 	const take = (m: CapacityMetric) => {

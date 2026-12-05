@@ -1,11 +1,11 @@
 import { thin } from '#lib/chart.ts';
-import { activeIn } from '#lib/domain/companies.ts';
+import { activeCountries, activeIn } from '#lib/domain/companies.ts';
 import { dataset } from '#lib/server/dataset.ts';
 import { allSnapshots, market, marketInfo } from '#lib/server/market/index.ts';
 
 export async function load({ url }) {
 	const all = dataset.companies;
-	const countries = [...new Set(all.flatMap((c) => c.countries))]
+	const countries = [...new Set(all.flatMap((c) => activeCountries(c)))]
 		.map((iso) => ({ iso, name: dataset.countries[iso]?.name ?? iso }))
 		.sort((a, b) => a.name.localeCompare(b.name));
 	const asked = url.searchParams.get('country');

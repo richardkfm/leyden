@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { geoContains, geoGraticule, geoOrthographic, geoPath } from 'd3-geo';
+	import { geoArea, geoCentroid, geoContains, geoGraticule, geoOrthographic, geoPath } from 'd3-geo';
 	import type { Feature, FeatureCollection, Geometry } from 'geojson';
+	import { untrack } from 'svelte';
 	import { feature } from 'topojson-client';
 	import type { Topology } from 'topojson-specification';
 	import topo from 'world-atlas/countries-110m.json';
@@ -14,9 +15,11 @@
 		/** Display name from the data, if the country has a row. */
 		nameFor: (id: string) => string | undefined;
 		selected: string;
+		/** Start facing the selected country (a link chose it) instead of the default view; later changes always turn to it. */
+		faceSelected?: boolean;
 		onselect: (id: string) => void;
 	}
-	let { fillFor, describe, nameFor, selected, onselect }: Props = $props();
+	let { fillFor, describe, nameFor, selected, faceSelected = false, onselect }: Props = $props();
 
 	type Country = Feature<Geometry, { name: string }>;
 	const t = topo as unknown as Topology;
@@ -30,7 +33,26 @@
 	let canvas: HTMLCanvasElement | undefined = $state();
 	let hover: { id: string; name: string; x: number; y: number } | null = $state(null);
 
-	const projection = geoOrthographic().rotate([-70, -18]);
+	/** Rotation that puts a country in the middle of the globe, or null for an unknown code. */
+	function facing(id: string): [number, number] | null {
+		const f = countries.find((c) => c.id === id);
+		if (!f) return null;
+		// The largest part, so that Alaska or French Guiana do not pull the view off the country.
+		const g = f.geometry;
+		const part: Geometry = g.type === 'MultiPolygon' ? { type: 'Polygon', coordinates: g.coordinates.reduce((a, b) => (geoArea({ type: 'Polygon', coordinates: b }) > geoArea({ type: 'Polygon', coordinates: a }) ? b : a)) } : g;
+		const [lon, lat] = geoCentroid(part);
+		return [-lon, Math.max(-60, Math.min(60, -lat))];
+	}
+	// The default view is centred on 70°E 18°N, as in the prototype.
+	const projection = geoOrthographic().rotate(untrack(() => (faceSelected ? facing(selected) : null)) ?? [-70, -18]);
+	/** Where the globe is turning to after the selection changed; the spin resumes once it is there. */
+	let turnTo: [number, number] | null = null;
+	let shown = untrack(() => selected);
+	$effect(() => {
+		if (selected === shown) return;
+		shown = selected;
+		turnTo = facing(selected);
+	});
 	let drag: { sx: number; sy: number; x: number; y: number; moved: boolean } | null = null;
 	let pointerOver = false;
 	let visible = true;
@@ -50,7 +72,14 @@
 		const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 		let raf = 0;
 		const loop = () => {
-			if (visible && !drag && !pointerOver && !still.matches) {
+			if (turnTo && !drag) {
+				const [x, y] = projection.rotate();
+				const dx = ((((turnTo[0] - x) % 360) + 540) % 360) - 180, dy = turnTo[1] - y;
+				const k = still.matches || Math.hypot(dx, dy) < 0.5 ? 1 : 0.12;
+				projection.rotate([x + dx * k, y + dy * k, 0]);
+				if (k === 1) turnTo = null;
+				dirty = true;
+			} else if (visible && !drag && !pointerOver && !still.matches) {
 				const r = projection.rotate();
 				projection.rotate([r[0] + 0.12, r[1], r[2]]);
 				dirty = true;

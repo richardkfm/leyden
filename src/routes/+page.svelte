@@ -7,6 +7,10 @@
 	import MixSection from '#lib/components/MixSection.svelte';
 	import PaceSection from '#lib/components/PaceSection.svelte';
 	import Ref from '#lib/components/Ref.svelte';
+	import SourceNote from '#lib/components/SourceNote.svelte';
+	import { activeInCountry } from '#lib/domain/countrysplit.ts';
+	import { CAPACITY_METRICS } from '#lib/data.ts';
+	import { capacity } from '#lib/format.ts';
 	import { describeLens, domain, formatValue, legendEnds, LENSES, mix, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
 	import { own } from '#lib/own.ts';
 
@@ -83,7 +87,11 @@
 			};
 		})
 	);
-	const activeHere = $derived(data.companies.filter((c) => c.group !== 'fund' && c.countries.includes(selected)));
+	const activeHere = $derived(activeInCountry(data.companies, data.countryFigures, selected));
+	const hereSources = $derived(activeHere.flatMap((a) => (a.figure ? [a.figure.sourceId] : [])));
+	const FIGURE_WORDS = { owned_gw: 'owned', shipped_gw_per_year: 'shipped a year', pipeline_gw: 'pipeline', storage_gwh_per_year: 'storage a year' } as const;
+	// Enough chips to show every company with a figure here; the rest fold away so a long list leaves no empty column beside the globe.
+	const SHOWN = $derived(Math.max(8, activeHere.filter((a) => a.figure).length));
 	const options = $derived([...all].sort((a, b) => a.name.localeCompare(b.name)));
 
 	const layerSources = $derived(
@@ -159,18 +167,34 @@
 		<!-- Outside .copy so that on phones it sits below the globe and a change in its height never moves the globe. -->
 		<div class="hair chips" data-testid="active-here">
 			<span class="kicker">Listed companies active here</span>
-			{#each activeHere as c (c.ticker)}
-				<a class="chip" href={resolve('/companies/[ticker]', { ticker: c.ticker })}>{c.name}</a>
+			{#snippet chip({ company: c, figure: f }: (typeof activeHere)[number])}
+				<a class="chip" href={resolve('/companies/[ticker]', { ticker: c.ticker })}>{c.name}{#if f}<span class="fig">{` ${capacity(f.value)} ${CAPACITY_METRICS[f.metric]} ${FIGURE_WORDS[f.metric]}`}</span>{/if}</a>
+			{/snippet}
+			{#each activeHere.slice(0, SHOWN) as a (a.company.ticker)}
+				{@render chip(a)}
 			{:else}
 				<span class="meta">None of the companies Leyden lists.</span>
 			{/each}
+			{#if activeHere.length > SHOWN}
+				<details class="more">
+					<summary class="chip">{activeHere.length - SHOWN} more companies</summary>
+					<div class="more-chips">
+						{#each activeHere.slice(SHOWN) as a (a.company.ticker)}
+							{@render chip(a)}
+						{/each}
+					</div>
+				</details>
+			{/if}
+			{#if hereSources.length}
+				<div class="here-note"><SourceNote sources={data.sources} ids={hereSources} lead="Figures in this country as each company's own report splits them; the date of each is on the company's page." /></div>
+			{/if}
 		</div>
 
 		<div class="visual">
 			<noscript>
 				<p class="no-js">The globe, its map layers and the growth slider need JavaScript. The country figures, the charts with their tables and the sources work without it.</p>
 			</noscript>
-			<Globe {fillFor} {describe} {nameFor} {selected} onselect={choose} />
+			<Globe {fillFor} {describe} {nameFor} {selected} faceSelected={untrack(() => !!own(data.countries, urlCountry))} onselect={choose} />
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- srcHref() resolves -->
 			<p class="fine note" data-testid="layer-source">
 				<span class="js-only">Drag to turn.</span> Map: <a href={srcHref(srcNum('natural-earth'))}>Natural Earth [{srcNum('natural-earth')}]</a>.
@@ -376,8 +400,35 @@
 		gap: 8px;
 		align-items: center;
 	}
-	.chips .kicker {
+	.chips .kicker,
+	.here-note {
 		flex-basis: 100%;
+	}
+	.chip .fig {
+		font-weight: 400;
+		opacity: 0.8;
+		white-space: pre;
+	}
+	.more {
+		flex-basis: 100%;
+	}
+	.more summary {
+		cursor: pointer;
+		list-style: none;
+		width: fit-content;
+	}
+	.more summary::-webkit-details-marker {
+		display: none;
+	}
+	#map .more summary {
+		color: var(--night-link);
+		border-color: var(--night-rule);
+	}
+	.more-chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		padding-top: 8px;
 	}
 	#map a.chip {
 		color: var(--night-link);

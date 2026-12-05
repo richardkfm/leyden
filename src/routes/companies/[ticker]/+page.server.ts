@@ -1,6 +1,7 @@
 import { error, redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
-import { RANGES } from '#lib/domain/companies.ts';
+import { activeCountries, RANGES } from '#lib/domain/companies.ts';
+import { countrySplits } from '#lib/domain/countrysplit.ts';
 import { dataset } from '#lib/server/dataset.ts';
 import { market, marketInfo, sourcedCapacity } from '#lib/server/market/index.ts';
 
@@ -22,7 +23,9 @@ export async function load({ params, url }) {
 		company,
 		snapshot,
 		history,
-		countries: company.countries.map((iso) => ({ iso, name: dataset.countries[iso]?.name ?? iso, hasData: !!dataset.countries[iso] })),
+		countries: activeCountries(company).map((iso) => ({ iso, name: dataset.countries[iso]?.name ?? iso, hasData: !!dataset.countries[iso] })),
+		// From data/ whatever the market provider: the report's split by country, read against the report's own total.
+		splits: countrySplits(dataset.countryFigures[company.ticker] ?? [], dataset.capacity[company.ticker] ?? {}),
 		capacity,
 		figures,
 		holdings: (capacity?.fund?.holdings ?? []).map((h) => ({ ...h, name: byTicker[h.ticker]?.name ?? h.ticker, listed: !!byTicker[h.ticker] })),

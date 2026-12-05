@@ -4,7 +4,9 @@ import { buildDataset } from './data.ts';
 import { parseCsv, toCsv } from './domain/csv.ts';
 
 const read = (f: string) => readFileSync(new URL(`../../data/${f}`, import.meta.url), 'utf8');
-const files = { sources: read('sources.csv'), countries: read('countries.csv'), world: read('world.csv'), fx: read('fx.csv'), companies: read('companies.csv'), capacity: read('company-capacity.csv'), fundHoldings: read('fund-holdings.csv'), fundCountries: read('fund-countries.csv') };
+const files = { sources: read('sources.csv'), countries: read('countries.csv'), world: read('world.csv'), fx: read('fx.csv'), companies: read('companies.csv'), capacity: read('company-capacity.csv'), companyCountries: read('company-countries.csv'), fundHoldings: read('fund-holdings.csv'), fundCountries: read('fund-countries.csv') };
+/** For fixtures with a few countries only: country splits name countries the fixture lacks. */
+const NO_SPLITS = files.companyCountries.split('\n')[0] + '\n';
 
 describe('csv', () => {
 	it('round-trips quoted fields', () => {
@@ -53,14 +55,14 @@ describe('buildDataset rejects unsourced or malformed rows', () => {
 		['bad code', { iso_num: '27' }],
 		['unknown metric', { metric: 'mood' }]
 	])('%s', (_name, over) => {
-		expect(() => buildDataset({ ...files, countries: row(over) })).toThrow();
+		expect(() => buildDataset({ ...files, companyCountries: NO_SPLITS, countries: row(over) })).toThrow();
 	});
 	it('rejects duplicates', () => {
 		const r = row({});
 		expect(() => buildDataset({ ...files, countries: r + r.split('\n')[1] + '\n' })).toThrow(/duplicate/);
 	});
 	it('accepts a valid row', () => {
-		expect(buildDataset({ ...files, countries: row({}) }).countries['276'].values.built?.value).toBe(1);
+		expect(buildDataset({ ...files, companyCountries: NO_SPLITS, countries: row({}) }).countries['276'].values.built?.value).toBe(1);
 	});
 });
 
@@ -76,7 +78,7 @@ describe('buildDataset: more malformed input', () => {
 		['empty year', { year: '' }],
 		['blank value', { value: ' ' }]
 	])('rejects %s', (_name, over) => {
-		expect(() => buildDataset({ ...files, countries: row(over) })).toThrow();
+		expect(() => buildDataset({ ...files, companyCountries: NO_SPLITS, countries: row(over) })).toThrow();
 	});
 
 	it('rejects sources without required fields or with duplicate ids', () => {
@@ -100,7 +102,7 @@ describe('buildDataset: more malformed input', () => {
 	});
 
 	it('keeps partial country data partial', () => {
-		const c = buildDataset({ ...files, countries: row({}) }).countries['276'];
+		const c = buildDataset({ ...files, companyCountries: NO_SPLITS, countries: row({}) }).countries['276'];
 		expect(Object.keys(c.values)).toEqual(['built']);
 		expect(c.values.demand).toBeUndefined();
 	});
@@ -158,6 +160,32 @@ describe('company capacity and fund holdings', () => {
 		expect(() => cap('FSLR,owned_gw,-1,GW,2025-12-31,fslr-10k-2025,x')).toThrow(/value/);
 		expect(() => cap('FSLR,owned_gw,1,GW,2025-13-45,fslr-10k-2025,x')).toThrow(/as_of/);
 		expect(() => cap('FSLR,owned_gw,1,GW,2025-12-31,fslr-10k-2025,x\nFSLR,owned_gw,2,GW,2025-12-31,fslr-10k-2025,x')).toThrow(/duplicate/);
+	});
+	it('loads company figures by country and checks them against the totals', () => {
+		const head = 'ticker,iso_num,metric,value,unit,as_of,source_id,note\n';
+		const split = (rows: string) => buildDataset({ ...files, companyCountries: head + rows + '\n' });
+		const ok = split('ORSTED,208,owned_gw,2,GW,2025-12-31,orsted-ar-2025,x\nORSTED,826,owned_gw,3.5,GW,2025-12-31,orsted-ar-2025,x');
+		expect(ok.countryFigures.ORSTED).toEqual([
+			{ iso: '208', metric: 'owned_gw', value: 2, asOf: '2025-12-31', sourceId: 'orsted-ar-2025', note: 'x' },
+			{ iso: '826', metric: 'owned_gw', value: 3.5, asOf: '2025-12-31', sourceId: 'orsted-ar-2025', note: 'x' }
+		]);
+		expect(() => split('ORSTED,208,owned_gw,2,GW,2025-12-31,nowhere,x')).toThrow(/unknown source_id/);
+		expect(() => split('ICLN,840,owned_gw,2,GW,2025-12-31,orsted-ar-2025,x')).toThrow(/not a listed company/);
+		const orsted = split('ORSTED,356,owned_gw,2,GW,2025-12-31,orsted-ar-2025,x').companies.find((c) => c.ticker === 'ORSTED')!;
+		expect(orsted.countries).not.toContain('356');
+		expect(orsted.figureCountries).toEqual(['356']);
+		expect(() => split('ORSTED,IN,owned_gw,2,GW,2025-12-31,orsted-ar-2025,x')).toThrow(/iso_num/);
+		expect(() => split('ORSTED,999,owned_gw,2,GW,2025-12-31,orsted-ar-2025,x')).toThrow(/iso_num/);
+		expect(() => split('ORSTED,208,owned_gw,2,GWh,2025-12-31,orsted-ar-2025,x')).toThrow(/unit/);
+		expect(() => split('ORSTED,208,storage_gwh_per_year,2,GWh,2025-12-31,orsted-ar-2025,x')).toThrow(/no storage_gwh_per_year/);
+		expect(() => split('ORSTED,208,owned_gw,2,GW,2024-12-31,orsted-ar-2025,x')).toThrow(/as_of must match/);
+		expect(() => split('ORSTED,208,owned_gw,2,GW,2025-12-31,orsted-ar-2025,x\nORSTED,208,owned_gw,1,GW,2025-12-31,orsted-ar-2025,x')).toThrow(/duplicate/);
+		expect(() => split('ORSTED,208,owned_gw,6,GW,2025-12-31,orsted-ar-2025,x\nORSTED,826,owned_gw,6,GW,2025-12-31,orsted-ar-2025,x')).toThrow(/more than its total/);
+	});
+	it('rejects a row with an unquoted comma', () => {
+		const head = files.sources.split('\n')[0];
+		expect(() => buildDataset({ ...files, sources: files.sources + 'x,P,T,2026,L,https://a,https://a,one, two\n' })).toThrow(/9 fields, the header has 8/);
+		expect(head.split(',')).toHaveLength(8);
 	});
 	it('loads fund holdings and country weights from the issuers', () => {
 		const icln = ds.funds.ICLN!;

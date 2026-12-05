@@ -1,4 +1,4 @@
-import { parseCsvObjects } from './domain/csv.ts';
+import { parseCsv, parseCsvObjects } from './domain/csv.ts';
 import { LENSES, type LensKey } from './domain/lenses.ts';
 
 export interface Source {
@@ -42,8 +42,13 @@ export interface Company {
 	currency: string;
 	group: Group;
 	role: string;
-	/** ISO 3166 numeric codes of countries the company is active in. */
+	/**
+	 * ISO 3166 numeric codes of the main countries the company is active in, from companies.csv. Look-through spreads
+	 * a holding over these, so they stay the main ones.
+	 */
 	countries: string[];
+	/** Further countries its report gives a figure for (company-countries.csv); see activeCountries(). */
+	figureCountries?: string[];
 	sourceId: string;
 }
 
@@ -65,6 +70,17 @@ export interface CapacityFigure {
 	asOf: string;
 	sourceId: string;
 	/** What the figure includes, as the report words it. */
+	note: string;
+}
+
+/** One company figure in one country, from the same kind of document as its total. */
+export interface CountryFigure {
+	/** ISO 3166 numeric code; one of countries.csv. */
+	iso: string;
+	metric: CapacityMetric;
+	value: number;
+	asOf: string;
+	sourceId: string;
 	note: string;
 }
 
@@ -93,6 +109,8 @@ export interface Dataset {
 	companies: Company[];
 	/** Sourced company figures by ticker and metric. A missing metric has no sourced value. */
 	capacity: Record<string, Partial<Record<CapacityMetric, CapacityFigure>>>;
+	/** Company figures split by country, by ticker. Only countries the report names; the rest is not split out. */
+	countryFigures: Record<string, CountryFigure[]>;
 	funds: Record<string, FundData>;
 }
 
@@ -106,6 +124,15 @@ export const GROUPS: Group[] = ['own', 'sol', 'win', 'sto', 'grid', 'fund'];
 
 const METRICS: LensKey[] = ['built', 'added', 'planned', 'batteries', 'demand', 'gap'];
 
+/** Rows of a /data CSV. A row with more or fewer fields than the header, such as one with an unquoted comma, is an error. */
+function table(text: string, name: string): Record<string, string>[] {
+	const [header = [], ...rows] = parseCsv(text);
+	rows.forEach((r, i) => {
+		if (r.length !== header.length) throw new Error(`${name} row ${i + 2}: ${r.length} fields, the header has ${header.length}`);
+	});
+	return parseCsvObjects(text);
+}
+
 /** Parses and validates the CSVs in /data. Throws on any row that is not sourced or not well-formed. */
 export function buildDataset(files: {
 	sources: string;
@@ -114,10 +141,11 @@ export function buildDataset(files: {
 	fx: string;
 	companies: string;
 	capacity: string;
+	companyCountries: string;
 	fundHoldings: string;
 	fundCountries: string;
 }): Dataset {
-	const sources = parseCsvObjects(files.sources).map((r, i) => {
+	const sources = table(files.sources, 'sources.csv').map((r, i) => {
 		if (!r.id || !r.publisher || !r.title) throw new Error(`sources.csv row ${i + 2}: id, publisher and title are required`);
 		for (const k of ['url', 'licence_url'])
 			if (!/^https:\/\//.test(r[k])) throw new Error(`sources.csv row ${i + 2}: ${k} must start with https://`);
@@ -136,7 +164,7 @@ export function buildDataset(files: {
 	};
 
 	const countries: Record<string, Country> = {};
-	parseCsvObjects(files.countries).forEach((r, i) => {
+	table(files.countries, 'countries.csv').forEach((r, i) => {
 		const where = `countries.csv row ${i + 2}`;
 		if (!/^\d{3}$/.test(r.iso_num) || !/^[A-Z]{3}$/.test(r.iso3)) throw new Error(`${where}: bad country code`);
 		if (!METRICS.includes(r.metric as LensKey)) throw new Error(`${where}: unknown metric "${r.metric}"`);
@@ -148,7 +176,7 @@ export function buildDataset(files: {
 
 	const world: Record<string, Datum> = {};
 	const history: Datum[] = [];
-	parseCsvObjects(files.world).forEach((r, i) => {
+	table(files.world, 'world.csv').forEach((r, i) => {
 		const where = `world.csv row ${i + 2}`;
 		const unit = WORLD_UNITS.find(([re]) => re.test(r.metric))?.[1];
 		if (!unit) throw new Error(`${where}: unknown metric "${r.metric}"`);
@@ -166,7 +194,7 @@ export function buildDataset(files: {
 
 	const perEur: Record<string, number> = {};
 	let fxDate = '', fxSource = '';
-	parseCsvObjects(files.fx).forEach((r, i) => {
+	table(files.fx, 'fx.csv').forEach((r, i) => {
 		const where = `fx.csv row ${i + 2}`;
 		if (!ids.has(r.source_id)) throw new Error(`${where}: unknown source_id "${r.source_id}"`);
 		if (!/^[A-Z]{3}$/.test(r.currency) || !(Number(r.per_eur) > 0)) throw new Error(`${where}: bad rate`);
@@ -176,7 +204,7 @@ export function buildDataset(files: {
 	});
 	if (perEur.EUR !== 1 || !perEur.USD) throw new Error('fx.csv: needs EUR = 1 and USD');
 
-	const companies: Company[] = parseCsvObjects(files.companies).map((r, i) => {
+	const companies: Company[] = table(files.companies, 'companies.csv').map((r, i) => {
 		const where = `companies.csv row ${i + 2}`;
 		if (!ids.has(r.source_id)) throw new Error(`${where}: unknown source_id "${r.source_id}"`);
 		if (!GROUPS.includes(r.group as Group)) throw new Error(`${where}: unknown group "${r.group}"`);
@@ -194,7 +222,7 @@ export function buildDataset(files: {
 	};
 
 	const capacity: Dataset['capacity'] = {};
-	parseCsvObjects(files.capacity).forEach((r, i) => {
+	table(files.capacity, 'company-capacity.csv').forEach((r, i) => {
 		const where = `company-capacity.csv row ${i + 2}`;
 		const c = byTicker.get(r.ticker);
 		if (!c || c.group === 'fund') throw new Error(`${where}: "${r.ticker}" is not a listed company`);
@@ -209,6 +237,34 @@ export function buildDataset(files: {
 		figs[metric] = { value: Number(r.value), asOf: r.as_of, sourceId: r.source_id, note: r.note ?? '' };
 	});
 
+	const countryFigures: Dataset['countryFigures'] = {};
+	table(files.companyCountries, 'company-countries.csv').forEach((r, i) => {
+		const where = `company-countries.csv row ${i + 2}`;
+		const c = byTicker.get(r.ticker);
+		if (!c || c.group === 'fund') throw new Error(`${where}: "${r.ticker}" is not a listed company`);
+		if (!countries[r.iso_num]) throw new Error(`${where}: iso_num "${r.iso_num}" is not a country of countries.csv`);
+		// A country the report puts a figure on is one the company is active in, even if companies.csv lists only the main ones.
+		if (!c.countries.includes(r.iso_num) && !c.figureCountries?.includes(r.iso_num)) (c.figureCountries ??= []).push(r.iso_num);
+		if (!(r.metric in CAPACITY_METRICS)) throw new Error(`${where}: unknown metric "${r.metric}"`);
+		const metric = r.metric as CapacityMetric;
+		if (r.unit !== CAPACITY_METRICS[metric]) throw new Error(`${where}: unit must be "${CAPACITY_METRICS[metric]}"`);
+		if (!/^\d+(\.\d+)?$/.test(r.value)) throw new Error(`${where}: value must be a number, 0 or more`);
+		if (!ids.has(r.source_id)) throw new Error(`${where}: unknown source_id "${r.source_id}"`);
+		// A split is only read against its company's total, so it must describe the same period.
+		const total = capacity[r.ticker]?.[metric];
+		if (!total) throw new Error(`${where}: company-capacity.csv has no ${metric} for ${r.ticker}`);
+		if (r.as_of !== total.asOf) throw new Error(`${where}: as_of must match the total's (${total.asOf})`);
+		const rows = (countryFigures[r.ticker] ??= []);
+		if (rows.some((x) => x.iso === r.iso_num && x.metric === metric)) throw new Error(`${where}: duplicate ${metric} for ${r.ticker} in ${r.iso_num}`);
+		rows.push({ iso: r.iso_num, metric, value: Number(r.value), asOf: r.as_of, sourceId: r.source_id, note: r.note ?? '' });
+	});
+	for (const [t, rows] of Object.entries(countryFigures))
+		for (const m of new Set(rows.map((x) => x.metric))) {
+			const sum = rows.filter((x) => x.metric === m).reduce((s, x) => s + x.value, 0);
+			// Reports round each country, so the parts may pass the total by a little.
+			if (sum > capacity[t][m]!.value * 1.005 + 0.001) throw new Error(`company-countries.csv: ${m} of ${t} adds up to more than its total`);
+		}
+
 	const funds: Dataset['funds'] = {};
 	const fund = (r: Record<string, string>, where: string, date: 'asOf' | 'countriesAsOf') => {
 		if (byTicker.get(r.fund)?.group !== 'fund') throw new Error(`${where}: "${r.fund}" is not a listed fund`);
@@ -219,7 +275,7 @@ export function buildDataset(files: {
 		if (f[date] !== r.as_of || f.sourceId !== r.source_id) throw new Error(`${where}: all rows of ${r.fund} need the same as_of and source_id`);
 		return f;
 	};
-	parseCsvObjects(files.fundHoldings).forEach((r, i) => {
+	table(files.fundHoldings, 'fund-holdings.csv').forEach((r, i) => {
 		const where = `fund-holdings.csv row ${i + 2}`;
 		const f = fund(r, where, 'asOf');
 		const c = byTicker.get(r.ticker);
@@ -227,7 +283,7 @@ export function buildDataset(files: {
 		if (f.holdings.some((h) => h.ticker === r.ticker)) throw new Error(`${where}: duplicate ${r.ticker}`);
 		f.holdings.push({ ticker: r.ticker, weight: pct(r.weight_pct, where) });
 	});
-	parseCsvObjects(files.fundCountries).forEach((r, i) => {
+	table(files.fundCountries, 'fund-countries.csv').forEach((r, i) => {
 		const where = `fund-countries.csv row ${i + 2}`;
 		const f = fund(r, where, 'countriesAsOf');
 		if (r.iso_num !== 'other' && !/^\d{3}$/.test(r.iso_num)) throw new Error(`${where}: iso_num must be ISO numeric or "other"`);
@@ -241,5 +297,5 @@ export function buildDataset(files: {
 		if (f.countries.length && Math.abs(sum(f.countries) - 1) > 0.02) throw new Error(`fund-countries.csv: weights of ${t} must add up to 100%`);
 	}
 
-	return { sources, countries, world, history, fx: { perEur, date: fxDate, sourceId: fxSource }, companies, capacity, funds };
+	return { sources, countries, world, history, fx: { perEur, date: fxDate, sourceId: fxSource }, companies, capacity, countryFigures, funds };
 }

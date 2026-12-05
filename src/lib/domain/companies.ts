@@ -76,7 +76,12 @@ export function consensusLabel(c: Consensus): 'Buy' | 'Moderate buy' | 'Hold' | 
 	return 'Hold';
 }
 
+/** Every country a company is active in: its main countries, then those its report gives a figure for. */
+export function activeCountries(c: Company): string[] {
+	return c.figureCountries ? [...c.countries, ...c.figureCountries] : c.countries;
+}
+
 /** Companies active in a country (ISO numeric), or all when no country is given. */
 export function activeIn(companies: Company[], country: string | null): Company[] {
-	return country ? companies.filter((c) => c.countries.includes(country)) : companies;
+	return country ? companies.filter((c) => activeCountries(c).includes(country)) : companies;
 }
