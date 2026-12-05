@@ -7,6 +7,9 @@
 	import MixSection from '#lib/components/MixSection.svelte';
 	import PaceSection from '#lib/components/PaceSection.svelte';
 	import Ref from '#lib/components/Ref.svelte';
+	import SourceNote from '#lib/components/SourceNote.svelte';
+	import { activeInCountry } from '#lib/domain/countrysplit.ts';
+	import { num } from '#lib/format.ts';
 	import { describeLens, domain, formatValue, legendEnds, LENSES, mix, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
 	import { own } from '#lib/own.ts';
 
@@ -83,7 +86,9 @@
 			};
 		})
 	);
-	const activeHere = $derived(data.companies.filter((c) => c.group !== 'fund' && c.countries.includes(selected)));
+	const activeHere = $derived(activeInCountry(data.companies, data.countryFigures, selected));
+	const hereSources = $derived(activeHere.flatMap((a) => (a.figure ? [a.figure.sourceId] : [])));
+	const FIGURE_WORDS = { owned_gw: 'GW owned', shipped_gw_per_year: 'GW shipped a year', pipeline_gw: 'GW pipeline', storage_gwh_per_year: 'GWh storage a year' } as const;
 	const options = $derived([...all].sort((a, b) => a.name.localeCompare(b.name)));
 
 	const layerSources = $derived(
@@ -159,11 +164,14 @@
 		<!-- Outside .copy so that on phones it sits below the globe and a change in its height never moves the globe. -->
 		<div class="hair chips" data-testid="active-here">
 			<span class="kicker">Listed companies active here</span>
-			{#each activeHere as c (c.ticker)}
-				<a class="chip" href={resolve('/companies/[ticker]', { ticker: c.ticker })}>{c.name}</a>
+			{#each activeHere as { company: c, figure: f } (c.ticker)}
+				<a class="chip" href={resolve('/companies/[ticker]', { ticker: c.ticker })}>{c.name}{#if f}<span class="fig">{num(f.value, 1)} {FIGURE_WORDS[f.metric]}</span>{/if}</a>
 			{:else}
 				<span class="meta">None of the companies Leyden lists.</span>
 			{/each}
+			{#if hereSources.length}
+				<div class="here-note"><SourceNote sources={data.sources} ids={hereSources} lead="Figures in this country as each company's own report splits them; the date of each is on the company's page." /></div>
+			{/if}
 		</div>
 
 		<div class="visual">
@@ -376,8 +384,14 @@
 		gap: 8px;
 		align-items: center;
 	}
-	.chips .kicker {
+	.chips .kicker,
+	.here-note {
 		flex-basis: 100%;
+	}
+	.chip .fig {
+		font-weight: 400;
+		margin-left: 6px;
+		opacity: 0.8;
 	}
 	#map a.chip {
 		color: var(--night-link);

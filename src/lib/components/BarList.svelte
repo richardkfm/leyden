@@ -4,6 +4,8 @@
 		value: number;
 		text: string;
 		color: string;
+		/** Resolved link for the label. */
+		href?: string;
 	}
 	interface Props {
 		rows: Row[];
@@ -22,7 +24,8 @@
 <ul class="bars" data-testid={testid}>
 	{#each rows as r (r.label)}
 		<li>
-			<div class="line"><span>{r.label}</span><strong>{r.text}</strong></div>
+			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- callers pass resolved links -->
+			<div class="line">{#if r.href}<a href={r.href}>{r.label}</a>{:else}<span>{r.label}</span>{/if}<strong>{r.text}</strong></div>
 			<svg width="100%" {height} aria-hidden="true" preserveAspectRatio="none">
 				{#if track}<rect width="100%" {height} fill={track} />{/if}
 				<rect width="{pct(r.value)}%" {height} fill={r.color} />
@@ -44,7 +47,13 @@
 	.line {
 		display: flex;
 		justify-content: space-between;
+		align-items: center;
 		gap: 8px;
+	}
+	a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
 	}
 	strong {
 		white-space: nowrap;

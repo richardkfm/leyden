@@ -1,0 +1,53 @@
+// Company figures split by country (data/company-countries.csv), for company pages and the globe's country panel.
+import type { CapacityFigure, CapacityMetric, Company, CountryFigure } from '../data.ts';
+import { headlineMetric } from './capacity.ts';
+
+export const METRIC_ORDER: CapacityMetric[] = ['owned_gw', 'shipped_gw_per_year', 'pipeline_gw', 'storage_gwh_per_year'];
+
+export interface CountrySplit {
+	metric: CapacityMetric;
+	total: CapacityFigure;
+	/** Countries the report names, largest first. */
+	rows: { iso: string; value: number }[];
+	/** Part of the total the report does not assign to a named country; 0 when the split is complete. */
+	rest: number;
+	/** Sources of the total and of the country figures. */
+	sourceIds: string[];
+}
+
+/** One split per metric that has country figures and a total, in METRIC_ORDER. */
+export function countrySplits(rows: CountryFigure[], totals: Partial<Record<CapacityMetric, CapacityFigure>>): CountrySplit[] {
+	return METRIC_ORDER.flatMap((metric) => {
+		const total = totals[metric];
+		const mine = rows.filter((r) => r.metric === metric);
+		if (!total || !mine.length) return [];
+		const sum = mine.reduce((s, r) => s + r.value, 0);
+		const rest = total.value - sum;
+		return [{ metric, total, rows: mine.map(({ iso, value }) => ({ iso, value })).sort((a, b) => b.value - a.value), rest: rest > total.value * 0.001 ? rest : 0, sourceIds: [...new Set([total.sourceId, ...mine.map((r) => r.sourceId)])] }];
+	});
+}
+
+export interface ActiveCompany {
+	company: Company;
+	/** The company's figure in this country, or null when its report does not split one out. */
+	figure: CountryFigure | null;
+}
+
+/**
+ * Companies active in a country, each with one figure there: preferably the one that says what its group builds.
+ * Companies with a figure come first, by metric and then largest first; the rest keep their order.
+ */
+export function activeInCountry(companies: Company[], figures: Record<string, CountryFigure[]>, iso: string): ActiveCompany[] {
+	const rank = (f: CountryFigure | null) => (f ? METRIC_ORDER.indexOf(f.metric) : METRIC_ORDER.length);
+	return companies
+		.filter((c) => c.group !== 'fund' && c.countries.includes(iso))
+		.map((company) => {
+			const here = (figures[company.ticker] ?? []).filter((f) => f.iso === iso);
+			const best = headlineMetric(company.group);
+			const figure = here.find((f) => f.metric === best) ?? [...here].sort((a, b) => rank(a) - rank(b))[0] ?? null;
+			return { company, figure };
+		})
+		.map((a, i) => ({ a, i }))
+		.sort((x, y) => rank(x.a.figure) - rank(y.a.figure) || (y.a.figure?.value ?? 0) - (x.a.figure?.value ?? 0) || x.i - y.i)
+		.map(({ a }) => a);
+}

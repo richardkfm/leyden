@@ -4,7 +4,7 @@ import { buildDataset } from './data.ts';
 import { parseCsv, toCsv } from './domain/csv.ts';
 
 const read = (f: string) => readFileSync(new URL(`../../data/${f}`, import.meta.url), 'utf8');
-const files = { sources: read('sources.csv'), countries: read('countries.csv'), world: read('world.csv'), fx: read('fx.csv'), companies: read('companies.csv'), capacity: read('company-capacity.csv'), fundHoldings: read('fund-holdings.csv'), fundCountries: read('fund-countries.csv') };
+const files = { sources: read('sources.csv'), countries: read('countries.csv'), world: read('world.csv'), fx: read('fx.csv'), companies: read('companies.csv'), capacity: read('company-capacity.csv'), companyCountries: read('company-countries.csv'), fundHoldings: read('fund-holdings.csv'), fundCountries: read('fund-countries.csv') };
 
 describe('csv', () => {
 	it('round-trips quoted fields', () => {
@@ -158,6 +158,23 @@ describe('company capacity and fund holdings', () => {
 		expect(() => cap('FSLR,owned_gw,-1,GW,2025-12-31,fslr-10k-2025,x')).toThrow(/value/);
 		expect(() => cap('FSLR,owned_gw,1,GW,2025-13-45,fslr-10k-2025,x')).toThrow(/as_of/);
 		expect(() => cap('FSLR,owned_gw,1,GW,2025-12-31,fslr-10k-2025,x\nFSLR,owned_gw,2,GW,2025-12-31,fslr-10k-2025,x')).toThrow(/duplicate/);
+	});
+	it('loads company figures by country and checks them against the totals', () => {
+		const head = 'ticker,iso_num,metric,value,unit,as_of,source_id,note\n';
+		const split = (rows: string) => buildDataset({ ...files, companyCountries: head + rows + '\n' });
+		const ok = split('ORSTED,208,owned_gw,2,GW,2025-12-31,orsted-ar-2025,x\nORSTED,826,owned_gw,3.5,GW,2025-12-31,orsted-ar-2025,x');
+		expect(ok.countryFigures.ORSTED).toEqual([
+			{ iso: '208', metric: 'owned_gw', value: 2, asOf: '2025-12-31', sourceId: 'orsted-ar-2025', note: 'x' },
+			{ iso: '826', metric: 'owned_gw', value: 3.5, asOf: '2025-12-31', sourceId: 'orsted-ar-2025', note: 'x' }
+		]);
+		expect(() => split('ORSTED,208,owned_gw,2,GW,2025-12-31,nowhere,x')).toThrow(/unknown source_id/);
+		expect(() => split('ICLN,840,owned_gw,2,GW,2025-12-31,orsted-ar-2025,x')).toThrow(/not a listed company/);
+		expect(() => split('ORSTED,356,owned_gw,2,GW,2025-12-31,orsted-ar-2025,x')).toThrow(/not among the countries/);
+		expect(() => split('ORSTED,208,owned_gw,2,GWh,2025-12-31,orsted-ar-2025,x')).toThrow(/unit/);
+		expect(() => split('ORSTED,208,storage_gwh_per_year,2,GWh,2025-12-31,orsted-ar-2025,x')).toThrow(/no storage_gwh_per_year/);
+		expect(() => split('ORSTED,208,owned_gw,2,GW,2024-12-31,orsted-ar-2025,x')).toThrow(/as_of must match/);
+		expect(() => split('ORSTED,208,owned_gw,2,GW,2025-12-31,orsted-ar-2025,x\nORSTED,208,owned_gw,1,GW,2025-12-31,orsted-ar-2025,x')).toThrow(/duplicate/);
+		expect(() => split('ORSTED,208,owned_gw,6,GW,2025-12-31,orsted-ar-2025,x\nORSTED,826,owned_gw,6,GW,2025-12-31,orsted-ar-2025,x')).toThrow(/more than its total/);
 	});
 	it('loads fund holdings and country weights from the issuers', () => {
 		const icln = ds.funds.ICLN!;

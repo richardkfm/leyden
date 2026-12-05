@@ -68,6 +68,17 @@ export interface CapacityFigure {
 	note: string;
 }
 
+/** One company figure in one country, from the same kind of document as its total. */
+export interface CountryFigure {
+	/** ISO 3166 numeric code; always one of the company's countries. */
+	iso: string;
+	metric: CapacityMetric;
+	value: number;
+	asOf: string;
+	sourceId: string;
+	note: string;
+}
+
 /** A fund's holdings among the listed companies and its country weights, from the issuer's holdings file. */
 export interface FundData {
 	/** Date of the holdings. */
@@ -93,6 +104,8 @@ export interface Dataset {
 	companies: Company[];
 	/** Sourced company figures by ticker and metric. A missing metric has no sourced value. */
 	capacity: Record<string, Partial<Record<CapacityMetric, CapacityFigure>>>;
+	/** Company figures split by country, by ticker. Only countries the report names; the rest is not split out. */
+	countryFigures: Record<string, CountryFigure[]>;
 	funds: Record<string, FundData>;
 }
 
@@ -114,6 +127,7 @@ export function buildDataset(files: {
 	fx: string;
 	companies: string;
 	capacity: string;
+	companyCountries: string;
 	fundHoldings: string;
 	fundCountries: string;
 }): Dataset {
@@ -209,6 +223,32 @@ export function buildDataset(files: {
 		figs[metric] = { value: Number(r.value), asOf: r.as_of, sourceId: r.source_id, note: r.note ?? '' };
 	});
 
+	const countryFigures: Dataset['countryFigures'] = {};
+	parseCsvObjects(files.companyCountries).forEach((r, i) => {
+		const where = `company-countries.csv row ${i + 2}`;
+		const c = byTicker.get(r.ticker);
+		if (!c || c.group === 'fund') throw new Error(`${where}: "${r.ticker}" is not a listed company`);
+		if (!c.countries.includes(r.iso_num)) throw new Error(`${where}: ${r.iso_num} is not among the countries of ${r.ticker} in companies.csv`);
+		if (!(r.metric in CAPACITY_METRICS)) throw new Error(`${where}: unknown metric "${r.metric}"`);
+		const metric = r.metric as CapacityMetric;
+		if (r.unit !== CAPACITY_METRICS[metric]) throw new Error(`${where}: unit must be "${CAPACITY_METRICS[metric]}"`);
+		if (!/^\d+(\.\d+)?$/.test(r.value)) throw new Error(`${where}: value must be a number, 0 or more`);
+		if (!ids.has(r.source_id)) throw new Error(`${where}: unknown source_id "${r.source_id}"`);
+		// A split is only read against its company's total, so it must describe the same period.
+		const total = capacity[r.ticker]?.[metric];
+		if (!total) throw new Error(`${where}: company-capacity.csv has no ${metric} for ${r.ticker}`);
+		if (r.as_of !== total.asOf) throw new Error(`${where}: as_of must match the total's (${total.asOf})`);
+		const rows = (countryFigures[r.ticker] ??= []);
+		if (rows.some((x) => x.iso === r.iso_num && x.metric === metric)) throw new Error(`${where}: duplicate ${metric} for ${r.ticker} in ${r.iso_num}`);
+		rows.push({ iso: r.iso_num, metric, value: Number(r.value), asOf: r.as_of, sourceId: r.source_id, note: r.note ?? '' });
+	});
+	for (const [t, rows] of Object.entries(countryFigures))
+		for (const m of new Set(rows.map((x) => x.metric))) {
+			const sum = rows.filter((x) => x.metric === m).reduce((s, x) => s + x.value, 0);
+			// Reports round each country, so the parts may pass the total by a little.
+			if (sum > capacity[t][m]!.value * 1.005 + 0.001) throw new Error(`company-countries.csv: ${m} of ${t} adds up to more than its total`);
+		}
+
 	const funds: Dataset['funds'] = {};
 	const fund = (r: Record<string, string>, where: string, date: 'asOf' | 'countriesAsOf') => {
 		if (byTicker.get(r.fund)?.group !== 'fund') throw new Error(`${where}: "${r.fund}" is not a listed fund`);
@@ -241,5 +281,5 @@ export function buildDataset(files: {
 		if (f.countries.length && Math.abs(sum(f.countries) - 1) > 0.02) throw new Error(`fund-countries.csv: weights of ${t} must add up to 100%`);
 	}
 
-	return { sources, countries, world, history, fx: { perEur, date: fxDate, sourceId: fxSource }, companies, capacity, funds };
+	return { sources, countries, world, history, fx: { perEur, date: fxDate, sourceId: fxSource }, companies, capacity, countryFigures, funds };
 }
