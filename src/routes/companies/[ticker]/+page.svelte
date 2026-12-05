@@ -8,6 +8,7 @@
 	import SourceNote from '#lib/components/SourceNote.svelte';
 	import { C, GROUP_COLORS } from '#lib/components/palette.ts';
 	import { GROUP_LABELS, HORIZON_LABELS, horizonDefinition, lastDays, RANGES, type RangeKey } from '#lib/domain/companies.ts';
+	import { builtMetric, METRIC_TEXT } from '#lib/domain/capacity.ts';
 	import { AREAS, fundLookedThrough, horizon, REGIONS } from '#lib/domain/lookthrough.ts';
 	import { CAPACITY_METRICS } from '#lib/data.ts';
 	import { capacity, day, num, percents, usdBn } from '#lib/format.ts';
@@ -19,12 +20,16 @@
 	const s = $derived(data.snapshot);
 	const cap = $derived(data.capacity);
 	const fund = $derived(cap?.fund ?? null);
-	// What "capacity" means differs by kind of company; the label says which figure it is.
-	const CAP_ROWS = $derived([
-		{ key: 'builtGw', label: co.group === 'own' ? 'Clean capacity owned' : 'Shipped a year', unit: 'GW', metric: co.group === 'own' ? 'owned_gw' : 'shipped_gw_per_year' },
-		{ key: 'pipelineGw', label: 'Pipeline or backlog', unit: 'GW', metric: 'pipeline_gw' },
-		{ key: 'storageGwhPerYear', label: 'Storage a year', unit: 'GWh', metric: 'storage_gwh_per_year' }
-	] as const);
+	// What "capacity" means differs by kind of company (builtMetric); a group with no capacity figure shows none.
+	const CAP_ROWS = $derived(
+		(
+			[
+				['builtGw', builtMetric(co.group)],
+				['pipelineGw', 'pipeline_gw'],
+				['storageGwhPerYear', 'storage_gwh_per_year']
+			] as const
+		).flatMap(([key, metric]) => (metric ? [{ key, metric, label: METRIC_TEXT[metric].label, unit: CAPACITY_METRICS[metric] }] : []))
+	);
 	const notes = $derived(
 		CAP_ROWS.flatMap((r) => {
 			const f = data.figures[r.metric];
@@ -53,15 +58,7 @@
 	const countryName = (iso: string) => data.countries.find((c) => c.iso === iso)!;
 	const split = $derived(new Set(data.splits.flatMap((sp) => sp.rows.map((r) => r.iso))));
 	const unsplit = $derived(data.countries.filter((c) => !split.has(c.iso)));
-	const caption = (sp: (typeof data.splits)[number]) => {
-		const when = day(sp.total.asOf);
-		return {
-			owned_gw: `Clean capacity owned on ${when}, by country`,
-			shipped_gw_per_year: `Shipped in the year to ${when}, by country`,
-			pipeline_gw: `Pipeline or backlog on ${when}, by country`,
-			storage_gwh_per_year: `Storage shipped in the year to ${when}, by country`
-		}[sp.metric];
-	};
+	const caption = (sp: (typeof data.splits)[number]) => METRIC_TEXT[sp.metric].caption(day(sp.total.asOf));
 	const splitRows = (sp: (typeof data.splits)[number]) => {
 		const unit = CAPACITY_METRICS[sp.metric];
 		const rows = sp.rows.map((r) => {

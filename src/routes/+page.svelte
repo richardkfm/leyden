@@ -8,6 +8,7 @@
 	import PaceSection from '#lib/components/PaceSection.svelte';
 	import Ref from '#lib/components/Ref.svelte';
 	import SourceNote from '#lib/components/SourceNote.svelte';
+	import { METRIC_TEXT } from '#lib/domain/capacity.ts';
 	import { activeInCountry } from '#lib/domain/countrysplit.ts';
 	import { CAPACITY_METRICS } from '#lib/data.ts';
 	import { capacity } from '#lib/format.ts';
@@ -103,7 +104,6 @@
 	);
 	const activeHere = $derived(activeInCountry(data.companies, data.countryFigures, selected));
 	const hereSources = $derived(activeHere.flatMap((a) => (a.figure ? [a.figure.sourceId] : [])));
-	const FIGURE_WORDS = { owned_gw: 'owned', shipped_gw_per_year: 'shipped a year', pipeline_gw: 'pipeline', storage_gwh_per_year: 'storage a year' } as const;
 	// Up to 8 chips show; a longer list shows 6 and folds the rest, so the hero stays about as tall as the globe.
 	const shown = $derived(activeHere.length > 8 ? 6 : 8);
 	const options = $derived([...all].sort((a, b) => a.name.localeCompare(b.name)));
@@ -208,7 +208,7 @@
 		<div class="hair chips" data-testid="active-here">
 			<h3 class="kicker">Listed companies active in {country?.name ?? 'this country'}</h3>
 			{#snippet chip({ company: c, figure: f }: (typeof activeHere)[number])}
-				<a class="chip" href={resolve('/companies/[ticker]', { ticker: c.ticker })}>{c.name}{#if f}<span class="fig">{` ${capacity(f.value, CAPACITY_METRICS[f.metric])} ${FIGURE_WORDS[f.metric]}`}</span>{/if}</a>
+				<a class="chip" href={resolve('/companies/[ticker]', { ticker: c.ticker })}>{c.name}{#if f}<span class="fig">{` ${capacity(f.value, CAPACITY_METRICS[f.metric])} ${METRIC_TEXT[f.metric].short}`}</span>{/if}</a>
 			{/snippet}
 			{#each activeHere.slice(0, shown) as a (a.company.ticker)}
 				{@render chip(a)}
