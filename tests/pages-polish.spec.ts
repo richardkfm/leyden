@@ -303,12 +303,15 @@ test.describe('sources and methods', () => {
 		await page.goto('/sources#methods-lookthrough');
 		await expect(page.getByRole('heading', { name: 'Look-through and ranking' })).toBeInViewport();
 		const ex = page.getByTestId('lookthrough-example');
+		// The example states a stake, never a market value, so nothing unsourced is put on a real company.
+		await expect(ex).toContainText('one millionth of NextEra Energy');
 		await expect(ex).toContainText('NextEra Energy owns 40.8 GW');
-		await expect(ex).toContainText('408 W of owned capacity');
-		await expect(ex).toContainText('875 W shipped a year');
+		await expect(ex).toContainText('40.8 kW of owned capacity');
+		await expect(ex).toContainText('17.5 kW shipped a year');
+		await expect(ex).not.toContainText('hypothetical');
 		await expect(ex).toContainText('never added');
 		// The ranking counts owned capacity only, per €1,000 of everything entered.
-		await expect(ex).toContainText('own 408 W: 204 W per €1,000');
+		await expect(ex).toContainText('per €1,000 of the whole portfolio entered');
 		await expect(ex).toContainText('Makers’ shipments do not count');
 		await expect(ex).toContainText('about 1.36 kW each');
 		await expect(ex).toContainText('still counts in the share of the portfolio in the transition');
