@@ -27,7 +27,7 @@ NTPCGREEN,pipeline_gw,16.468,GW,2026-03-31,ngel-ar-2026,"contracted and awarded 
 TSLA,storage_gwh_per_year,46.7,GWh,2025-12-31,tsla-10k-2025,energy storage products deployed in 2025 (Megapack and Powerwall)
 300014,storage_gwh_per_year,71.05,GWh,2025-12-31,eve-ar-2025,energy storage battery cells shipped in 2025
 ENPH,storage_gwh_per_year,0.7061,GWh,2025-12-31,enph-10k-2025,IQ Batteries shipped in 2025 (706.1 MWh)
-BEP,owned_gw,30.746,GW,2025-12-31,bep-20f-2025,"consolidated (all of each plant it controls, including its institutional partners' shares): wind 16,753 MW and utility-scale solar 13,993 MW; hydro 8.5 GW, distributed solar and storage excluded"
+BEP,owned_gw,30.746,GW,2025-12-31,bep-20f-2025,"consolidated (all of each plant it controls, including its institutional partners' shares): wind 16,753 MW and utility-scale solar 13,993 MW; hydro 8.5 GW, distributed solar and storage excluded, but the solar figure includes two battery plants of 63 MW together"
 RWE,owned_gw,20.15,GW,2025-12-31,rwe-capacity-2025,"pro rata: offshore wind 3,286 MW, onshore wind 9,711 MW and solar 7,153 MW; hydro, biomass, batteries and gas excluded"
 RWE,pipeline_gw,7.4,GW,2025-12-31,rwe-ar-2025,"under construction, pro rata: offshore wind 3.1 GW, onshore wind 1.5 GW and solar 2.8 GW; 2.4 GW of batteries excluded"
 EDPR,owned_gw,19.84,GW,2025-12-31,edpr-operating-2025,"consolidated and equity-accounted capacity: onshore wind 13,134 MW, utility-scale solar 4,943 MW, distributed solar 1,023 MW and offshore wind 740 MW; 550 MW of batteries excluded"

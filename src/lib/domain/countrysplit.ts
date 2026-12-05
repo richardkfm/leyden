@@ -1,6 +1,7 @@
 // Company figures split by country (data/company-countries.csv), for company pages and the globe's country panel.
 import type { CapacityFigure, CapacityMetric, Company, CountryFigure } from '../data.ts';
 import { headlineMetric } from './capacity.ts';
+import { activeCountries } from './companies.ts';
 
 export const METRIC_ORDER: CapacityMetric[] = ['owned_gw', 'shipped_gw_per_year', 'pipeline_gw', 'storage_gwh_per_year'];
 
@@ -55,7 +56,7 @@ export interface ActiveCompany {
 export function activeInCountry(companies: Company[], figures: Record<string, CountryFigure[]>, iso: string): ActiveCompany[] {
 	const rank = (f: CountryFigure | null) => (f ? METRIC_ORDER.indexOf(f.metric) : METRIC_ORDER.length);
 	return companies
-		.filter((c) => c.group !== 'fund' && c.countries.includes(iso))
+		.filter((c) => c.group !== 'fund' && activeCountries(c).includes(iso))
 		.map((company) => {
 			const here = (figures[company.ticker] ?? []).filter((f) => f.iso === iso);
 			const best = headlineMetric(company.group);
