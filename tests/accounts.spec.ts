@@ -103,6 +103,9 @@ test.describe('database down', () => {
 		await page.goto('/account');
 		await expect(page.getByTestId('account-unreachable')).toContainText('stay in this browser only');
 		await expect(page.getByRole('button', { name: 'Email me a sign-in link' })).toHaveCount(0);
+		// The header does not ask a signed-in user to sign in again.
+		await expect(page.locator('header').getByRole('link', { name: 'Account', exact: true })).toBeVisible();
+		await expect(page.locator('header').getByRole('link', { name: 'Sign in' })).toHaveCount(0);
 		// The cookie is kept while the database is down.
 		expect((await page.context().cookies()).find((c) => c.name === 'leyden_session')).toBeDefined();
 		await page.goto('/portfolio');
@@ -111,6 +114,7 @@ test.describe('database down', () => {
 		await page.getByRole('button', { name: 'Sign out of this browser' }).click();
 		await page.goto('/account');
 		await expect(page.getByRole('button', { name: 'Email me a sign-in link' })).toBeVisible();
+		await expect(page.locator('header').getByRole('link', { name: 'Sign in' })).toBeVisible();
 		expect((await page.context().cookies()).find((c) => c.name === 'leyden_session')).toBeUndefined();
 	});
 });
