@@ -241,6 +241,18 @@ test.describe('company pages', () => {
 	});
 });
 
+test.describe('companies scatter', () => {
+	test('says how many companies it shows, labels the largest and uses a square-root axis (D-17)', async ({ page }) => {
+		await page.goto('/companies');
+		await expect(page.getByTestId('scatter-count')).toHaveText(/^Shows \d+ of \d+ companies/);
+		await expect(page.getByTestId('scatter-label')).toHaveCount(4);
+		await expect(page.getByTestId('scatter')).toContainText('square-root scale');
+		await page.goto(AV + '/companies');
+		await expect(page.getByTestId('scatter-count')).toHaveText(/^Shows 1 of \d+ companies: the rest have no analyst target or market value, no sourced pipeline, or build no pipeline of their own\.$/);
+		await expect(page.getByTestId('scatter-label')).toHaveText(['FSLR']);
+	});
+});
+
 test.describe('analyst panel', () => {
 	test('ratings are plain counts in one neutral hue, with no verdict (I-8)', async ({ page }) => {
 		await page.goto(AV + '/companies/FSLR');

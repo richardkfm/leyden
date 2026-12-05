@@ -17,9 +17,11 @@
 	const dots = $derived(
 		data.companies.flatMap((c) => {
 			const s = data.snapshots[c.ticker], up = s && upsidePct(s);
-			return s && up !== null && s.marketCapUsdBn && s.pipelineGw !== null ? [{ key: c.ticker, name: c.name, x: s.pipelineGw, y: up, size: s.marketCapUsdBn, color: GROUP_COLORS[c.group], href: href(c.ticker) }] : [];
+			// A pipeline of 0 means the figure does not apply (a storage or grid maker), null that none is sourced.
+			return s && up !== null && s.marketCapUsdBn && s.pipelineGw ? [{ key: c.ticker, name: c.name, x: s.pipelineGw, y: up, size: s.marketCapUsdBn, color: GROUP_COLORS[c.group], href: href(c.ticker) }] : [];
 		})
 	);
+	const listed = $derived(data.companies.filter((c) => c.group !== 'fund').length);
 	const groups = $derived([...new Set(data.companies.filter((c) => c.group !== 'fund').map((c) => c.group))]);
 	const countryName = $derived(data.countries.find((c) => c.iso === data.country)?.name);
 	const companySource = $derived([...new Set(data.companies.flatMap((c) => [c.sourceId, ...(data.snapshots[c.ticker]?.capacitySourceIds ?? [])]))]);
@@ -70,6 +72,9 @@
 			<div class="scatter">
 				<h2 class="kicker">Pipeline against analyst targets</h2>
 				{#if dots.length}
+					<p class="meta" data-testid="scatter-count">
+						Shows {dots.length} of {listed} companies{dots.length < listed ? ': the rest have no analyst target or market value, no sourced pipeline, or build no pipeline of their own' : ''}.
+					</p>
 					<Scatter {dots} />
 					<div class="swatches">
 						{#each groups as g (g)}

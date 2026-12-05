@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arcPath, innerTicks, linear, linePath, nearestIndex, niceTicks, thin, ticksUpTo } from './chart.ts';
+import { arcPath, innerTicks, linear, linePath, nearestIndex, niceTicks, sqrtScale, sqrtTicks, thin, ticksUpTo } from './chart.ts';
 
 describe('linear', () => {
 	it('maps the domain onto the range, inverted axes included', () => {
@@ -70,5 +70,24 @@ describe('thin and nearestIndex', () => {
 		expect(nearestIndex(-1, 10)).toBe(0);
 		expect(nearestIndex(0.5, 11)).toBe(5);
 		expect(nearestIndex(2, 10)).toBe(9);
+	});
+});
+
+describe('sqrtScale and sqrtTicks', () => {
+	it('maps by square root from 0 to max', () => {
+		const x = sqrtScale(100, [0, 500]);
+		expect(x(0)).toBe(0);
+		expect(x(25)).toBe(250);
+		expect(x(100)).toBe(500);
+		expect(x(-3)).toBe(0);
+	});
+	it('gives round ticks at least minGap apart, always ending at max', () => {
+		const x = sqrtScale(100, [0, 500]);
+		const t = sqrtTicks(100, x, 40);
+		expect(t[0]).toBe(0);
+		expect(t[t.length - 1]).toBe(100);
+		for (let i = 1; i < t.length; i++) expect(x(t[i]) - x(t[i - 1])).toBeGreaterThanOrEqual(40);
+		expect(t).toEqual([0, 1, 5, 10, 20, 50, 100]);
+		expect(sqrtTicks(80, sqrtScale(80, [0, 300]), 40)).toEqual([0, 2, 10, 20, 50, 80]);
 	});
 });
