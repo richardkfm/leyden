@@ -20,6 +20,11 @@ export async function load({ params, url }) {
 	// Sourced figures show even when the provider has no price for the listing; mock figures come with the snapshot.
 	const capacity = snapshot ?? (marketInfo.capacityMock ? null : sourcedCapacity(company));
 	const figures = marketInfo.capacityMock ? {} : (dataset.capacity[company.ticker] ?? {});
+	// A fund's holdings count in look-through only with a market value, as on the portfolio page.
+	const held = (capacity?.fund?.holdings ?? []).flatMap((h) => byTicker[h.ticker] ?? []);
+	const holdingValues = Object.fromEntries(
+		await Promise.all(held.map(async (c) => [c.ticker, { marketCapUsdBn: (await market.snapshot(c))?.marketCapUsdBn ?? null }] as const))
+	);
 	return {
 		company,
 		snapshot,
@@ -31,6 +36,7 @@ export async function load({ params, url }) {
 		figures,
 		// False when the provider does not cover the company's exchange at all, so no price will ever arrive.
 		covered: !(market instanceof AlphaVantageProvider) || symbolFor(company) !== null,
+		holdingValues,
 		holdings: (capacity?.fund?.holdings ?? []).map((h) => ({ ...h, name: byTicker[h.ticker]?.name ?? h.ticker, listed: !!byTicker[h.ticker] })),
 		sources: dataset.sources,
 		marketInfo
