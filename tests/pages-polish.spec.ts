@@ -28,3 +28,25 @@ test.describe('home hero', () => {
 		expect(await contrastOnNight(page.getByTestId('layer-source'))).toBeGreaterThanOrEqual(4.5);
 	});
 });
+
+test.describe('error page', () => {
+	test('an unknown address gets a styled page with ways back (D-2)', async ({ page }) => {
+		const res = await page.goto('/no-such-page');
+		expect(res?.status()).toBe(404);
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
+		await expect(page.getByTestId('error-page')).toContainText('Error 404');
+		const ways = page.getByRole('navigation', { name: 'Ways back' });
+		await expect(ways.getByRole('link')).toHaveText(['Home', 'Companies', 'Sources and methods']);
+		for (const a of await ways.getByRole('link').all()) expect((await a.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+		// The site's header and footer stay, so the menu is there too.
+		await expect(page.getByRole('navigation', { name: 'Footer' })).toBeVisible();
+	});
+
+	test('an unknown ticker names it and links to all companies (D-2)', async ({ page }) => {
+		const res = await page.goto('/companies/XXXX');
+		expect(res?.status()).toBe(404);
+		await expect(page.getByRole('main')).toContainText('No listed company or fund with the ticker XXXX');
+		await page.getByRole('navigation', { name: 'Ways back' }).getByRole('link', { name: 'All companies' }).click();
+		await expect(page).toHaveURL(/\/companies$/);
+	});
+});
