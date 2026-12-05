@@ -491,6 +491,28 @@ test.describe('accounts', () => {
 		await expect(page.getByTestId('browser-copy')).toHaveCount(0);
 	});
 
+	test('removing the saved portfolio asks first and says what happened', async ({ page }) => {
+		await signIn(page);
+		const name = `rm_${uid()}`;
+		await rename(page, name);
+		expect((await putPortfolio(page)).status()).toBe(200);
+		await page.getByRole('button', { name: 'Public' }).click();
+		await expect(page.getByRole('button', { name: 'Public' })).toHaveAttribute('aria-pressed', 'true');
+		expect(await (await page.request.get('/api/ranking')).text()).toContain(name);
+
+		await accountReady(page);
+		await page.getByRole('button', { name: 'Remove saved portfolio' }).click();
+		// The required box stops the form; nothing is removed.
+		await expect(page.getByTestId('saved-status')).toContainText('3 holdings');
+		await page.getByLabel('Remove the copy saved in my account').check();
+		await page.getByRole('button', { name: 'Remove saved portfolio' }).click();
+		await expect(page.getByTestId('forgotten')).toHaveText(
+			'Saved portfolio removed. The copy in this browser, if any, is unchanged. You are no longer in the ranking; save a portfolio again to be ranked.'
+		);
+		await expect(page.getByTestId('saved-status')).toContainText('Nothing saved');
+		expect(await (await page.request.get('/api/ranking')).text()).not.toContain(name);
+	});
+
 	test('delete account removes the user and all data', async ({ page }) => {
 		const { email } = await signIn(page);
 		const name = `gone_${uid()}`;

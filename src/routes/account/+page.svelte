@@ -168,13 +168,20 @@
 					<p class="meta">Signed out, this browser shows its own portfolio; while you are signed in, Leyden shows your account's.</p>
 				</div>
 			{/if}
-			<div class="row">
-				{#if a.saved || a.unreadable}
-					<form method="post" action="?/forgetPortfolio">
-						<button class="btn" type="submit">Remove saved portfolio</button>
-					</form>
-				{/if}
-			</div>
+			{#if a.saved || a.unreadable}
+				<form method="post" action="?/forgetPortfolio" class="row">
+					<label class="check"><input type="checkbox" name="confirm" value="yes" required />Remove the copy saved in my account</label>
+					<button class="btn" type="submit">Remove saved portfolio</button>
+				</form>
+			{/if}
+			{#if form?.forgetError}<p class="error" role="alert">{form.forgetError}</p>{/if}
+			{#if form?.forgotten}
+				<p role="status" data-testid="forgotten">
+					Saved portfolio removed. The copy in this browser, if any, is unchanged.{form.wasPublic
+						? ' You are no longer in the ranking; save a portfolio again to be ranked.'
+						: ''}
+				</p>
+			{/if}
 			{#if syncNote}<p role="status" data-testid="sync-note">{syncNote}</p>{/if}
 		</section>
 
