@@ -139,9 +139,10 @@ test.describe('accounts', () => {
 		await sql.end();
 		const other = await browser.newPage({ extraHTTPHeaders: { 'x-forwarded-for': randomIp() } });
 		await requestLink(other, email);
-		const known = await other.getByTestId('check-inbox').textContent();
-		await requestLink(other, `nobody.${uid()}@example.org`);
-		expect(await other.getByTestId('check-inbox').textContent()).toBe(known);
+		const known = (await other.getByTestId('check-inbox').textContent())!.replace(email, 'ADDRESS');
+		const nobody = `nobody.${uid()}@example.org`;
+		await requestLink(other, nobody);
+		expect((await other.getByTestId('check-inbox').textContent())!.replace(nobody, 'ADDRESS')).toBe(known);
 		await other.close();
 	});
 
@@ -201,13 +202,31 @@ test.describe('accounts', () => {
 		expect(rows[0].token_hash).not.toBe(token);
 	});
 
-	test('a second request for one address within a minute is limited', async ({ page }) => {
+	test('the inbox step repeats the address; a second request within a minute says a link was just sent', async ({ page }) => {
 		const email = `flood.${uid()}@example.org`;
 		await requestLink(page, email);
+		await expect(page.getByTestId('sent-to')).toHaveText(email);
+		await expect(page.getByTestId('check-inbox')).toContainText('spam folder');
 		await page.goto('/account');
-		await page.getByLabel('Email').fill(email);
+		// A +tag reaches the same inbox, so it shares the limit.
+		const tagged = email.replace('@', '+again@');
+		await page.getByLabel('Email').fill(tagged);
 		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
-		await expect(page.getByRole('alert')).toContainText('Too many sign-in requests');
+		await expect(page.getByRole('alert')).toContainText('A link was sent to this address less than a minute ago');
+		// The address is kept, focused and tied to the message.
+		const field = page.getByLabel('Email');
+		await expect(field).toHaveValue(tagged);
+		await expect(field).toBeFocused();
+		await expect(field).toHaveAttribute('aria-describedby', 'signin-error');
+	});
+
+	test('an invalid address keeps what was typed', async ({ page }) => {
+		await page.goto('/auth/request');
+		const field = page.getByLabel('Email');
+		await field.fill('a@b');
+		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
+		await expect(page.getByRole('alert')).toHaveText('Enter a valid email address.');
+		await expect(field).toHaveValue('a@b');
 	});
 
 	test('visibility switch, ranking shows a public user without amounts and hides a private one', async ({ page, browser }) => {

@@ -13,14 +13,14 @@
 	{#if !data.accountsEnabled}
 		<p class="lede" data-testid="accounts-off">Accounts are not set up on this server.</p>
 	{:else if form?.sent}
-		<p class="lede" role="status" data-testid="check-inbox">
-			Check your inbox. If the address can receive mail, a sign-in link is on its way. It works once, for 15 minutes.
-		</p>
+		<div role="status" data-testid="check-inbox">
+			<p class="lede">Check your inbox. If <strong data-testid="sent-to">{form.email}</strong> can receive mail, a sign-in link is on its way. It works once, for 15 minutes.</p>
+			<p class="meta">Not there after a minute or two? Look in your spam folder. You can ask for another link after a minute.</p>
+		</div>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
 		<p><a class="btn" href={resolve('/auth/request')}>Use another address</a></p>
 	{:else}
-		{#if form?.error}<p class="error" role="alert">{form.error}</p>{/if}
-		<SignInForm />
+		<SignInForm email={form?.email} error={form?.error} />
 	{/if}
 </div>
 
@@ -34,8 +34,8 @@
 	.lede {
 		max-width: 40em;
 	}
-	.error {
-		color: var(--rust);
+	strong {
 		font-weight: 600;
+		overflow-wrap: anywhere;
 	}
 </style>
