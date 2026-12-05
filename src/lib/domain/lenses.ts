@@ -23,6 +23,10 @@ export const LENSES: Lens[] = [
 	{ key: 'gap', label: 'Gap', desc: 'Share of the national 2030 target still to be built, %', unit: '%', log: false, lo: [84, 44, 24], hi: [255, 156, 88] }
 ];
 
+export const LENS_KEYS: LensKey[] = LENSES.map((l) => l.key);
+const BY_KEY = Object.fromEntries(LENSES.map((l) => [l.key, l])) as Record<LensKey, Lens>;
+export const lensOf = (key: LensKey): Lens => BY_KEY[key];
+
 export const NO_DATA_FILL = '#2B3A4A';
 
 /** Log lenses give every value at or below this (GW), negative ones included, the lowest colour. */

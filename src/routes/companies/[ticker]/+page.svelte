@@ -7,7 +7,7 @@
 	import PriceChart from '#lib/components/PriceChart.svelte';
 	import SourceNote from '#lib/components/SourceNote.svelte';
 	import { C, GROUP_COLORS } from '#lib/components/palette.ts';
-	import { HORIZON_LABELS, horizonDefinition, lastDays, RANGES, type RangeKey } from '#lib/domain/companies.ts';
+	import { HORIZON_LABELS, horizonDefinition, lastDays, RANGES, type Range } from '#lib/domain/companies.ts';
 	import { GROUP_LABELS, REGION_LABELS } from '#lib/domain/areas.ts';
 	import { builtMetric, METRIC_TEXT } from '#lib/domain/capacity.ts';
 	import { AREAS, fundLookedThrough, horizon, REGIONS } from '#lib/domain/lookthrough.ts';
@@ -44,25 +44,27 @@
 		const none = missing.length ? ` No data for ${missing.join(' or ')}: ${why} ${missing.length > 1 ? 'these figures' : 'this figure'} in one.` : '';
 		return notes.join('. ') + '.' + none;
 	});
-	let range: RangeKey = $state('1Y');
-	const series = $derived(lastDays(data.history, RANGES.find((r) => r.key === range)!.days));
+	let range: Range = $state(RANGES[2]);
+	const series = $derived(lastDays(data.history, range.days));
 	const hz = $derived(s && horizon(s));
 	/** Bar rows for shares of a whole, with one precision per list. */
 	function shareRows(items: { label: string; value: number; color: string }[]) {
 		const text = percents(items.map((it) => it.value));
 		return items.map((it, i) => ({ ...it, text: text[i] }));
 	}
+	const fundMix = $derived(shareRows(AREAS.flatMap((a) => (fund?.mix[a] ? [{ label: GROUP_LABELS[a], value: fund.mix[a], color: GROUP_COLORS[a] }] : []))));
+	const fundRegions = $derived(shareRows(REGIONS.flatMap((r) => (fund?.regions[r] ? [{ label: REGION_LABELS[r], value: fund.regions[r], color: C.blue }] : []))));
 	const holdingText = $derived(percents(data.holdings.map((h) => h.weight)));
 	// Look-through counts only the holdings among the companies Leyden lists that have a market value.
 	const coverage = $derived(fund ? fundLookedThrough(fund, data.holdingValues) : 0);
-	const countryName = (iso: string) => data.countries.find((c) => c.iso === iso)!;
+	const countryOf = (iso: string) => data.countries.find((c) => c.iso === iso) ?? { iso, name: iso, hasData: false };
 	const split = $derived(new Set(data.splits.flatMap((sp) => sp.rows.map((r) => r.iso))));
 	const unsplit = $derived(data.countries.filter((c) => !split.has(c.iso)));
 	const caption = (sp: (typeof data.splits)[number]) => METRIC_TEXT[sp.metric].caption(day(sp.total.asOf));
 	const splitRows = (sp: (typeof data.splits)[number]) => {
 		const unit = CAPACITY_METRICS[sp.metric];
 		const rows = sp.rows.map((r) => {
-			const c = countryName(r.iso);
+			const c = countryOf(r.iso);
 			return { label: c.name, value: r.value, text: capacity(r.value, unit), color: C.navy, href: c.hasData ? resolve(`/?country=${r.iso}#map`) : undefined };
 		});
 		const n = sp.others.isos.length;
@@ -105,10 +107,10 @@
 					<noscript><p class="no-js">Showing one year. The other ranges and reading single prices need JavaScript.</p></noscript>
 					<div class="seg js-only" role="group" aria-label="Price range">
 						{#each RANGES as r (r.key)}
-							<button class="btn" aria-pressed={r.key === range} onclick={() => (range = r.key)}>{r.key}</button>
+							<button class="btn" aria-pressed={r === range} onclick={() => (range = r)}>{r.key}</button>
 						{/each}
 					</div>
-					<PriceChart {series} currency={s.currency} label="{co.name}, {range}" />
+					<PriceChart {series} currency={s.currency} label="{co.name}, {range.key}" />
 					<SourceNote sources={data.sources} ids={[]} market={data.marketInfo} lead="{data.marketInfo.priceInterval === 'week' ? 'Weekly' : 'Daily'} closing prices in {s.currency}." />
 
 				{:else}
@@ -127,7 +129,8 @@
 					{#if cap && co.group !== 'fund'}
 						{#each CAP_ROWS as r (r.key)}
 							<!-- Zero means the figure does not apply (a storage maker builds no capacity of its own), so it is left out. -->
-							{#if cap[r.key] !== 0}<div><dt>{r.label}</dt><dd class:none={cap[r.key] === null}>{cap[r.key] === null ? 'No data' : capacity(cap[r.key]!, r.unit)}</dd></div>{/if}
+							{@const v = cap[r.key]}
+							{#if v !== 0}<div><dt>{r.label}</dt><dd class:none={v === null}>{v === null ? 'No data' : capacity(v, r.unit)}</dd></div>{/if}
 						{/each}
 					{/if}
 					{#if co.group !== 'fund' && hz}<div><dt>Projection label</dt><dd class="label">{HORIZON_LABELS[hz]}</dd></div>{/if}
@@ -155,21 +158,16 @@
 					</div>
 					<div>
 						<!-- Sourced holdings cover only the companies Leyden lists, so the area split cannot speak for the whole fund. -->
-						<h2 class="kicker">{fund.sourceId ? 'By area, holdings Leyden lists' : 'By area, whole fund'}</h2>
-						<BarList rows={shareRows(AREAS.filter((a) => fund!.mix[a]).map((a) => ({ label: GROUP_LABELS[a], value: fund!.mix[a]!, color: GROUP_COLORS[a] })))} max={1} height={12} track={C.track} />
+						<h2 class="kicker">{fund.source ? 'By area, holdings Leyden lists' : 'By area, whole fund'}</h2>
+						<BarList rows={fundMix} max={1} height={12} track={C.track} />
 					</div>
 					<div>
 						<h2 class="kicker">By region, whole fund</h2>
-						<BarList
-							rows={shareRows(REGIONS.filter((r) => fund!.regions[r]).map((r) => ({ label: REGION_LABELS[r], value: fund!.regions[r]!, color: C.blue })))}
-							max={1}
-							height={12}
-							track={C.track}
-						/>
+						<BarList rows={fundRegions} max={1} height={12} track={C.track} />
 					</div>
-					{#if fund.sourceId}
+					{#if fund.source}
 						<div data-testid="fund-source">
-							<SourceNote sources={data.sources} ids={[fund.sourceId]} lead="Holdings as of {day(fund.asOf!)}; country weights from the issuer, by region." />
+							<SourceNote sources={data.sources} ids={[fund.source.id]} lead="Holdings as of {day(fund.source.asOf)}; country weights from the issuer, by region." />
 						</div>
 					{/if}
 				{:else if s?.consensus}

@@ -1,5 +1,5 @@
 import { parseCsv, parseCsvObjects } from './domain/csv.ts';
-import { LENSES, type LensKey } from './domain/lenses.ts';
+import { LENS_KEYS, lensOf, type LensKey } from './domain/lenses.ts';
 
 export interface Source {
 	id: string;
@@ -122,8 +122,6 @@ const WORLD_UNITS: [RegExp, string][] = [
 ];
 const GROUPS: Group[] = ['own', 'sol', 'win', 'sto', 'grid', 'fund'];
 
-const METRICS: LensKey[] = ['built', 'added', 'planned', 'batteries', 'demand', 'gap'];
-
 /** Rows of a /data CSV. A row with more or fewer fields than the header, such as one with an unquoted comma, is an error. */
 function table(text: string, name: string): Record<string, string>[] {
 	const [header = [], ...rows] = parseCsv(text);
@@ -167,11 +165,11 @@ export function buildDataset(files: {
 	table(files.countries, 'countries.csv').forEach((r, i) => {
 		const where = `countries.csv row ${i + 2}`;
 		if (!/^\d{3}$/.test(r.iso_num) || !/^[A-Z]{3}$/.test(r.iso3)) throw new Error(`${where}: bad country code`);
-		if (!METRICS.includes(r.metric as LensKey)) throw new Error(`${where}: unknown metric "${r.metric}"`);
+		if (!LENS_KEYS.includes(r.metric as LensKey)) throw new Error(`${where}: unknown metric "${r.metric}"`);
 		const c = (countries[r.iso_num] ??= { isoNum: r.iso_num, iso3: r.iso3, name: r.name, values: {} });
 		const key = r.metric as LensKey;
 		if (c.values[key]) throw new Error(`${where}: duplicate ${r.metric} for ${r.iso3}`);
-		c.values[key] = datum(r, where, LENSES.find((l) => l.key === key)!.unit);
+		c.values[key] = datum(r, where, lensOf(key).unit);
 	});
 
 	const world: Record<string, Datum> = {};

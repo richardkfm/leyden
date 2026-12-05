@@ -12,7 +12,7 @@
 	import { activeInCountry } from '#lib/domain/countrysplit.ts';
 	import { CAPACITY_METRICS } from '#lib/data.ts';
 	import { capacity } from '#lib/format.ts';
-	import { describeLens, domain, formatValue, legendEnds, LENSES, mix, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
+	import { describeLens, domain, formatValue, legendEnds, LENS_KEYS, LENSES, lensOf, mix, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
 	import { own } from '#lib/own.ts';
 
 	let { data } = $props();
@@ -22,7 +22,7 @@
 	// Strings, so they only change when a search parameter does, not on hash changes such as #pace.
 	const urlCountry = $derived((page.shallow?.url ?? page.url).searchParams.get('country'));
 	const urlLayer = $derived((page.shallow?.url ?? page.url).searchParams.get('layer'));
-	const isLens = (k: string | null): k is LensKey => LENSES.some((l) => l.key === k);
+	const isLens = (k: string | null): k is LensKey => LENS_KEYS.includes(k as LensKey);
 	let lensKey: LensKey = $state(untrack(() => (isLens(urlLayer) ? urlLayer : 'built')));
 	let selected = $state(untrack(() => (own(data.countries, urlCountry) ? urlCountry! : '156')));
 	/** Records the country (when one was chosen) and the layer in the URL, replacing the entry, so a reload, Back or a shared link keeps them. */
@@ -54,7 +54,7 @@
 		record(own(data.countries, urlCountry) ? urlCountry : null, k);
 	}
 
-	const lens = $derived(LENSES.find((l) => l.key === lensKey)!);
+	const lens = $derived(lensOf(lensKey));
 	const all = $derived(Object.values(data.countries));
 	const srcNum = (id: string) => data.sources.find((s) => s.id === id)?.n;
 
