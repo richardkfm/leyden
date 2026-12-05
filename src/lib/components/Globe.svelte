@@ -55,6 +55,8 @@
 	});
 	let drag: { sx: number; sy: number; x: number; y: number; moved: boolean } | null = null;
 	let pointerOver = false;
+	/** Where the pointer last rested on the canvas, so the tooltip can follow the globe turning beneath it. */
+	let pointer: { x: number; y: number } | null = null;
 	let visible = true;
 	let dirty = true;
 
@@ -78,6 +80,7 @@
 				const k = still.matches || Math.hypot(dx, dy) < 0.5 ? 1 : 0.12;
 				projection.rotate([x + dx * k, y + dy * k, 0]);
 				if (k === 1) turnTo = null;
+				if (pointer) hoverAt(pointer.x, pointer.y);
 				dirty = true;
 			} else if (visible && !drag && !pointerOver && !still.matches) {
 				const r = projection.rotate();
@@ -199,9 +202,15 @@
 			drag.y = e.clientY;
 			dirty = true;
 		}
-		const px = e.clientX - rect.left, py = e.clientY - rect.top;
+		pointer = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+		hoverAt(pointer.x, pointer.y);
+	}
+
+	function hoverAt(px: number, py: number) {
 		const f = hit(px, py);
-		hover = f ? { id: f.id as string, name: nameFor(f.id as string) ?? f.properties.name, x: px, y: py } : null;
+		const id = f?.id as string | undefined;
+		if (id === hover?.id && px === hover?.x && py === hover?.y) return;
+		hover = f ? { id: id!, name: nameFor(id!) ?? f.properties.name, x: px, y: py } : null;
 	}
 
 	function up(e: PointerEvent) {
@@ -215,6 +224,7 @@
 
 	function leave() {
 		pointerOver = false;
+		pointer = null;
 		drag = null;
 		hover = null;
 	}
