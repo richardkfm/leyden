@@ -2,6 +2,7 @@
 	import { onMount, untrack } from 'svelte';
 	import AccountNotice from '#lib/components/AccountNotice.svelte';
 	import Disclaimer from '#lib/components/Disclaimer.svelte';
+	import { C } from '#lib/components/palette.ts';
 	import HoldingsEditor, { type HoldingRow, type PendingImport } from '#lib/components/portfolio/HoldingsEditor.svelte';
 	import HorizonSplit from '#lib/components/portfolio/HorizonSplit.svelte';
 	import LookThroughPanel from '#lib/components/portfolio/LookThroughPanel.svelte';
@@ -83,12 +84,12 @@
 
 	// Neutral text colours: the labels describe projections and must not read as signals.
 	const BADGES: Record<Horizon | 'other' | 'nodata', [string, string, string]> = {
-		quick: [HORIZON_LABELS.quick, HORIZON_SHORT.quick, '#12324F'],
-		long: [HORIZON_LABELS.long, HORIZON_SHORT.long, '#12324F'],
-		steady: [HORIZON_LABELS.steady, HORIZON_SHORT.steady, '#5A5A5A'],
+		quick: [HORIZON_LABELS.quick, HORIZON_SHORT.quick, C.navy],
+		long: [HORIZON_LABELS.long, HORIZON_SHORT.long, C.navy],
+		steady: [HORIZON_LABELS.steady, HORIZON_SHORT.steady, C.muted],
 		// In the list, but the market data provider has nothing for it: not the same as not being in the list.
-		nodata: ['In Leyden’s list, no market data', 'No market data', '#5A5A5A'],
-		other: [...NOT_IN_LIST, '#5A5A5A']
+		nodata: ['In Leyden’s list, no market data', 'No market data', C.muted],
+		other: [...NOT_IN_LIST, C.muted]
 	};
 	const rows: HoldingRow[] = $derived.by(() => {
 		let others = 0;

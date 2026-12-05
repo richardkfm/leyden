@@ -10,7 +10,7 @@
 	const parts = $derived([
 		{ label: 'Buy', n: k.buy, color: C.navy, text: '#fff' },
 		{ label: 'Hold', n: k.hold, color: C.blue, text: '#fff' },
-		{ label: 'Sell', n: k.sell, color: C.pale, text: '#121212' }
+		{ label: 'Sell', n: k.sell, color: C.pale, text: C.ink }
 	]);
 	const offsets = $derived(parts.map((_, i) => parts.slice(0, i).reduce((s, p) => s + p.n, 0) / k.analysts));
 
@@ -40,7 +40,7 @@
 		<rect x="0" width="100%" y="15" height="4" fill={C.grid} />
 		{#if range}<rect x="{pos(range.low)}%" width="{pos(range.high) - pos(range.low)}%" y="13" height="8" fill={C.blue} />{/if}
 		<rect x="{pos(k.targetMean)}%" width="2" y="6" height="22" fill={C.navy} />
-		<circle cx="{pos(price)}%" cy="17" r="6" fill="#FBFAF7" stroke="#121212" stroke-width="2" />
+		<circle cx="{pos(price)}%" cy="17" r="6" fill={C.paper} stroke={C.ink} stroke-width="2" />
 	</svg>
 	<p class="meta">
 		{#if range}Low {money(range.low, currency)} · mean {money(k.targetMean, currency)} (line) · high {money(range.high, currency)} (band from low to high){:else}Mean {money(k.targetMean, currency)} (line){/if} · ring = price now

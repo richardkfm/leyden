@@ -16,6 +16,7 @@
 <script lang="ts">
 	import { linear, niceTicks, sqrtScale, sqrtTicks } from '#lib/chart.ts';
 	import { signedPct } from '#lib/format.ts';
+	import { C } from './palette.ts';
 
 	let { dots }: { dots: Dot[] } = $props();
 
@@ -50,7 +51,7 @@
 <div class="frame" bind:clientWidth={width}>
 	<svg viewBox="0 0 {w} {h}" role="group" aria-label="Scatter chart of companies by project pipeline and upside to the mean analyst target, circle size by market value. Each circle links to its company." data-testid="scatter">
 		{#each yTicks as t (t)}
-			<line x1={m.l} x2={w - m.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? '#8A8A8A' : '#E4E1DA'} />
+			<line x1={m.l} x2={w - m.r} y1={y(t)} y2={y(t)} stroke={t === 0 ? C.grey : C.grid} />
 			<text x={m.l - 6} y={y(t) + 4} class="tick" text-anchor="end">{t > 0 ? '+' : ''}{t}%</text>
 		{/each}
 		{#each xTicks as t (t)}
@@ -61,7 +62,7 @@
 		<!-- Drawn largest first, so small circles stay visible on top. -->
 		<g aria-hidden="true" class="dots">
 			{#each bySize as d (d.key)}
-				<circle cx={x(d.x)} cy={y(d.y)} r={radius(d)} fill={d.color} fill-opacity={hover?.key === d.key ? 0.95 : 0.6} stroke={hover?.key === d.key ? (focused === d.key ? 'var(--focus)' : '#121212') : '#FBFAF7'} stroke-width={focused === d.key ? 3 : 2} />
+				<circle cx={x(d.x)} cy={y(d.y)} r={radius(d)} fill={d.color} fill-opacity={hover?.key === d.key ? 0.95 : 0.6} stroke={hover?.key === d.key ? (focused === d.key ? 'var(--focus)' : C.ink) : C.paper} stroke-width={focused === d.key ? 3 : 2} />
 			{/each}
 			{#each labelled as d (d.key)}
 				<text x={x(d.x)} y={y(d.y) + 4} class="tag" text-anchor="middle" data-testid="scatter-label">{d.tag}</text>

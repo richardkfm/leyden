@@ -3,7 +3,8 @@
 	import Disclaimer from '#lib/components/Disclaimer.svelte';
 	import MockBanner from '#lib/components/MockBanner.svelte';
 	import SourceNote from '#lib/components/SourceNote.svelte';
-	import { AREA_COLOUR, AREA_LABEL, PRIVATE_MIX_COLOUR } from '#lib/area-style.ts';
+	import { C, GROUP_COLORS, PRIVATE_MIX_COLOR } from '#lib/components/palette.ts';
+	import { GROUP_LABELS } from '#lib/domain/areas.ts';
 	import { AREAS } from '#lib/domain/lookthrough.ts';
 	import { rankingRows, type PublicRankingEntry } from '#lib/domain/ranking.ts';
 
@@ -20,7 +21,7 @@
 	const me = $derived(data.viewer?.entry ?? null);
 	const rows = $derived(rankingRows(data.top, me, data.viewer?.standing?.rank ?? null));
 	const mixLabel = (e: PublicRankingEntry) =>
-		e.mix ? 'Mix: ' + AREAS.map((a) => `${AREA_LABEL[a]} ${e.mix![a]}%`).join(', ') : 'Mix kept private';
+		e.mix ? 'Mix: ' + AREAS.map((a) => `${GROUP_LABELS[a]} ${e.mix![a]}%`).join(', ') : 'Mix kept private';
 </script>
 
 <svelte:head><title>Ranking · Leyden</title></svelte:head>
@@ -77,7 +78,7 @@
 				{#if me}<span class="you-label" style:left="{pct(me.wattsPer1000Eur)}%">You</span>{/if}
 				<svg viewBox="0 0 640 100" preserveAspectRatio="none" role="img" aria-label="Histogram of {data.count} public portfolios by owned watts per 1,000 euros{me ? ', with your position marked' : ''}">
 					{#each data.hist.counts as c, i (i)}
-						<rect x={X0 + i * bw} y={BASE - (c / cmax) * H} width={bw - 1} height={(c / cmax) * H} fill="#A9BED1" />
+						<rect x={X0 + i * bw} y={BASE - (c / cmax) * H} width={bw - 1} height={(c / cmax) * H} fill={C.pale} />
 					{/each}
 					{#if me}
 						<line x1={x(me.wattsPer1000Eur)} x2={x(me.wattsPer1000Eur)} y1="4" y2={BASE} stroke="var(--rust)" stroke-width="2" vector-effect="non-scaling-stroke" />
@@ -109,10 +110,10 @@
 								<div class="mix" role="img" aria-label={mixLabel(r.entry)}>
 									{#if r.entry.mix}
 										{#each AREAS as a (a)}
-											<div style:width="{r.entry.mix[a]}%" style:background={AREA_COLOUR[a]}></div>
+											<div style:width="{r.entry.mix[a]}%" style:background={GROUP_COLORS[a]}></div>
 										{/each}
 									{:else}
-										<div style:width="100%" style:background={PRIVATE_MIX_COLOUR}></div>
+										<div style:width="100%" style:background={PRIVATE_MIX_COLOR}></div>
 									{/if}
 								</div>
 							</td>
@@ -122,8 +123,8 @@
 				</tbody>
 			</table>
 			<div class="swatches">
-				{#each AREAS as a (a)}<span><i class="sw" style:background={AREA_COLOUR[a]}></i>{AREA_LABEL[a]}</span>{/each}
-				<span><i class="sw" style:background={PRIVATE_MIX_COLOUR}></i>Mix kept private</span>
+				{#each AREAS as a (a)}<span><i class="sw" style:background={GROUP_COLORS[a]}></i>{GROUP_LABELS[a]}</span>{/each}
+				<span><i class="sw" style:background={PRIVATE_MIX_COLOR}></i>Mix kept private</span>
 			</div>
 		{/if}
 	{/if}

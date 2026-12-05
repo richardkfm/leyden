@@ -7,12 +7,12 @@
 	import PriceChart from '#lib/components/PriceChart.svelte';
 	import SourceNote from '#lib/components/SourceNote.svelte';
 	import { C, GROUP_COLORS } from '#lib/components/palette.ts';
-	import { GROUP_LABELS, HORIZON_LABELS, horizonDefinition, lastDays, RANGES, type RangeKey } from '#lib/domain/companies.ts';
+	import { HORIZON_LABELS, horizonDefinition, lastDays, RANGES, type RangeKey } from '#lib/domain/companies.ts';
+	import { GROUP_LABELS, REGION_LABELS } from '#lib/domain/areas.ts';
 	import { builtMetric, METRIC_TEXT } from '#lib/domain/capacity.ts';
 	import { AREAS, fundLookedThrough, horizon, REGIONS } from '#lib/domain/lookthrough.ts';
 	import { CAPACITY_METRICS } from '#lib/data.ts';
 	import { capacity, day, num, percents, usdBn } from '#lib/format.ts';
-	import type { RegionKey } from '#lib/market.ts';
 
 	let { data } = $props();
 
@@ -70,7 +70,6 @@
 		if (sp.rest) rows.push({ label: 'Not split by country', value: sp.rest, text: capacity(sp.rest, unit), color: C.pale, href: undefined });
 		return rows;
 	};
-	const REGION_LABELS: Record<RegionKey, string> = { '156': 'China', '840': 'United States', EU: 'European Union', '356': 'India', R: 'Rest of world' };
 	const plan = $derived(
 		s?.plan && {
 			title: s.plan.kind === 'production' ? 'Production plan' : 'Build-out plan',

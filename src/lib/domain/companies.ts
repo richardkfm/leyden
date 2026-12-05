@@ -1,18 +1,9 @@
 // Figures derived from market snapshots for the company list and company pages.
-import type { Company, Group } from '../data.ts';
+import type { Company } from '../data.ts';
 import type { Consensus, CompanySnapshot, PricePoint } from '../market.ts';
 
 // Projection labels live in horizon.ts; re-exported here for the company pages.
 export { HORIZON_LABELS, HORIZON_SHORT, horizonDefinition, upsidePct } from './horizon.ts';
-
-export const GROUP_LABELS: Record<Group, string> = {
-	own: 'Builders and owners',
-	sol: 'Solar',
-	win: 'Wind',
-	sto: 'Batteries and storage',
-	grid: 'Grid',
-	fund: 'Fund'
-};
 
 /** Price ranges on the company page, in trading days. */
 export const RANGES = [

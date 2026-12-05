@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { arcPath } from '#lib/chart.ts';
+	import { C } from './palette.ts';
 
 	interface Slice {
 		label: string;
@@ -37,7 +38,7 @@
 <div class="chart">
 	<svg viewBox="0 0 240 240" role="img" aria-label={summary} onpointerleave={() => (peek = null)} data-testid="donut">
 		{#each slices as d, i (d.label)}
-			<path d={segs[i]} fill={d.color} opacity={active === null || active === i ? 1 : 0.3} stroke="#FBFAF7" stroke-width="2" onpointerenter={() => (peek = i)} role="presentation" />
+			<path d={segs[i]} fill={d.color} opacity={active === null || active === i ? 1 : 0.3} stroke={C.paper} stroke-width="2" onpointerenter={() => (peek = i)} role="presentation" />
 		{/each}
 	</svg>
 	<div class="centre" aria-hidden="true">

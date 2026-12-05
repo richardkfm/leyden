@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { C } from '#lib/components/palette.ts';
 	import { HORIZON_DEFS, HORIZON_LABELS } from '#lib/domain/horizon.ts';
 	import type { LookThrough } from '#lib/domain/lookthrough.ts';
 	import { formatShare } from '#lib/domain/units.ts';
@@ -7,10 +8,10 @@
 
 	// Shades of one neutral blue, so no label stands out as better than another.
 	const SEGMENTS = [
-		{ key: 'quick', label: HORIZON_LABELS.quick, col: '#12324F', def: HORIZON_DEFS.quick },
-		{ key: 'long', label: HORIZON_LABELS.long, col: '#4D7396', def: HORIZON_DEFS.long },
-		{ key: 'steady', label: HORIZON_LABELS.steady, col: '#A9BED1', def: HORIZON_DEFS.steady },
-		{ key: 'other', label: 'Not in Leyden’s list', col: '#DAD6CC', def: 'Counted as 0 W: not looked through.' }
+		{ key: 'quick', label: HORIZON_LABELS.quick, col: C.navy, def: HORIZON_DEFS.quick },
+		{ key: 'long', label: HORIZON_LABELS.long, col: C.slate, def: HORIZON_DEFS.long },
+		{ key: 'steady', label: HORIZON_LABELS.steady, col: C.pale, def: HORIZON_DEFS.steady },
+		{ key: 'other', label: 'Not in Leyden’s list', col: C.sand, def: 'Counted as 0 W: not looked through.' }
 	] as const;
 
 	const segs = $derived(SEGMENTS.filter((s) => with2030 || s.key !== 'long').map((s) => ({ ...s, share: total ? byHorizon[s.key] / total : 0 })));
