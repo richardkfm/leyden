@@ -56,8 +56,9 @@
 					<a href={L.account.href} data-testid="header-handle" aria-current={current(L.account.href)}>{data.user.handle}</a> · <button type="submit">Sign out</button>
 				</form>
 			{:else}
+				<!-- A signed-in user whose account cannot be reached right now is not asked to sign in again. -->
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
-				<a class="acct" href={L.account.href} aria-current={current(L.account.href)}>Sign in</a>
+				<a class="acct" href={L.account.href} aria-current={current(L.account.href)}>{data.accountUnreachable ? 'Account' : 'Sign in'}</a>
 			{/if}
 		</div>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
