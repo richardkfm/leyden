@@ -71,7 +71,7 @@ describe('IRENA', () => {
 			[() => true, meta]
 		]);
 		const rows = await px('T.px', { Year: (t) => t === '2025' });
-		expect(rows).toEqual([{ 'Country/area': 'DEU', Year: '1', labels: { 'Country/area': 'Germany', Year: '2025' }, value: 180000 }]);
+		expect(rows).toEqual([{ codes: { 'Country/area': 'DEU', Year: '1' }, labels: { 'Country/area': 'Germany', Year: '2025' }, value: 180000 }]);
 		expect(JSON.parse(String(fetch.mock.calls[1][1]?.body)).query).toEqual([
 			{ code: 'Country/area', selection: { filter: 'item', values: ['DEU', 'FRA'] } },
 			{ code: 'Year', selection: { filter: 'item', values: ['1'] } }
