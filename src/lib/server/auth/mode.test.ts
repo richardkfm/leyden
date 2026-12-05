@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isDevOrTest, linkOrigin, localOriginServedElsewhere } from './mode.ts';
+import { isDevOrTest, isTest, linkOrigin, localOriginServedElsewhere } from './mode.ts';
 
 describe('localOriginServedElsewhere', () => {
 	it('flags a localhost ORIGIN reached under another host name', () => {
@@ -26,6 +26,15 @@ describe('localOriginServedElsewhere', () => {
 });
 
 const attacker = new URL('https://evil.example/auth/request');
+
+describe('isTest', () => {
+	it('is true only for NODE_ENV=test, whatever else is set', () => {
+		expect(isTest({ NODE_ENV: 'test' })).toBe(true);
+		expect(isTest({})).toBe(false);
+		expect(isTest({ NODE_ENV: 'development' })).toBe(false);
+		expect(isTest({ NODE_ENV: 'production' })).toBe(false);
+	});
+});
 
 describe('isDevOrTest', () => {
 	it('is true only for the Vite dev server or NODE_ENV=test', () => {

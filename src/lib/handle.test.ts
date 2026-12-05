@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeHandle, randomHandle } from './handle.ts';
+import { isRandomHandle, normalizeHandle, randomHandle } from './handle.ts';
 
 describe('normalizeHandle', () => {
 	it.each([
@@ -12,6 +12,14 @@ describe('normalizeHandle', () => {
 	it.each(['', 'ab', 'x'.repeat(25), 'ana-b', 'ana b', 'anä', '<script>', 'a@b.cd', null, 42])('rejects %s', (v) =>
 		expect(normalizeHandle(v)).toBeNull()
 	);
+});
+
+describe('isRandomHandle', () => {
+	it('tells a handle Leyden picked from one the user chose', () => {
+		expect(isRandomHandle(randomHandle(new Uint8Array([1, 2, 3, 4, 5, 6])))).toBe(true);
+		expect(isRandomHandle('solar_siebert')).toBe(false);
+		expect(isRandomHandle('member_abc')).toBe(false);
+	});
 });
 
 describe('randomHandle', () => {

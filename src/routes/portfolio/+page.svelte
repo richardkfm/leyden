@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
+	import AccountNotice from '#lib/components/AccountNotice.svelte';
 	import Disclaimer from '#lib/components/Disclaimer.svelte';
 	import HoldingsEditor, { type HoldingRow } from '#lib/components/portfolio/HoldingsEditor.svelte';
 	import HorizonSplit from '#lib/components/portfolio/HorizonSplit.svelte';
@@ -42,7 +43,6 @@
 
 	const SYNC_TEXT: Record<AccountStatus['kind'], string> = {
 		account: 'Changes are saved to your account.',
-		'from-browser': 'Your account has no portfolio yet. This is the one from this browser; your next change saves it to your account.',
 		saving: 'Saving to your account…',
 		saved: 'Saved to your account.',
 		conflict: 'Your portfolio was changed on another tab or device. Your last change was not saved; this is the newer version.',
@@ -154,6 +154,7 @@
 		</div>
 	</section>
 	<Disclaimer />
+	<AccountNotice backend={account} handle={data.user?.handle} unreachable={data.accountUnreachable} />
 
 	<noscript><p class="no-js">The portfolio runs in your browser and needs JavaScript. <a href={resolve('/sources')}>Sources and methods</a> work without it.</p></noscript>
 
