@@ -1,12 +1,17 @@
-// Look-through watts: a holder's share of the clean capacity the companies they own build.
+// Look-through watts: a holder's share of the clean capacity the companies they hold own, ship and plan.
 // Pure functions, used in the browser (signed-out portfolios) and on the server (ranking).
-import type { Company, Group } from '../data.ts';
+import type { Company } from '../data.ts';
 import type { CompanySnapshot, FundLookThrough, RegionKey } from '../market.ts';
 import { own } from '../own.ts';
+import { AREAS, REGIONS, type Area } from './areas.ts';
+import { builtKind } from './capacity.ts';
+import { horizon, type Horizon } from './horizon.ts';
+import { formatEnergy, formatPower } from './units.ts';
+
+export { AREAS, REGIONS, regionOf, type Area } from './areas.ts';
+export { horizon, type Horizon } from './horizon.ts';
 
 export type Currency = 'EUR' | 'USD';
-export type Area = Exclude<Group, 'fund'>;
-export type Horizon = 'quick' | 'long' | 'steady';
 
 /** Ticker of a holding outside the transition (anything not in the company list). */
 export const OTHER = 'OTHER';
@@ -18,16 +23,6 @@ export interface Holding {
 	label?: string;
 }
 
-export const AREAS: Area[] = ['sol', 'win', 'sto', 'grid', 'own'];
-export const REGIONS: RegionKey[] = ['156', '840', 'EU', '356', 'R'];
-/** EU member states among the countries companies report activity in (ISO numeric). */
-const EU = new Set(['040', '056', '100', '191', '196', '203', '208', '233', '246', '250', '276', '300', '348', '372', '380', '428', '440', '442', '470', '528', '616', '620', '642', '703', '705', '724', '752']);
-
-export function regionOf(isoNum: string): RegionKey {
-	if (isoNum === '156' || isoNum === '840' || isoNum === '356') return isoNum;
-	return EU.has(isoNum) ? 'EU' : 'R';
-}
-
 /** Converts between euros and dollars with ECB reference rates (units per euro). */
 export function convert(amount: number, from: string, to: string, perEur: Record<string, number>): number {
 	if (from === to) return amount;
@@ -37,40 +32,83 @@ export function convert(amount: number, from: string, to: string, perEur: Record
 }
 
 /**
- * quick ("Analyst target ≥15% above price"): mean 12-month analyst target at least 15% above the price.
- * long ("2030 projection ≥60%"): otherwise, a projected gain to 2030 of 60% or more. Otherwise steady ("Neither").
- * These describe projections, which are often wrong; they are not advice.
+ * A stake's share of what companies own, ship, plan and store. Owned capacity (W standing) and makers' yearly
+ * shipments (W a year) are different measures and are never added together.
  */
-export function horizon(s: CompanySnapshot): Horizon {
-	// Rounded so a target exactly 15% above the price counts despite floating point.
-	if (s.consensus && Math.round((s.consensus.targetMean / s.price - 1) * 1e6) >= 0.15e6) return 'quick';
-	if (s.gain2030Pct !== null && s.gain2030Pct >= 60) return 'long';
-	return 'steady';
-}
-
-export interface LookThrough {
-	/** Everything entered, in the portfolio currency. */
-	total: number;
-	/** Amount in listed transition companies and funds, in the portfolio currency. */
-	transition: number;
-	builtW: number;
+export interface Contribution {
+	ownedW: number;
+	shippedWPerYear: number;
 	pipelineW: number;
 	storageWhPerYear: number;
+}
+
+/**
+ * Why a holding adds no watts.
+ * - not-in-list: not one of the companies and funds Leyden lists.
+ * - exchange-not-covered: the market data provider does not cover the exchange it is listed on.
+ * - no-market-data: listed, but the provider has no data for it (yet).
+ * - no-market-value: the provider has a price but no market value, so the stake is unknown.
+ * - no-figure: no sourced capacity, pipeline or storage figure.
+ * - not-applicable: its kind of company builds no generation or storage (the grid group).
+ * - fund-none: a fund none of whose holdings can be looked through.
+ */
+export type ZeroReason = 'not-in-list' | 'exchange-not-covered' | 'no-market-data' | 'no-market-value' | 'no-figure' | 'not-applicable' | 'fund-none';
+
+export interface HoldingLook extends Contribution {
+	kind: 'company' | 'fund' | 'other';
+	/** Why the holding adds nothing; null when it adds something. */
+	reason: ZeroReason | null;
+}
+
+export interface LookThrough extends Contribution {
+	/** Everything entered, in the portfolio currency. */
+	total: number;
+	/** Amount in listed transition companies and funds, in the portfolio currency, with or without market data. */
+	transition: number;
 	/** Amount by area, in the portfolio currency. Funds are split by their own mix. */
 	byArea: Record<Area, number>;
 	/** Share of the transition amount by region, 0..1. */
 	regions: Record<RegionKey, number>;
+	/** Share of the transition amount not split by country, 0..1; regions plus this add up to 1. */
+	unsplit: number;
 	/** Amount by horizon label, in the portfolio currency; 'other' is outside the transition. */
 	byHorizon: Record<Horizon | 'other', number>;
-	/** Built watts per 1,000 euros of the whole portfolio. The ranking measure. */
+	/** Owned watts per 1,000 euros of the whole portfolio: the ranking measure. Makers' shipments do not count. */
 	wattsPer1000Eur: number;
 	/** Each fund held, once, with the share of its weight that is looked through (0..1). */
 	funds: { ticker: string; coverage: number }[];
+	/** One entry per holding, in the order given. */
+	perHolding: HoldingLook[];
+	/** Listed holdings the provider gives no market value for: they add no watts but count in the transition. */
+	noMarketValue: { count: number; amount: number };
+}
+
+export interface LookThroughOptions {
+	/**
+	 * Each company's figure split into regions (countrysplit.regionShares), by ticker. Missing or null: the company
+	 * is not split by country. Shares may add up to less than 1; the rest is not split by country either.
+	 */
+	regionShares?: Record<string, Partial<Record<RegionKey, number>> | null>;
+	/** Tickers listed on an exchange the market data provider does not cover. */
+	uncovered?: readonly string[];
+}
+
+/** True when a snapshot gives a market value, so a stake in the company can be computed. */
+const hasMarketValue = (s: Pick<CompanySnapshot, 'marketCapUsdBn'> | undefined | null) => !!s && typeof s.marketCapUsdBn === 'number' && s.marketCapUsdBn > 0;
+
+/**
+ * Share of a fund's weight that look-through counts: the weights of its holdings that have a market value in
+ * `snaps`, 0..1. The rest of the fund adds no watts. Used by the portfolio and the fund's company page alike.
+ */
+export function fundLookedThrough(fund: Pick<FundLookThrough, 'holdings'>, snaps: Record<string, Pick<CompanySnapshot, 'marketCapUsdBn'>>): number {
+	let w = 0;
+	for (const { ticker, weight } of fund.holdings) if (hasMarketValue(own(snaps, ticker)) && Number.isFinite(weight) && weight > 0) w += weight;
+	return Math.min(1, w);
 }
 
 /**
- * Share of a fund's weight that look-through counts: the weights of its holdings that have
- * market data (`known`), 0..1. The rest of the fund adds no watts.
+ * Old rule: counts every holding present in `known`, with or without a market value.
+ * @deprecated Use fundLookedThrough with the snapshots, so the company page and the portfolio agree.
  */
 export function fundCoverage(fund: FundLookThrough, known: Record<string, unknown>): number {
 	let w = 0;
@@ -78,62 +116,145 @@ export function fundCoverage(fund: FundLookThrough, known: Record<string, unknow
 	return Math.min(1, w);
 }
 
+const zero = (): Contribution => ({ ownedW: 0, shippedWPerYear: 0, pipelineW: 0, storageWhPerYear: 0 });
+const adds = (c: Contribution) => c.ownedW > 0 || c.shippedWPerYear > 0 || c.pipelineW > 0 || c.storageWhPerYear > 0;
+
+/** A stake of `amountUsd` in one company. Without a market value the stake is unknown and adds nothing. */
+function stakeIn(c: Company, s: CompanySnapshot, amountUsd: number, into: Contribution): void {
+	if (!hasMarketValue(s)) return;
+	const f = (amountUsd / (s.marketCapUsdBn! * 1e9)) * 1e9;
+	// A figure without a sourced value (null) adds nothing.
+	const kind = builtKind(c.group);
+	if (kind === 'owned') into.ownedW += f * (s.builtGw ?? 0);
+	if (kind === 'shipped') into.shippedWPerYear += f * (s.builtGw ?? 0);
+	into.pipelineW += f * (s.pipelineGw ?? 0);
+	into.storageWhPerYear += f * (s.storageGwhPerYear ?? 0);
+}
+
+/** Why a company with a market value adds nothing: a figure is missing, or none applies to its kind. */
+function companyZero(c: Company, s: CompanySnapshot): ZeroReason {
+	const figures = [builtKind(c.group) ? s.builtGw : 0, s.pipelineGw, s.storageGwhPerYear];
+	return figures.some((v) => v === null) ? 'no-figure' : 'not-applicable';
+}
+
 export function lookThrough(
 	holdings: Holding[],
 	currency: Currency,
 	companies: Record<string, Company>,
 	snaps: Record<string, CompanySnapshot>,
-	perEur: Record<string, number>
+	perEur: Record<string, number>,
+	opts: LookThroughOptions = {}
 ): LookThrough {
 	const res: LookThrough = {
-		total: 0, transition: 0, builtW: 0, pipelineW: 0, storageWhPerYear: 0,
+		total: 0, transition: 0, ...zero(),
 		byArea: { sol: 0, win: 0, sto: 0, grid: 0, own: 0 },
 		regions: { '156': 0, '840': 0, EU: 0, '356': 0, R: 0 },
+		unsplit: 0,
 		byHorizon: { quick: 0, long: 0, steady: 0, other: 0 },
 		wattsPer1000Eur: 0,
-		funds: []
+		funds: [],
+		perHolding: [],
+		noMarketValue: { count: 0, amount: 0 }
 	};
 	const regionAmt: Record<RegionKey, number> = { '156': 0, '840': 0, EU: 0, '356': 0, R: 0 };
-
-	const stake = (s: CompanySnapshot, amountUsd: number) => {
-		// Without a market value the stake is unknown, so the holding adds no watts.
-		if (!s.marketCapUsdBn) return;
-		const f = amountUsd / (s.marketCapUsdBn * 1e9);
-		// A figure without a sourced value adds nothing.
-		res.builtW += f * (s.builtGw ?? 0) * 1e9;
-		res.pipelineW += f * (s.pipelineGw ?? 0) * 1e9;
-		res.storageWhPerYear += f * (s.storageGwhPerYear ?? 0) * 1e9;
-	};
+	let unsplitAmt = 0;
+	const uncovered = new Set(opts.uncovered ?? []);
 
 	for (const h of holdings) {
 		const amount = Number.isFinite(h.amount) && h.amount > 0 ? h.amount : 0;
 		res.total += amount;
 		const c = own(companies, h.ticker), s = own(snaps, h.ticker);
-		if (!c || !s) {
+		if (!c) {
 			res.byHorizon.other += amount;
+			res.perHolding.push({ kind: 'other', reason: 'not-in-list', ...zero() });
 			continue;
 		}
+		// Listed: counts in the transition, the mix and the regions, which need only the amount and the company.
 		res.transition += amount;
-		res.byHorizon[horizon(s)] += amount;
+		res.byHorizon[s ? horizon(s) : 'steady'] += amount;
 		const usd = convert(amount, currency, 'USD', perEur);
-		if (s.fund) {
-			for (const { ticker, weight } of s.fund.holdings) {
-				const held = own(snaps, ticker);
-				if (held) stake(held, usd * weight);
+		const mine = zero();
+		let reason: ZeroReason | null = null;
+		if (c.group === 'fund') {
+			if (s?.fund) {
+				for (const { ticker, weight } of s.fund.holdings) {
+					const hc = own(companies, ticker), hs = own(snaps, ticker);
+					if (hc && hs) stakeIn(hc, hs, usd * weight, mine);
+				}
+				for (const a of AREAS) res.byArea[a] += amount * (s.fund.mix[a] ?? 0);
+				let assigned = 0;
+				for (const r of REGIONS) {
+					regionAmt[r] += amount * (s.fund.regions[r] ?? 0);
+					assigned += s.fund.regions[r] ?? 0;
+				}
+				unsplitAmt += amount * Math.max(0, 1 - assigned);
+				const coverage = fundLookedThrough(s.fund, snaps);
+				if (!res.funds.some((f) => f.ticker === h.ticker)) res.funds.push({ ticker: h.ticker, coverage });
+				if (!adds(mine)) reason = coverage > 0 ? 'no-figure' : 'fund-none';
+			} else {
+				unsplitAmt += amount;
+				reason = s ? 'fund-none' : uncovered.has(h.ticker) ? 'exchange-not-covered' : 'no-market-data';
 			}
-			for (const a of AREAS) res.byArea[a] += amount * (s.fund.mix[a] ?? 0);
-			for (const r of REGIONS) regionAmt[r] += amount * (s.fund.regions[r] ?? 0);
-			if (!res.funds.some((f) => f.ticker === h.ticker)) res.funds.push({ ticker: h.ticker, coverage: fundCoverage(s.fund, snaps) });
 		} else {
-			stake(s, usd);
-			if (c.group !== 'fund') res.byArea[c.group] += amount;
-			for (const iso of c.countries) regionAmt[regionOf(iso)] += amount / c.countries.length;
+			res.byArea[c.group] += amount;
+			const shares = opts.regionShares?.[c.ticker] ?? null;
+			let assigned = 0;
+			if (shares)
+				for (const r of REGIONS) {
+					regionAmt[r] += amount * (shares[r] ?? 0);
+					assigned += shares[r] ?? 0;
+				}
+			unsplitAmt += amount * Math.max(0, 1 - assigned);
+			if (!s) reason = uncovered.has(h.ticker) ? 'exchange-not-covered' : 'no-market-data';
+			else if (!hasMarketValue(s)) reason = 'no-market-value';
+			else {
+				stakeIn(c, s, usd, mine);
+				if (!adds(mine)) reason = companyZero(c, s);
+			}
 		}
+		if (reason === 'exchange-not-covered' || reason === 'no-market-data' || reason === 'no-market-value') {
+			res.noMarketValue.count++;
+			res.noMarketValue.amount += amount;
+		}
+		res.ownedW += mine.ownedW;
+		res.shippedWPerYear += mine.shippedWPerYear;
+		res.pipelineW += mine.pipelineW;
+		res.storageWhPerYear += mine.storageWhPerYear;
+		res.perHolding.push({ kind: c.group === 'fund' ? 'fund' : 'company', reason, ...mine });
 	}
-	for (const r of REGIONS) res.regions[r] = res.transition ? regionAmt[r] / res.transition : 0;
+	if (res.transition > 0) {
+		for (const r of REGIONS) res.regions[r] = regionAmt[r] / res.transition;
+		res.unsplit = unsplitAmt / res.transition;
+	}
 	const totalEur = convert(res.total, currency, 'EUR', perEur);
-	res.wattsPer1000Eur = totalEur > 0 ? res.builtW / (totalEur / 1000) : 0;
+	res.wattsPer1000Eur = totalEur > 0 ? res.ownedW / (totalEur / 1000) : 0;
 	return res;
+}
+
+/**
+ * One line saying what a holding adds, e.g. "420 W owned · 1.10 kW pipeline", or why it adds nothing, e.g.
+ * "0 W: no sourced capacity figure". `exchange` names the listing for exchange-not-covered.
+ */
+export function holdingLine(h: HoldingLook, exchange = ''): string {
+	if (h.reason) {
+		const why: Record<ZeroReason, string> = {
+			'not-in-list': "not in Leyden's list",
+			'exchange-not-covered': `the market data provider does not cover ${exchange || 'this exchange'} listings`,
+			'no-market-data': 'no market data from the market data provider yet',
+			'no-market-value': 'no market value from the market data provider',
+			'no-figure': 'no sourced capacity figure',
+			'not-applicable': 'builds no generation or storage of its own',
+			'fund-none': 'none of its holdings can be looked through'
+		};
+		return '0 W: ' + why[h.reason];
+	}
+	const parts = [
+		h.ownedW > 0 && `${formatPower(h.ownedW)} owned`,
+		h.shippedWPerYear > 0 && `${formatPower(h.shippedWPerYear)} shipped a year`,
+		h.pipelineW > 0 && `${formatPower(h.pipelineW)} pipeline`,
+		h.storageWhPerYear > 0 && `${formatEnergy(h.storageWhPerYear)} storage a year`
+	].filter(Boolean);
+	return parts.length ? parts.join(' · ') : '0 W';
 }
 
 /** Share of the 2030 target per person, e.g. 11.2 TW / 8.2 billion people ≈ 1.37 kW. */
