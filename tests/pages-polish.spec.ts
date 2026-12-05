@@ -97,6 +97,13 @@ test.describe('analyst panel', () => {
 		const fills = await ratings.locator('rect').evaluateAll((rs) => rs.map((r) => r.getAttribute('fill')));
 		for (const f of fills) expect(['#1C6B3C', '#A43A0C', '#B3261E']).not.toContain(f);
 	});
+
+	test('the target strip caption says what the tick is (D-16)', async ({ page }) => {
+		await page.goto(AV + '/companies/FSLR');
+		await expect(page.getByTestId('targets').locator('.meta')).toHaveText(/^Mean \$[\d,.]+ \(line\) · ring = price now$/);
+		await page.goto('/companies/FSLR');
+		await expect(page.getByTestId('targets').locator('.meta')).toContainText('(line)');
+	});
 });
 
 test.describe('error page', () => {

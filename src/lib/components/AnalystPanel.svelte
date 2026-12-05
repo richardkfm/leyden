@@ -43,7 +43,7 @@
 		<circle cx="{pos(price)}%" cy="17" r="6" fill="#FBFAF7" stroke="#121212" stroke-width="2" />
 	</svg>
 	<p class="meta">
-		{#if range}Low {money(range.low, currency)} · mean {money(k.targetMean, currency)} · high {money(range.high, currency)}{:else}Mean {money(k.targetMean, currency)}{/if} · ring = price now
+		{#if range}Low {money(range.low, currency)} · mean {money(k.targetMean, currency)} (line) · high {money(range.high, currency)} (band from low to high){:else}Mean {money(k.targetMean, currency)} (line){/if} · ring = price now
 	</p>
 </div>
 
