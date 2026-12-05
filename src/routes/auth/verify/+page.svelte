@@ -3,6 +3,7 @@
 
 	let { data, form } = $props();
 	const refused = $derived(form?.error ?? data.refused);
+	const again = $derived(resolve('/auth/request') + (data.next ? `?next=${encodeURIComponent(data.next)}` : ''));
 </script>
 
 <svelte:head>
@@ -18,12 +19,13 @@
 	{:else if refused || !data.token}
 		<p class="error lede" role="alert" data-testid="verify-refused">{refused}</p>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
-		<p><a class="btn" href={resolve('/auth/request')}>Email me a new link</a></p>
+		<p><a class="btn" href={again}>Email me a new link</a></p>
 	{:else}
 		<p class="lede">You are signing in as <strong data-testid="verify-email">{data.email}</strong>.</p>
 		<p class="meta">Only continue if this is your address and you asked for a link just now.</p>
 		<form method="post">
 			<input type="hidden" name="token" value={data.token} />
+			{#if data.next}<input type="hidden" name="next" value={data.next} />{/if}
 			<button class="btn dark" type="submit">Sign in to Leyden</button>
 		</form>
 	{/if}

@@ -1,11 +1,12 @@
 import { fail } from '@sveltejs/kit';
 import { linkOrigin, requestLogin, type RequestResult } from '#lib/server/auth/index.ts';
 import { signInNonce } from '#lib/server/auth/cookie.ts';
+import { refererPath, safeNext } from '#lib/server/auth/next.ts';
 import { accountsEnabled } from '#lib/server/db/index.ts';
 import { logError } from '#lib/server/errorlog.ts';
 
-export function load() {
-	return { accountsEnabled };
+export function load({ url, request }) {
+	return { accountsEnabled, next: safeNext(url.searchParams.get('next')) ?? refererPath(request.headers.get('referer'), url.origin) };
 }
 
 const REFUSED: Record<Exclude<RequestResult, 'sent'>, [number, string]> = {
@@ -20,23 +21,24 @@ export const actions = {
 		const form = await request.formData();
 		// Echoed back into the field, so an error never costs the user what they typed.
 		const email = String(form.get('email') ?? '').slice(0, 254);
-		if (!accountsEnabled) return fail(503, { email, error: 'Accounts are not set up on this server.' });
+		const next = safeNext(form.get('next'));
+		if (!accountsEnabled) return fail(503, { email, next, error: 'Accounts are not set up on this server.' });
 		const origin = linkOrigin(url);
 		if (!origin) {
 			console.error('[auth] set ORIGIN (e.g. https://leyden.example.org) to send sign-in links.');
-			return fail(503, { email, error: 'Sign-in is not configured on this server yet.' });
+			return fail(503, { email, next, error: 'Sign-in is not configured on this server yet.' });
 		}
 		let result;
 		try {
-			result = await requestLogin(email, getClientAddress(), origin, signInNonce(cookies));
+			result = await requestLogin(email, getClientAddress(), origin, signInNonce(cookies), next);
 		} catch (e) {
 			logError('[auth] sign-in request failed', e);
-			return fail(503, { email, error: 'Sign-in is unavailable right now. Try again in a few minutes.' });
+			return fail(503, { email, next, error: 'Sign-in is unavailable right now. Try again in a few minutes.' });
 		}
 		if (result !== 'sent') {
 			const [status, error] = REFUSED[result];
-			return fail(status, { email, error });
+			return fail(status, { email, next, error });
 		}
-		return { sent: true, email: email.trim() };
+		return { sent: true, email: email.trim(), next };
 	}
 };

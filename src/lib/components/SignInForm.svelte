@@ -2,8 +2,8 @@
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
 
-	/** email: what was typed, kept after an error. */
-	let { email = '', error = '' }: { email?: string; error?: string } = $props();
+	/** email: what was typed, kept after an error. next: the page to return to after signing in. */
+	let { email = '', error = '', next = null }: { email?: string; error?: string; next?: string | null } = $props();
 
 	let input: HTMLInputElement;
 	onMount(() => {
@@ -13,6 +13,7 @@
 
 <form class="signin" method="post" action={resolve('/auth/request')}>
 	{#if error}<p class="error" id="signin-error" role="alert">{error}</p>{/if}
+	{#if next}<input type="hidden" name="next" value={next} />{/if}
 	<label>
 		Email
 		<input

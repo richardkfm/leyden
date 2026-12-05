@@ -38,9 +38,16 @@ export { linkOrigin } from './mode.ts';
 /**
  * Emails a sign-in link. Returns 'sent' whether or not an account exists, so the reply does not
  * reveal who has one. The token itself is never stored, only its hash. Throws when the link could
- * not be stored or sent; it then does not count against the address.
+ * not be stored or sent; it then does not count against the address. `next` (checked with safeNext)
+ * goes into the link, so the user returns to the page they started from.
  */
-export async function requestLogin(input: unknown, ip: string, origin: string, browserNonce: string): Promise<RequestResult> {
+export async function requestLogin(
+	input: unknown,
+	ip: string,
+	origin: string,
+	browserNonce: string,
+	next: string | null = null
+): Promise<RequestResult> {
 	const email = normalizeEmail(input);
 	if (!email) return 'invalid';
 	// The address limiter only sees requests the client-address limiter let through.
@@ -63,6 +70,7 @@ export async function requestLogin(input: unknown, ip: string, origin: string, b
 		});
 		const link = new URL('/auth/verify', origin);
 		link.searchParams.set('token', token);
+		if (next) link.searchParams.set('next', next);
 		await sendLoginLink(email, link.href);
 	} catch (e) {
 		perEmail.release(key, at);

@@ -3,6 +3,8 @@
 	import SignInForm from '#lib/components/SignInForm.svelte';
 
 	let { data, form } = $props();
+	const next = $derived(form?.next ?? data.next);
+	const again = $derived(resolve('/auth/request') + (next ? `?next=${encodeURIComponent(next)}` : ''));
 </script>
 
 <svelte:head><title>Sign in · Leyden</title></svelte:head>
@@ -18,9 +20,15 @@
 			<p class="meta">Not there after a minute or two? Look in your spam folder. You can ask for another link after a minute.</p>
 		</div>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
-		<p><a class="btn" href={resolve('/auth/request')}>Use another address</a></p>
+		<p><a class="btn" href={again}>Use another address</a></p>
 	{:else}
-		<SignInForm email={form?.email} error={form?.error} />
+		{#if data.user}
+			<p class="lede" data-testid="signed-in-as">
+				You are signed in as {data.user.handle}. <a href={resolve('/account')}>Go to your account</a>
+			</p>
+			<p>To sign in to another account, enter its address.</p>
+		{/if}
+		<SignInForm email={form?.email} error={form?.error} {next} />
 	{/if}
 </div>
 
