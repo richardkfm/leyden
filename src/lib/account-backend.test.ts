@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountBackend, type AccountStatus } from './account-backend.ts';
+import { accountBackend, browserCopyToOffer, DECLINED_KEY, type AccountStatus, type BrowserCopy } from './account-backend.ts';
 import type { PortfolioBackend } from './portfolio-store.svelte.ts';
 import { emptyPortfolio, type Portfolio } from './portfolio.ts';
 
@@ -11,6 +11,20 @@ async function shown(b: PortfolioBackend) {
 }
 
 const withHoldings = (amount: number): Portfolio => ({ ...emptyPortfolio(), holdings: [{ ticker: 'NEE', amount }] });
+
+function memoryStorage(): Storage {
+	const m = new Map<string, string>();
+	return {
+		getItem: (k: string) => m.get(k) ?? null,
+		setItem: (k: string, v: string) => void m.set(k, v),
+		removeItem: (k: string) => void m.delete(k),
+		clear: () => m.clear(),
+		key: () => null,
+		get length() {
+			return m.size;
+		}
+	};
+}
 
 function setup(getBody: unknown, getStatus = 200, putStatus = 200) {
 	const puts: Portfolio[] = [];
@@ -26,18 +40,22 @@ function setup(getBody: unknown, getStatus = 200, putStatus = 200) {
 		gets++;
 		return new Response(JSON.stringify(getBody), { status: getStatus });
 	}) as typeof fetch;
-	const local = withHoldings(7);
-	const fallback: PortfolioBackend = { load: async () => ({ portfolio: local, dropped: 0, unreadable: false }), save: async () => {} };
+	const browser = { copy: withHoldings(7) };
+	const fallback: PortfolioBackend = { load: async () => ({ portfolio: browser.copy, dropped: 0, unreadable: false }), save: async () => {} };
 	let fire: (() => void) | null = null;
 	const reloads: number[] = [];
+	const offers: (BrowserCopy | null)[] = [];
+	const storage = memoryStorage();
 	const backend = accountBackend({
 		onStatus: (s) => statuses.push(s.kind),
 		fallback,
 		fetchFn,
+		storage: () => storage,
 		timers: { set: (fn) => (fire = fn), clear: () => (fire = null) }
 	});
 	backend.watch!(() => reloads.push(1));
-	return { backend, puts, bases, statuses, local, reloads, gets: () => gets, tick: () => fire?.() };
+	backend.offers((c) => offers.push(c));
+	return { backend, puts, bases, statuses, browser, reloads, offers, storage, gets: () => gets, tick: () => fire?.() };
 }
 
 describe('accountBackend', () => {
@@ -47,10 +65,60 @@ describe('accountBackend', () => {
 		expect(t.statuses).toEqual(['account']);
 	});
 
-	it('falls back to the browser copy when the account has none, and says so', async () => {
+	it('shows an empty portfolio, not the browser copy, when the account has none, and offers the copy', async () => {
 		const t = setup({ portfolio: null });
-		expect((await shown(t.backend)).portfolio).toBe(t.local);
-		expect(t.statuses).toEqual(['from-browser']);
+		expect((await shown(t.backend)).portfolio).toBeNull();
+		expect(t.statuses).toEqual(['account']);
+		expect(t.offers.at(-1)).toEqual({ portfolio: t.browser.copy, accountHoldings: null });
+	});
+
+	it('never saves the browser copy on the next change: only the change itself is sent', async () => {
+		const t = setup({ portfolio: null });
+		await shown(t.backend);
+		await t.backend.save(withHoldings(1));
+		await t.backend.flush();
+		expect(t.puts.map((p) => p.holdings[0].amount)).toEqual([1]);
+	});
+
+	it('offers a browser copy that differs from the account, and says how many holdings it would replace', async () => {
+		const t = setup({ portfolio: withHoldings(100), updatedAt: 'v0' });
+		await shown(t.backend);
+		expect(t.offers.at(-1)).toEqual({ portfolio: t.browser.copy, accountHoldings: 1 });
+		await t.backend.save({ ...withHoldings(100), holdings: [{ ticker: 'NEE', amount: 1 }, { ticker: 'VWS', amount: 2 }] });
+		await t.backend.flush();
+		expect(t.offers.at(-1)?.accountHoldings).toBe(2);
+	});
+
+	it('uses the browser copy only when asked: after the waiting change, based on the latest version, then reloads', async () => {
+		const t = setup({ portfolio: withHoldings(100), updatedAt: 'v0' });
+		await shown(t.backend);
+		await t.backend.save(withHoldings(1));
+		expect(await t.backend.useBrowserCopy()).toBe(true);
+		expect(t.puts.map((p) => p.holdings[0].amount)).toEqual([1, 7]);
+		expect(t.bases).toEqual(['v0', 'v1']);
+		expect(t.reloads).toHaveLength(1);
+		expect(t.offers.at(-1)).toBeNull();
+	});
+
+	it('a replacement refused because the account changed elsewhere reloads instead', async () => {
+		const t = setup({ portfolio: withHoldings(100), updatedAt: 'v0' }, 200, 409);
+		await shown(t.backend);
+		expect(await t.backend.useBrowserCopy()).toBe(false);
+		expect(t.reloads).toHaveLength(1);
+	});
+
+	it('a declined copy is not offered again until it changes', async () => {
+		const t = setup({ portfolio: withHoldings(100), updatedAt: 'v0' });
+		await shown(t.backend);
+		t.backend.declineBrowserCopy();
+		expect(t.offers.at(-1)).toBeNull();
+		expect(t.storage.getItem(DECLINED_KEY)).toBe(JSON.stringify(t.browser.copy));
+		await shown(t.backend);
+		expect(t.offers.at(-1)).toBeNull();
+		t.browser.copy = withHoldings(8);
+		await shown(t.backend);
+		expect(t.offers.at(-1)?.portfolio).toEqual(withHoldings(8));
+		expect(await t.backend.useBrowserCopy()).toBe(true);
 	});
 
 	it('coalesces quick changes into one request with the latest portfolio', async () => {
@@ -102,10 +170,12 @@ describe('accountBackend', () => {
 		expect(t.gets()).toBe(2);
 	});
 
-	it('shows nothing rather than the browser copy when the account cannot be read', async () => {
+	it('shows nothing rather than the browser copy when the account cannot be read, and offers nothing', async () => {
 		const t = setup({ error: 'x' }, 409);
 		expect((await shown(t.backend)).portfolio).toBeNull();
 		expect(t.statuses).toEqual(['error']);
+		expect(t.offers.at(-1)).toBeNull();
+		expect(await t.backend.useBrowserCopy()).toBe(false);
 	});
 
 	it('never overwrites an account it could not read', async () => {
@@ -115,6 +185,20 @@ describe('accountBackend', () => {
 		await t.backend.flush();
 		expect(t.puts).toEqual([]);
 		expect(t.statuses.at(-1)).toBe('error');
+	});
+});
+
+describe('browserCopyToOffer', () => {
+	const a = withHoldings(1), b = withHoldings(2);
+	it('offers a browser copy with holdings that differs from the account', () => {
+		expect(browserCopyToOffer(b, a, null)).toEqual({ portfolio: b, accountHoldings: 1 });
+		expect(browserCopyToOffer(b, null, null)).toEqual({ portfolio: b, accountHoldings: null });
+	});
+	it('offers nothing for no copy, an empty one, the same one or a declined one', () => {
+		expect(browserCopyToOffer(null, a, null)).toBeNull();
+		expect(browserCopyToOffer(emptyPortfolio(), a, null)).toBeNull();
+		expect(browserCopyToOffer(a, structuredClone(a), null)).toBeNull();
+		expect(browserCopyToOffer(b, a, JSON.stringify(b))).toBeNull();
 	});
 });
 
@@ -138,6 +222,7 @@ describe('accountBackend after an outage', () => {
 		const b = accountBackend({
 			onStatus: (s) => statuses.push(s.kind === 'error' ? `error:${s.error}` : s.kind),
 			fallback: { load: async () => ({ portfolio: null, dropped: 0, unreadable: false }), save: async () => {} },
+			storage: memoryStorage,
 			fetchFn,
 			timers: { set: () => 0, clear: () => {} }
 		});

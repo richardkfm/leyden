@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { isDevOrTest, linkOrigin, localOriginServedElsewhere } from './mode.ts';
+import { isDevOrTest, isTest, linkOrigin, localOriginServedElsewhere } from './mode.ts';
 
 describe('localOriginServedElsewhere', () => {
 	it('flags a localhost ORIGIN reached under another host name', () => {
 		expect(localOriginServedElsewhere('http://localhost:3000', 'leyden.example.org')).toBe(true);
 		expect(localOriginServedElsewhere('http://127.0.0.1:3000', '203.0.113.7:3000')).toBe(true);
+	});
+
+	it('flags a localhost ORIGIN reached on another port', () => {
+		expect(localOriginServedElsewhere('http://localhost:3000', 'localhost:8080')).toBe(true);
+		expect(localOriginServedElsewhere('http://localhost', 'localhost:3000')).toBe(true);
+		expect(localOriginServedElsewhere('http://localhost', 'localhost:80')).toBe(false);
+		expect(localOriginServedElsewhere('https://localhost', 'localhost:443')).toBe(false);
 	});
 
 	it('stays quiet for loopback requests or a real ORIGIN', () => {
@@ -19,6 +26,15 @@ describe('localOriginServedElsewhere', () => {
 });
 
 const attacker = new URL('https://evil.example/auth/request');
+
+describe('isTest', () => {
+	it('is true only for NODE_ENV=test, whatever else is set', () => {
+		expect(isTest({ NODE_ENV: 'test' })).toBe(true);
+		expect(isTest({})).toBe(false);
+		expect(isTest({ NODE_ENV: 'development' })).toBe(false);
+		expect(isTest({ NODE_ENV: 'production' })).toBe(false);
+	});
+});
 
 describe('isDevOrTest', () => {
 	it('is true only for the Vite dev server or NODE_ENV=test', () => {

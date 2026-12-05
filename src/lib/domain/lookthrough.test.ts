@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Company } from '../data.ts';
 import type { CompanySnapshot } from '../market.ts';
-import { convert, fundCoverage, horizon, lookThrough, perPersonW, regionOf } from './lookthrough.ts';
+import { convert, fundCoverage, fundLookedThrough, holdingLine, horizon, lookThrough, perPersonW, regionOf } from './lookthrough.ts';
 
 const perEur = { EUR: 1, USD: 1.25 };
 const co = (ticker: string, group: Company['group'], countries: string[]): Company => ({ ticker, name: ticker, exchange: 'X', currency: 'USD', group, role: '', countries, sourceId: 's' });
@@ -9,8 +9,14 @@ const snap = (ticker: string, over: Partial<CompanySnapshot> = {}): CompanySnaps
 	ticker, currency: 'USD', price: 100, priceYearAgo: 90, asOf: '2026-12-03', marketCapUsdBn: 10, builtGw: 20, pipelineGw: 40, storageGwhPerYear: 0, plan: null,
 	consensus: { analysts: 10, buy: 5, hold: 4, sell: 1, targetLow: 80, targetMean: 105, targetHigh: 130 }, gain2030Pct: 30, fund: null, capacitySourceIds: [], ...over
 });
-const companies = { A: co('A', 'own', ['840', '276']), F: co('F', 'fund', ['840']) };
-const snaps = {
+const companies: Record<string, Company> = {
+	A: co('A', 'own', ['840', '276']),
+	F: co('F', 'fund', ['840']),
+	M: co('M', 'sol', ['156']),
+	G: co('G', 'grid', ['276']),
+	N: co('N', 'own', ['208'])
+};
+const snaps: Record<string, CompanySnapshot> = {
 	A: snap('A'),
 	F: snap('F', { consensus: null, fund: { holdings: [{ ticker: 'A', weight: 0.5 }], mix: { own: 0.6, sol: 0.4 }, regions: { '840': 1 } } })
 };
@@ -24,18 +30,34 @@ describe('lookThrough', () => {
 	it('owns a share of capacity in proportion to the stake', () => {
 		// $1,250 of a $10 bn company with 20 GW: 1.25e-7 x 20e9 W = 2,500 W.
 		const r = lookThrough([{ ticker: 'A', amount: 1000 }], 'EUR', companies, snaps, perEur);
-		expect(r.builtW).toBeCloseTo(2500);
+		expect(r.ownedW).toBeCloseTo(2500);
+		expect(r.shippedWPerYear).toBe(0);
 		expect(r.pipelineW).toBeCloseTo(5000);
 		expect(r.wattsPer1000Eur).toBeCloseTo(2500);
-		expect(r.regions['840']).toBeCloseTo(0.5);
-		expect(r.regions.EU).toBeCloseTo(0.5);
+		expect(r.perHolding).toEqual([{ kind: 'company', reason: null, ownedW: r.ownedW, shippedWPerYear: 0, pipelineW: r.pipelineW, storageWhPerYear: 0 }]);
+	});
+	it("keeps makers' yearly shipments apart from owned capacity and out of the ranking measure", () => {
+		const m = { ...snaps, M: snap('M', { builtGw: 40 }) };
+		const r = lookThrough([{ ticker: 'A', amount: 1000 }, { ticker: 'M', amount: 1000 }], 'EUR', companies, m, perEur);
+		expect(r.ownedW).toBeCloseTo(2500);
+		expect(r.shippedWPerYear).toBeCloseTo(5000);
+		// Owned watts over the whole €2,000.
+		expect(r.wattsPer1000Eur).toBeCloseTo(1250);
+		expect(r.perHolding[1]).toMatchObject({ ownedW: 0, shippedWPerYear: 5000 });
 	});
 	it('looks through funds to their holdings, mix and regions', () => {
 		const r = lookThrough([{ ticker: 'F', amount: 1000 }], 'EUR', companies, snaps, perEur);
-		expect(r.builtW).toBeCloseTo(1250);
+		expect(r.ownedW).toBeCloseTo(1250);
+		expect(r.perHolding[0]).toMatchObject({ kind: 'fund', reason: null, ownedW: 1250 });
 		expect(r.byArea.own).toBeCloseTo(600);
 		expect(r.byArea.sol).toBeCloseTo(400);
 		expect(r.regions['840']).toBe(1);
+	});
+	it("splits a fund's holdings into owned and shipped by each holding's group", () => {
+		const s = { ...snaps, M: snap('M'), F: snap('F', { fund: { holdings: [{ ticker: 'A', weight: 0.5 }, { ticker: 'M', weight: 0.5 }], mix: {}, regions: {} } }) };
+		const r = lookThrough([{ ticker: 'F', amount: 1000 }], 'EUR', companies, s, perEur);
+		expect(r.ownedW).toBeCloseTo(1250);
+		expect(r.shippedWPerYear).toBeCloseTo(1250);
 	});
 	it('counts unknown holdings as outside the transition and dilutes the ranking measure', () => {
 		const r = lookThrough([{ ticker: 'A', amount: 1000 }, { ticker: 'OTHER', amount: 1000 }], 'EUR', companies, snaps, perEur);
@@ -47,30 +69,127 @@ describe('lookThrough', () => {
 	it('treats dollar portfolios the same as the equivalent in euros', () => {
 		const eur = lookThrough([{ ticker: 'A', amount: 1000 }], 'EUR', companies, snaps, perEur);
 		const usd = lookThrough([{ ticker: 'A', amount: 1250 }], 'USD', companies, snaps, perEur);
-		expect(usd.builtW).toBeCloseTo(eur.builtW);
+		expect(usd.ownedW).toBeCloseTo(eur.ownedW);
 		expect(usd.wattsPer1000Eur).toBeCloseTo(eur.wattsPer1000Eur);
 	});
 	it('ignores negative and non-numeric amounts', () => {
 		const r = lookThrough([{ ticker: 'A', amount: -5 }, { ticker: 'A', amount: NaN }], 'EUR', companies, snaps, perEur);
 		expect(r.total).toBe(0);
 		expect(r.wattsPer1000Eur).toBe(0);
+		expect(r.perHolding).toHaveLength(2);
 	});
 });
 
-describe('fundCoverage', () => {
+describe('listed holdings without market data', () => {
+	it('stay in the transition, the mix and the regions, add no watts and say why', () => {
+		const s = { ...snaps, N: snap('N', { marketCapUsdBn: null }) };
+		const r = lookThrough(
+			[{ ticker: 'A', amount: 1000 }, { ticker: 'N', amount: 500 }, { ticker: 'G', amount: 250 }, { ticker: 'M', amount: 250 }],
+			'EUR',
+			companies,
+			s,
+			perEur,
+			{ regionShares: { N: { EU: 1 } }, uncovered: ['M'] }
+		);
+		expect(r.transition).toBe(2000);
+		expect(r.byArea).toEqual({ own: 1500, grid: 250, sol: 250, win: 0, sto: 0 });
+		expect(r.regions.EU).toBeCloseTo(0.25);
+		expect(r.perHolding.map((p) => p.reason)).toEqual([null, 'no-market-value', 'no-market-data', 'exchange-not-covered']);
+		expect(r.noMarketValue).toEqual({ count: 3, amount: 1000 });
+		// Without a snapshot there is no analyst cover: "Neither", not "Not in Leyden's list".
+		expect(r.byHorizon).toEqual({ quick: 0, long: 0, steady: 2000, other: 0 });
+		expect(r.ownedW).toBeCloseTo(2500);
+	});
+	it('a listed fund without data adds nothing and is not split by country', () => {
+		const r = lookThrough([{ ticker: 'F', amount: 100 }], 'EUR', companies, { A: snaps.A }, perEur);
+		expect(r.perHolding[0]).toMatchObject({ kind: 'fund', reason: 'no-market-data' });
+		expect(r.unsplit).toBe(1);
+		expect(r.transition).toBe(100);
+	});
+});
+
+describe('zero reasons', () => {
+	const one = (ticker: string, s: Record<string, CompanySnapshot>) => lookThrough([{ ticker, amount: 100 }], 'EUR', companies, s, perEur).perHolding[0];
+	it('names holdings outside the list', () => expect(one('OTHER', snaps)).toMatchObject({ kind: 'other', reason: 'not-in-list', ownedW: 0 }));
+	it('tells a missing sourced figure from one that does not apply', () => {
+		expect(one('A', { A: snap('A', { builtGw: null, pipelineGw: null }) }).reason).toBe('no-figure');
+		expect(one('A', { A: snap('A', { builtGw: 0, pipelineGw: 0 }) }).reason).toBe('not-applicable');
+		expect(one('G', { G: snap('G', { builtGw: 0, pipelineGw: 0, storageGwhPerYear: 0 }) }).reason).toBe('not-applicable');
+		// A grid builder's capacity figure is never counted, whatever the snapshot holds.
+		expect(one('G', { G: snap('G', { builtGw: 5, pipelineGw: 0 }) })).toMatchObject({ reason: 'not-applicable', ownedW: 0, shippedWPerYear: 0 });
+	});
+	it('says when no holding of a fund can be looked through', () => {
+		const f = snap('F', { fund: { holdings: [{ ticker: 'Z', weight: 0.5 }], mix: {}, regions: {} } });
+		expect(one('F', { F: f }).reason).toBe('fund-none');
+		const g = snap('F', { fund: { holdings: [{ ticker: 'A', weight: 0.5 }], mix: {}, regions: {} } });
+		expect(one('F', { F: g, A: snap('A', { builtGw: null, pipelineGw: null }) }).reason).toBe('no-figure');
+	});
+});
+
+describe('holdingLine', () => {
+	const z = { ownedW: 0, shippedWPerYear: 0, pipelineW: 0, storageWhPerYear: 0 };
+	it('names what a holding adds, owned and shipped apart', () => {
+		expect(holdingLine({ kind: 'company', reason: null, ...z, ownedW: 420, pipelineW: 1100 })).toBe('420 W owned · 1.10 kW pipeline');
+		expect(holdingLine({ kind: 'company', reason: null, ...z, shippedWPerYear: 2500, storageWhPerYear: 30 })).toBe('2.50 kW shipped a year · 30 Wh storage a year');
+		expect(holdingLine({ kind: 'company', reason: null, ...z })).toBe('0 W');
+	});
+	it('says why a holding adds nothing', () => {
+		expect(holdingLine({ kind: 'company', reason: 'exchange-not-covered', ...z }, 'Copenhagen')).toBe('0 W: the market data provider does not cover Copenhagen listings');
+		expect(holdingLine({ kind: 'other', reason: 'not-in-list', ...z })).toBe("0 W: not in Leyden's list");
+		expect(holdingLine({ kind: 'company', reason: 'no-figure', ...z })).toBe('0 W: no sourced capacity figure');
+	});
+});
+
+describe('regions', () => {
+	it('weights companies by their split by country and keeps the rest apart as not split', () => {
+		const r = lookThrough([{ ticker: 'A', amount: 1000 }, { ticker: 'N', amount: 1000 }], 'EUR', companies, snaps, perEur, {
+			regionShares: { A: { '840': 0.6, EU: 0.3 } }
+		});
+		expect(r.regions['840']).toBeCloseTo(0.3);
+		expect(r.regions.EU).toBeCloseTo(0.15);
+		// A's unassigned 10% and all of N, which has no split.
+		expect(r.unsplit).toBeCloseTo(0.55);
+	});
+	it('never splits a company equally across its countries', () => {
+		const r = lookThrough([{ ticker: 'A', amount: 1000 }], 'EUR', companies, snaps, perEur);
+		expect(r.regions).toEqual({ '156': 0, '840': 0, EU: 0, '356': 0, R: 0 });
+		expect(r.unsplit).toBe(1);
+	});
+	it("takes funds from the issuer's country weights", () => {
+		const r = lookThrough([{ ticker: 'F', amount: 1000 }], 'EUR', companies, snaps, perEur);
+		expect(r.regions['840']).toBe(1);
+		expect(r.unsplit).toBe(0);
+	});
+	it('is all zero with nothing in the transition', () => {
+		const r = lookThrough([{ ticker: 'OTHER', amount: 10 }], 'EUR', companies, snaps, perEur);
+		expect(r.unsplit).toBe(0);
+	});
+});
+
+describe('fundLookedThrough', () => {
 	const fund = (holdings: { ticker: string; weight: number }[]) => ({ holdings, mix: {}, regions: {} });
-	it('sums the weights of holdings with market data', () => {
-		expect(fundCoverage(fund([{ ticker: 'A', weight: 0.2 }, { ticker: 'B', weight: 0.16 }, { ticker: 'Z', weight: 0.3 }]), { A: 1, B: 1 })).toBeCloseTo(0.36);
+	it('sums the weights of holdings with a market value', () => {
+		const s = { A: { marketCapUsdBn: 5 }, B: { marketCapUsdBn: 1 }, P: { marketCapUsdBn: null }, Q: { marketCapUsdBn: 0 } };
+		const f = fund([{ ticker: 'A', weight: 0.2 }, { ticker: 'B', weight: 0.16 }, { ticker: 'P', weight: 0.1 }, { ticker: 'Q', weight: 0.1 }, { ticker: 'Z', weight: 0.3 }]);
+		expect(fundLookedThrough(f, s)).toBeCloseTo(0.36);
 	});
 	it('is 0 without known holdings and never above 1', () => {
-		expect(fundCoverage(fund([]), snaps)).toBe(0);
-		expect(fundCoverage(fund([{ ticker: 'constructor', weight: 0.5 }]), snaps)).toBe(0);
-		expect(fundCoverage(fund([{ ticker: 'A', weight: 0.7 }, { ticker: 'A', weight: 0.7 }]), snaps)).toBe(1);
-		expect(fundCoverage(fund([{ ticker: 'A', weight: -0.2 }, { ticker: 'A', weight: NaN }]), snaps)).toBe(0);
+		expect(fundLookedThrough(fund([]), snaps)).toBe(0);
+		expect(fundLookedThrough(fund([{ ticker: 'constructor', weight: 0.5 }]), snaps)).toBe(0);
+		expect(fundLookedThrough(fund([{ ticker: 'A', weight: 0.7 }, { ticker: 'A', weight: 0.7 }]), snaps)).toBe(1);
+		expect(fundLookedThrough(fund([{ ticker: 'A', weight: -0.2 }, { ticker: 'A', weight: NaN }]), snaps)).toBe(0);
+	});
+	it('agrees with the look-through: a holding with a price but no market value is not looked through', () => {
+		const s = { ...snaps, F: snap('F', { fund: { holdings: [{ ticker: 'A', weight: 0.5 }, { ticker: 'N', weight: 0.2 }], mix: {}, regions: {} } }), N: snap('N', { marketCapUsdBn: null }) };
+		const r = lookThrough([{ ticker: 'F', amount: 1000 }], 'EUR', companies, s, perEur);
+		expect(r.funds).toEqual([{ ticker: 'F', coverage: 0.5 }]);
 	});
 	it('is reported once per fund held in the look-through', () => {
 		const r = lookThrough([{ ticker: 'F', amount: 500 }, { ticker: 'A', amount: 100 }, { ticker: 'F', amount: 500 }], 'EUR', companies, snaps, perEur);
 		expect(r.funds).toEqual([{ ticker: 'F', coverage: 0.5 }]);
+	});
+	it('keeps the old rule under the deprecated name until the company page moves over', () => {
+		expect(fundCoverage(fund([{ ticker: 'A', weight: 0.2 }, { ticker: 'Z', weight: 0.3 }]), { A: true })).toBeCloseTo(0.2);
 	});
 });
 

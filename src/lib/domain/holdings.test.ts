@@ -1,6 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_AMOUNT } from '../portfolio.ts';
-import { addHolding, amountText, checkAmount, convertHoldings, removeHolding, setAmount } from './holdings.ts';
+import { MAX_AMOUNT, MAX_HOLDINGS } from '../portfolio.ts';
+import { addHolding, amountText, checkAmount, convertHoldings, mergeHoldings, removeHolding, setAmount } from './holdings.ts';
+
+describe('mergeHoldings', () => {
+	it('adds to holdings already listed and appends the rest', () => {
+		const r = mergeHoldings([{ ticker: 'NEE', amount: 100 }], [{ ticker: 'NEE', amount: 50 }, { ticker: 'VWS', amount: 10 }, { ticker: 'OTHER', amount: 5, label: 'X' }]);
+		expect(r).toEqual({ list: [{ ticker: 'NEE', amount: 150 }, { ticker: 'VWS', amount: 10 }, { ticker: 'OTHER', amount: 5, label: 'X' }], capped: 0, overLimit: 0 });
+	});
+	it('caps amounts and keeps to the holdings limit', () => {
+		const full = Array.from({ length: MAX_HOLDINGS - 1 }, (_, i) => ({ ticker: 'OTHER', amount: 1, label: String(i) }));
+		const r = mergeHoldings([...full, { ticker: 'NEE', amount: MAX_AMOUNT - 1 }], [{ ticker: 'NEE', amount: 5 }, { ticker: 'VWS', amount: 1 }]);
+		expect(r.capped).toBe(1);
+		expect(r.overLimit).toBe(1);
+		expect(r.list).toHaveLength(MAX_HOLDINGS);
+	});
+});
 
 const list = [{ ticker: 'NEE', amount: 100 }, { ticker: 'OTHER', amount: 50, label: 'Cash' }];
 

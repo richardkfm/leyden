@@ -1,7 +1,7 @@
 // Edits to a list of holdings. Pure: each returns a new list.
 // Amounts the user types are rounded to cents and capped at MAX_AMOUNT. Amounts derived from them (currency
 // conversion) keep full precision and are rounded only for display, so switching back and forth loses nothing.
-import { MAX_AMOUNT } from '../portfolio.ts';
+import { MAX_AMOUNT, MAX_HOLDINGS } from '../portfolio.ts';
 import { convert, OTHER, type Currency, type Holding } from './lookthrough.ts';
 
 export type AmountCheck =
@@ -32,6 +32,25 @@ export function addHolding(list: Holding[], h: Holding): { list: Holding[]; capp
 	const sum = list[i].amount + h.amount;
 	const capped = sum > MAX_AMOUNT;
 	return { list: list.map((x, j) => (j === i ? { ...x, amount: capped ? MAX_AMOUNT : sum } : x)), capped };
+}
+
+/**
+ * Adds imported holdings to a list, as addHolding would one by one. Holdings that would take the list past
+ * MAX_HOLDINGS are left out and counted in `overLimit`; `capped` counts holdings that reached MAX_AMOUNT.
+ */
+export function mergeHoldings(list: Holding[], incoming: Holding[]): { list: Holding[]; capped: number; overLimit: number } {
+	let out = list, capped = 0, overLimit = 0;
+	for (const h of incoming) {
+		const isNew = h.ticker === OTHER || !out.some((x) => x.ticker === h.ticker);
+		if (isNew && out.length >= MAX_HOLDINGS) {
+			overLimit++;
+			continue;
+		}
+		const r = addHolding(out, h);
+		out = r.list;
+		if (r.capped) capped++;
+	}
+	return { list: out, capped, overLimit };
 }
 
 export function setAmount(list: Holding[], index: number, amount: number): Holding[] {
