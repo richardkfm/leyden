@@ -28,7 +28,8 @@ export const variables = defineEnvVars({
 		schema: optional
 	},
 	SMTP_URL: {
-		description: 'SMTP server for sign-in emails, e.g. smtp://user:pass@host:587. Without it, links are printed to the server log.',
+		description:
+			'SMTP server for sign-in emails, e.g. smtp://user:pass@host:587. Without it, dev and test print links to the server log; elsewhere sign-in is unavailable.',
 		schema: optional
 	},
 	MAIL_FROM: {

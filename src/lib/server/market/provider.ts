@@ -1,14 +1,14 @@
 import type { Company } from '#lib/data.ts';
 import type { CompanySnapshot, PricePoint } from '#lib/market.ts';
 
+/** Figures no market data provider has: capacity, pipeline, storage, plan and fund holdings. */
+export type CapacityPart = Pick<CompanySnapshot, 'builtGw' | 'pipelineGw' | 'storageGwhPerYear' | 'plan' | 'fund' | 'capacitySourceIds'>;
+
 /**
  * Source of prices, analyst figures and company fundamentals. Implementations must be
  * deterministic for a given day, so pages and tests are stable. Add a real provider as a
  * new implementation and select it in ./index.ts with MARKET_PROVIDER.
  */
-/** Figures no market data provider has: capacity, pipeline, storage, plan and fund holdings. */
-export type CapacityPart = Pick<CompanySnapshot, 'builtGw' | 'pipelineGw' | 'storageGwhPerYear' | 'plan' | 'fund' | 'capacitySourceIds'>;
-
 export interface MarketDataProvider {
 	readonly name: string;
 	/** True when prices, market values and analyst figures are generated, not real. The UI labels them as mock. */
