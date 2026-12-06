@@ -22,6 +22,8 @@
 	let resultLine = $state<HTMLElement>();
 	onMount(() =>
 		backend.offers((c) => {
+			// A new offer: what was said about an earlier one (e.g. "now saved") no longer holds.
+			if (c && !offer) result = '';
 			offer = c;
 			if (!c) confirming = false;
 		})

@@ -581,6 +581,14 @@ test.describe('accounts', () => {
 		await page.getByRole('button', { name: /^Save this browser's portfolio/ }).click();
 		await expect(page.getByTestId('saved-status')).toContainText('3 holdings');
 		await expect(page.getByTestId('forgotten')).toBeEmpty();
+		await expect(page.getByTestId('browser-copy-done')).toContainText('now saved in account');
+
+		// Removing it again: the offer comes back and the "now saved" line goes, so the page never says both (U3-1).
+		await page.getByLabel('Remove the copy saved in my account').check();
+		await page.getByRole('button', { name: 'Remove saved portfolio' }).click();
+		await expect(page.getByTestId('forgotten')).toContainText('Saved portfolio removed.');
+		await expect(page.getByTestId('browser-copy')).toBeVisible();
+		await expect(page.getByTestId('browser-copy-done')).toBeEmpty();
 	});
 
 	test('the visibility switches keep keyboard focus', async ({ page }) => {
