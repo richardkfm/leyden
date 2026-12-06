@@ -231,7 +231,7 @@ test.describe('accounts', () => {
 
 		await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click();
 		await page.goto(link);
-		await expect(page.getByRole('alert')).toContainText('invalid, already used or expired');
+		await expect(page.getByTestId('verify-refused')).toContainText('invalid, already used or expired');
 		await expect(page.getByRole('button', { name: 'Sign in to Leyden' })).toHaveCount(0);
 		expect((await page.context().cookies()).find((c) => c.name === 'leyden_session')).toBeUndefined();
 	});
@@ -248,7 +248,8 @@ test.describe('accounts', () => {
 
 		const victim = await browser.newPage({ extraHTTPHeaders: { 'x-forwarded-for': randomIp() } });
 		await victim.goto(link);
-		await expect(victim.getByRole('alert')).toContainText('asked for in another browser or on another device');
+		await expect(victim.getByRole('heading', { level: 1 })).toHaveText('Open this link in the browser you asked from');
+		await expect(victim.getByTestId('verify-refused')).toContainText('asked for in another browser or on another device');
 		await expect(victim.getByRole('button', { name: 'Sign in to Leyden' })).toHaveCount(0);
 		await expect(victim.getByText(email.slice(1))).toHaveCount(0);
 		// Posting the form by hand does not work either.
@@ -274,7 +275,7 @@ test.describe('accounts', () => {
 		await sql`update login_tokens set expires_at = now() - interval '1 second' where email = ${email}`;
 		await sql.end();
 		await page.goto(link);
-		await expect(page.getByRole('alert')).toContainText('expired');
+		await expect(page.getByTestId('verify-refused')).toContainText('expired');
 		await expect(page.getByRole('button', { name: 'Sign in to Leyden' })).toHaveCount(0);
 	});
 
@@ -297,12 +298,14 @@ test.describe('accounts', () => {
 		await requestLink(page, email);
 		await expect(page.getByTestId('sent-to')).toHaveText(email);
 		await expect(page.getByTestId('check-inbox')).toContainText('spam folder');
+		await expect(page.getByTestId('check-inbox')).toContainText('Open the link in this browser');
 		await page.goto('/account');
 		// A +tag reaches the same inbox, so it shares the limit.
 		const tagged = email.replace('@', '+again@');
 		await page.getByLabel('Email').fill(tagged);
 		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
 		await expect(page.getByRole('alert')).toContainText('A link was sent to this address less than a minute ago');
+		await expect(page.getByRole('alert')).toContainText('It works only in the browser you asked from');
 		// The address is kept, focused and tied to the message.
 		const field = page.getByLabel('Email');
 		await expect(field).toHaveValue(tagged);
