@@ -416,9 +416,13 @@ test.describe('accounts', () => {
 		const { handle } = await signIn(page);
 		await page.evaluate((p) => localStorage.setItem('leyden-portfolio', JSON.stringify(p)), PORTFOLIO);
 		await page.reload();
-		await expect(page.getByTestId('browser-copy')).toContainText('This browser has a portfolio with 3 holdings.');
+		await expect(page.getByTestId('browser-copy')).toContainText('This browser has a portfolio with 3 holdings');
+		// No "Not now" here: this is where the saved portfolio is managed, so the offer always shows.
+		await expect(page.getByTestId('browser-copy').getByRole('button', { name: 'Not now' })).toHaveCount(0);
 		await page.getByRole('button', { name: `Save this browser's portfolio to account ${handle}` }).click();
-		await expect(page.getByTestId('sync-note')).toHaveText(`Saved this browser's portfolio to account ${handle}.`);
+		const done = page.getByTestId('browser-copy-done');
+		await expect(done).toHaveText(`This browser's portfolio is now saved in account ${handle}.`);
+		await expect(done).toBeFocused();
 		await expect(page.getByTestId('saved-status')).toContainText('3 holdings');
 		await expect(page.getByTestId('browser-copy')).toHaveCount(0);
 	});
@@ -428,13 +432,18 @@ test.describe('accounts', () => {
 		expect((await putPortfolio(page)).status()).toBe(200);
 		await page.evaluate((p) => localStorage.setItem('leyden-portfolio', JSON.stringify(p)), { ...PORTFOLIO, holdings: [{ ticker: 'VWS', amount: 777 }] });
 		await page.reload();
-		await page.getByRole('button', { name: "Replace saved portfolio with this browser's" }).click();
-		await expect(page.getByTestId('browser-copy')).toContainText(`Replace the 3 holdings saved in account ${handle} with this browser's 1 holding?`);
+		const use = page.getByRole('button', { name: "Use this browser's portfolio" });
+		await use.focus();
+		await page.keyboard.press('Enter');
+		// Focus goes to the question, not to the destructive Replace.
+		await expect(page.getByText(`Replace the 3 holdings saved in account ${handle} with this browser's 1 holding?`)).toBeFocused();
 		await page.getByRole('button', { name: 'Cancel' }).click();
+		await expect(use).toBeFocused();
 		await expect(page.getByTestId('saved-status')).toContainText('3 holdings');
-		await page.getByRole('button', { name: "Replace saved portfolio with this browser's" }).click();
+		await use.click();
 		await page.getByRole('button', { name: 'Replace', exact: true }).click();
 		await expect(page.getByTestId('saved-status')).toContainText('1 holding.');
+		await expect(page.getByTestId('browser-copy-done')).toBeFocused();
 	});
 
 	test('after sign-in the browser portfolio is never saved to the account on its own', async ({ page }) => {
@@ -471,6 +480,8 @@ test.describe('accounts', () => {
 		await page.goto('/portfolio');
 		await page.getByRole('button', { name: "Keep the account's" }).click();
 		await expect(page.getByTestId('browser-copy')).toHaveCount(0);
+		await expect(page.getByTestId('browser-copy-done')).toContainText('Nothing was saved to your account.');
+		await expect(page.getByTestId('browser-copy-done')).toBeFocused();
 		await page.reload();
 		await expect(page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem')).toHaveCount(3);
 		await expect(page.getByTestId('browser-copy')).toHaveCount(0);
@@ -547,7 +558,11 @@ test.describe('accounts', () => {
 		await expect(page.getByRole('button', { name: 'Public' })).toHaveAttribute('aria-pressed', 'true');
 		expect(await (await page.request.get('/api/ranking')).text()).toContain(name);
 
+		// The same portfolio in this browser: nothing on offer until the saved one is removed.
+		await page.evaluate((p) => localStorage.setItem('leyden-portfolio', JSON.stringify(p)), PORTFOLIO);
+		await page.reload();
 		await accountReady(page);
+		await expect(page.getByTestId('browser-copy')).toHaveCount(0);
 		await page.getByRole('button', { name: 'Remove saved portfolio' }).click();
 		// The required box stops the form; nothing is removed.
 		await expect(page.getByTestId('saved-status')).toContainText('3 holdings');
@@ -556,8 +571,33 @@ test.describe('accounts', () => {
 		await expect(page.getByTestId('forgotten')).toHaveText(
 			'Saved portfolio removed. The copy in this browser, if any, is unchanged. You are no longer in the ranking; save a portfolio again to be ranked.'
 		);
+		await expect(page.getByTestId('forgotten')).toBeFocused();
 		await expect(page.getByTestId('saved-status')).toContainText('Nothing saved');
 		expect(await (await page.request.get('/api/ranking')).text()).not.toContain(name);
+
+		// Saving this browser's copy now: the "removed" line goes, so the page never says both.
+		await page.getByRole('button', { name: /^Save this browser's portfolio/ }).click();
+		await expect(page.getByTestId('saved-status')).toContainText('3 holdings');
+		await expect(page.getByTestId('forgotten')).toBeEmpty();
+	});
+
+	test('the visibility switches keep keyboard focus', async ({ page }) => {
+		await signIn(page);
+		const pub = page.getByRole('button', { name: 'Public' });
+		await pub.focus();
+		await page.keyboard.press('Enter');
+		await expect(pub).toHaveAttribute('aria-pressed', 'true');
+		await expect(pub).toBeFocused();
+		const mix = page.getByLabel('Show my mix by area');
+		await mix.focus();
+		await page.keyboard.press('Space');
+		await expect(page.getByTestId('visibility-note')).toContainText('with your mix by area');
+		await expect(mix).toBeFocused();
+		const priv = page.getByRole('button', { name: 'Private' });
+		await priv.focus();
+		await page.keyboard.press('Enter');
+		await expect(priv).toHaveAttribute('aria-pressed', 'true');
+		await expect(priv).toBeFocused();
 	});
 
 	test('delete account removes the user and all data', async ({ page }) => {

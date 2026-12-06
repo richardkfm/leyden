@@ -1,63 +1,56 @@
 <script lang="ts">
 	import { NOT_SET_UP } from '#lib/site.ts';
 	import { onMount } from 'svelte';
-	import { enhance } from '$app/forms';
+	import { enhance, type ActionResult, type SubmitFunction } from '$app/forms';
 	import { invalidateAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import AccountNotice from '#lib/components/AccountNotice.svelte';
+	import BrowserCopyOffer from '#lib/components/BrowserCopyOffer.svelte';
 	import SignInForm from '#lib/components/SignInForm.svelte';
-	import { browserCopyToOffer, type BrowserCopy } from '#lib/account-backend.ts';
+	import { accountBackend } from '#lib/account-backend.ts';
 	import { HANDLE_PATTERN, isRandomHandle } from '#lib/handle.ts';
 	import { localBackend } from '#lib/portfolio-store.svelte.ts';
-	import { loadFromAccount, saveToAccount } from '#lib/portfolio-sync.ts';
 
 	let { data, form } = $props();
 
 	let hydrated = $state(false);
-	let syncNote = $state('');
+	// This browser's own portfolio is offered here as on /portfolio, even if declined there: this is where the saved
+	// portfolio is managed. A save or a conflict reloads the page data, and with it the offer.
+	const backend = accountBackend({ onStatus: () => {}, fallback: localBackend(), ignoreDeclined: true });
 	onMount(() => {
 		hydrated = true;
+		return backend.watch?.(() => void invalidateAll());
 	});
-
-	// This browser's own portfolio, offered when it differs from the account's. Read as /portfolio reads it.
-	let offer = $state<BrowserCopy | null>(null);
-	let confirming = $state(false);
-	// The account version the offer was compared with: a save replaces only that one.
-	let base: string | null = null;
-	const savedAt = $derived(data.account?.saved?.updatedAt ?? null);
+	// The saved portfolio's version, null if none; undefined when there is nothing to compare with.
+	const savedAt = $derived(data.account && !data.account.unreadable ? (data.account.saved?.updatedAt ?? null) : undefined);
 	$effect(() => {
-		if (data.account && !data.account.unreadable) void readBrowserCopy(savedAt);
+		if (savedAt !== undefined) void backend.load().then((l) => l.commit?.());
 	});
-
-	/** savedAt: the saved portfolio's version as the page shows it, null if none is saved. */
-	async function readBrowserCopy(savedAt: string | null) {
-		const local = (await localBackend().load()).portfolio;
-		offer = null;
-		if (!local?.holdings.length) return;
-		// Only a saved portfolio has to be fetched, to tell whether the browser's differs from it.
-		const r = savedAt === null ? null : await loadFromAccount();
-		if (r && !r.ok) return;
-		base = r?.value?.updatedAt ?? null;
-		// Offered here even if declined on /portfolio: this is where the saved portfolio is managed.
-		offer = browserCopyToOffer(local, r?.value?.portfolio ?? null, null);
-	}
-
-	async function saveLocal(c: BrowserCopy) {
-		syncNote = 'Saving…';
-		const r = await saveToAccount(c.portfolio, base);
-		confirming = false;
-		syncNote = r.ok
-			? `Saved this browser's portfolio to account ${data.account?.handle}.`
-			: r.error === 'signed-out'
-				? 'Your session ended. Sign in again.'
-				: r.error === 'conflict'
-					? 'Your saved portfolio changed meanwhile (another tab or device), so nothing was replaced. Check it and try again.'
-					: 'Could not save. Try again later.';
-		if (r.ok || r.error === 'conflict') await invalidateAll();
-	}
 
 	let handleInput = $state<HTMLInputElement>();
+	let forgottenLine = $state<HTMLElement>();
+	// Gone once a portfolio is saved again, so it never contradicts the saved status.
+	const forgotten = $derived(
+		form?.forgotten && !data.account?.saved
+			? `Saved portfolio removed. The copy in this browser, if any, is unchanged.${form.wasPublic ? ' You are no longer in the ranking; save a portfolio again to be ranked.' : ''}`
+			: ''
+	);
 
-	const count = (n: number) => `${n} ${n === 1 ? 'holding' : 'holdings'}`;
+	/**
+	 * use:enhance that keeps keyboard focus in place: after a successful action SvelteKit moves it to the top of the
+	 * page. `to` picks another element for a result (the field after an error, the result line when the form is gone).
+	 */
+	function keepFocus(to?: (r: ActionResult) => HTMLElement | undefined): SubmitFunction {
+		return () => {
+			const active = document.activeElement;
+			return async ({ update, result }) => {
+				await update({ reset: false });
+				const el = to?.(result) ?? (active instanceof HTMLElement && active.isConnected ? active : undefined);
+				el?.focus();
+			};
+		};
+	}
+
 	const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 </script>
 
@@ -80,15 +73,7 @@
 		</form>
 	{:else if !data.account}
 		<h1 class="serif page-title">Sign in or create an account</h1>
-		{#if data.deleted}<p role="status" data-testid="deleted">Your account and all its data have been deleted.</p>{/if}
-		{#if data.signedOut === 'all'}
-			<p role="status" data-testid="signed-out-note">Signed out on all your devices, including this one.</p>
-		{:else if data.signedOut}
-			<p role="status" data-testid="signed-out-note">
-				Signed out. This browser shows its own portfolio again, the one it had before you signed in; what you changed
-				while signed in is kept in your account.
-			</p>
-		{/if}
+		<AccountNotice backend={null} />
 		<p class="lede">Sign in to save your portfolio across devices and to join the ranking.</p>
 		<SignInForm next={data.next} />
 	{:else}
@@ -106,13 +91,13 @@
 		<section class="rule" aria-labelledby="vis-h">
 			<p class="kicker">Your visibility</p>
 			<h2 id="vis-h" class="serif">{a.isPublic ? 'Public in the ranking' : 'Private by default'}</h2>
-			<form method="post" action="?/visibility" class="row" role="group" aria-label="Visibility" use:enhance>
+			<form method="post" action="?/visibility" class="row" role="group" aria-label="Visibility" use:enhance={keepFocus()}>
 				<button class="btn" class:dark={!a.isPublic} name="public" value="0" aria-pressed={!a.isPublic}>Private</button>
 				<button class="btn" class:dark={a.isPublic} name="public" value="1" aria-pressed={a.isPublic}>Public</button>
 			</form>
 			{#if a.isPublic}
 				<!-- Saves on change, like the Private/Public buttons; without JavaScript the button below does it. -->
-				<form method="post" action="?/mix" class="row" use:enhance>
+				<form method="post" action="?/mix" class="row" use:enhance={keepFocus()}>
 					<label class="check">
 						<input type="checkbox" name="show_mix" checked={a.showMix} onchange={(e) => e.currentTarget.form?.requestSubmit()} />Show my mix by area
 					</label>
@@ -138,11 +123,7 @@
 				method="post"
 				action="?/handle"
 				class="row"
-				use:enhance={() =>
-					async ({ update, result }) => {
-						await update({ reset: false });
-						if (result.type === 'failure') handleInput?.focus();
-					}}
+				use:enhance={keepFocus((r) => (r.type === 'failure' ? handleInput : undefined))}
 			>
 				<label>
 					Name
@@ -163,7 +144,7 @@
 				<button class="btn" type="submit">Change name</button>
 			</form>
 			{#if form?.handleError}<p class="error" id="handle-error" role="alert">{form.handleError}</p>{/if}
-			{#if form?.handleSaved}<p role="status">Name changed.</p>{/if}
+			<p class="status" role="status">{form?.handleSaved ? 'Name changed.' : ''}</p>
 			{#if isRandomHandle(a.handle)}
 				<p data-testid="random-name">Leyden gave you the random name {a.handle} when you signed up. Change it to any name you like.</p>
 			{/if}
@@ -182,43 +163,15 @@
 					Nothing saved to your account yet. Signed in, what you enter under Your portfolio is saved here.
 				{/if}
 			</p>
-			{#if offer}
-				{@const c = offer}
-				<div class="offer" data-testid="browser-copy">
-					{#if c.accountHoldings === null}
-						<p>This browser has a portfolio with {count(c.portfolio.holdings.length)}. It is not in your account unless you save it.</p>
-						<button class="btn dark" type="button" onclick={() => saveLocal(c)}>Save this browser's portfolio to account {a.handle}</button>
-					{:else if confirming}
-						<p>
-							Replace the {count(c.accountHoldings)} saved in account {a.handle} with this browser's {count(c.portfolio.holdings.length)}?
-							The saved portfolio is not kept.
-						</p>
-						<div class="row">
-							<button class="btn dark" type="button" onclick={() => saveLocal(c)}>Replace</button>
-							<button class="btn" type="button" onclick={() => (confirming = false)}>Cancel</button>
-						</div>
-					{:else}
-						<p>This browser has a different portfolio, with {count(c.portfolio.holdings.length)}.</p>
-						<button class="btn" type="button" onclick={() => (confirming = true)}>Replace saved portfolio with this browser's</button>
-					{/if}
-					<p class="meta">Signed out, this browser shows its own portfolio; while you are signed in, Leyden shows your account's.</p>
-				</div>
-			{/if}
+			<BrowserCopyOffer {backend} handle={a.handle} declinable={false} level={3} />
 			{#if a.saved || a.unreadable}
-				<form method="post" action="?/forgetPortfolio" class="row" use:enhance>
+				<form method="post" action="?/forgetPortfolio" class="row" use:enhance={keepFocus((r) => (r.type === 'success' ? forgottenLine : undefined))}>
 					<label class="check"><input type="checkbox" name="confirm" value="yes" required />Remove the copy saved in my account</label>
 					<button class="btn" type="submit">Remove saved portfolio</button>
 				</form>
 			{/if}
 			{#if form?.forgetError}<p class="error" role="alert">{form.forgetError}</p>{/if}
-			{#if form?.forgotten}
-				<p role="status" data-testid="forgotten">
-					Saved portfolio removed. The copy in this browser, if any, is unchanged.{form.wasPublic
-						? ' You are no longer in the ranking; save a portfolio again to be ranked.'
-						: ''}
-				</p>
-			{/if}
-			{#if syncNote}<p role="status" data-testid="sync-note">{syncNote}</p>{/if}
+			<p class="status" role="status" tabindex="-1" bind:this={forgottenLine} data-testid="forgotten">{forgotten}</p>
 		</section>
 
 		<section class="rule" aria-labelledby="del-h">
@@ -291,10 +244,8 @@
 	.hair {
 		padding-top: 12px;
 	}
-	.offer {
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-		align-items: flex-start;
+	/* Status lines stay in the page so screen readers announce their text; out of the flow while empty. */
+	.status:empty {
+		position: absolute;
 	}
 </style>
