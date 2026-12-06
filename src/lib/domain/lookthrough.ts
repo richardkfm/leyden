@@ -125,6 +125,7 @@ export function fundLookedThrough(fund: Pick<FundLookThrough, 'holdings'>, snaps
 	return Math.min(1, w);
 }
 
+const zeros = <K extends string>(keys: readonly K[]) => Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>;
 const zero = (): Contribution => ({ ownedW: 0, shippedWPerYear: 0, pipelineW: 0, storageWhPerYear: 0 });
 const adds = (c: Contribution) => c.ownedW > 0 || c.shippedWPerYear > 0 || c.pipelineW > 0 || c.storageWhPerYear > 0;
 
@@ -164,8 +165,8 @@ export function lookThrough(
 ): LookThrough {
 	const res: LookThrough = {
 		total: 0, transition: 0, ...zero(),
-		byArea: { sol: 0, win: 0, sto: 0, grid: 0, own: 0 },
-		regions: { '156': 0, '840': 0, EU: 0, '356': 0, R: 0 },
+		byArea: zeros(AREAS),
+		regions: zeros(REGIONS),
 		unsplit: 0,
 		byHorizon: { quick: 0, long: 0, steady: 0, other: 0 },
 		wattsPer1000Eur: 0,
@@ -173,7 +174,7 @@ export function lookThrough(
 		perHolding: [],
 		noMarketValue: { count: 0, amount: 0 }
 	};
-	const regionAmt: Record<RegionKey, number> = { '156': 0, '840': 0, EU: 0, '356': 0, R: 0 };
+	const regionAmt = zeros(REGIONS);
 	let unsplitAmt = 0;
 	const uncovered = new Set(opts.uncovered ?? []);
 	const bases = opts.basis ?? {};
