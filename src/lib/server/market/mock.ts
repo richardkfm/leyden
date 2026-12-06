@@ -1,4 +1,5 @@
-import type { Company } from '#lib/data.ts';
+import type { CapacityFigure, Company } from '#lib/data.ts';
+import { builtMetric, companyCapacity } from '#lib/domain/capacity.ts';
 import { shiftDays } from '#lib/domain/dates.ts';
 import type { CompanySnapshot, FundLookThrough, PricePoint } from '#lib/market.ts';
 import type { CapacityPart, MarketDataProvider } from './provider.ts';
@@ -28,12 +29,13 @@ const PRICE_LEVEL: Record<string, [number, number]> = {
 };
 
 /**
- * Mock fundamentals per dollar of market value, as [low, high]: W of capacity (built for owners, yearly shipments for
+ * Mock fundamentals per dollar of market value, as [low, high]: W of capacity (owned for owners, yearly shipments for
  * makers) and Wh of storage shipped a year. Rough real-world levels: utilities 0.2 to 0.4 W per dollar, module and
  * turbine makers 1 to 3 W (kept to the lower part, as yearly shipments are not capacity owned), storage makers 1 to 3 Wh a year.
+ * Figures that do not apply to a group are then set to 0 by the same rule as real figures (companyCapacity).
  */
 export const FUNDAMENTALS_PER_USD: Record<Company['group'], { w: [number, number]; wh: [number, number] }> = {
-	own: { w: [0.2, 0.4], wh: [0, 0.02] },
+	own: { w: [0.2, 0.4], wh: [0, 0] },
 	sol: { w: [1, 2], wh: [0, 0] },
 	win: { w: [1, 1.5], wh: [0, 0] },
 	sto: { w: [0, 0], wh: [1, 3] },
@@ -121,15 +123,22 @@ function mockCapacity(c: Company, capUsdBn: number): CapacityPart {
 	const g = c.group;
 	// Fundamentals scale with market value, so a stake buys a plausible share (see FUNDAMENTALS_PER_USD).
 	const [wLo, wHi] = FUNDAMENTALS_PER_USD[g].w;
-	const builtGw = capUsdBn * between(r, wLo, wHi);
-	const pipelineGw = g === 'fund' ? 0 : g === 'sto' || g === 'grid' ? between(r, 0, 10) : builtGw * between(r, 0.6, 1.8);
+	const generated = capUsdBn * between(r, wLo, wHi);
 	const [sLo, sHi] = FUNDAMENTALS_PER_USD[g].wh;
 	const storage = capUsdBn * between(r, sLo, sHi);
-	const goal = Math.round(Math.max(pipelineGw, builtGw) * between(r, 1.2, 2.2));
+	const metric = builtMetric(g);
+	const fig = (v: number): CapacityFigure => ({ value: round(v, 1), asOf: '', sourceId: '', note: '' });
+	// The rule real figures follow decides which generated figures apply, e.g. no pipeline for grid or storage makers.
+	// A fund has no figures of its own, as with real data: it is looked through to its holdings.
+	const { builtGw, pipelineGw, storageGwhPerYear } = companyCapacity(
+		c,
+		g === 'fund' ? {} : { ...(metric ? { [metric]: fig(generated) } : {}), pipeline_gw: fig(generated * between(r, 0.6, 1.8)), storage_gwh_per_year: fig(storage) }
+	);
+	const goal = Math.round(Math.max(pipelineGw ?? 0, builtGw ?? 0) * between(r, 1.2, 2.2));
 	return {
-		builtGw: round(builtGw, 1),
-		pipelineGw: round(pipelineGw, 1),
-		storageGwhPerYear: round(storage, 1),
+		builtGw,
+		pipelineGw,
+		storageGwhPerYear,
 		plan: g === 'fund' || goal === 0 ? null : { goalGw: goal, doneGw: Math.round(goal * between(r, 0.3, 0.9)), kind: g === 'own' ? 'build-out' : 'production' },
 		fund: FUNDS[c.ticker] ?? null,
 		capacitySourceIds: []

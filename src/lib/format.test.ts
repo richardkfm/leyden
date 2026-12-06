@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { axisMoney, capacity, count, day, energy, money, num, percents, power, share, signedPct, usdBn } from './format.ts';
 
+/** Expected strings are written with ordinary spaces; units are joined with a no-break space. */
+const sp = (s: string) => s.replace(/ /g, '\u00a0');
+
 describe('format', () => {
 	it('formats prices in their currency', () => {
 		expect(money(123.456, 'USD')).toBe('$123.46');
@@ -33,22 +36,25 @@ describe('axisMoney', () => {
 
 describe('capacity', () => {
 	it('gives GW with one decimal from 1 GW up', () => {
-		expect(capacity(10.814)).toBe('10.8 GW');
-		expect(capacity(1)).toBe('1.0 GW');
-		expect(capacity(2258.4)).toBe('2,258.4 GW');
-		expect(capacity(0)).toBe('0.0 GW');
-		expect(capacity(60, 'GWh')).toBe('60.0 GWh');
+		expect(capacity(10.814)).toBe(sp('10.8 GW'));
+		expect(capacity(1)).toBe(sp('1.0 GW'));
+		expect(capacity(2258.4)).toBe(sp('2,258.4 GW'));
+		expect(capacity(0)).toBe(sp('0.0 GW'));
+		expect(capacity(60, 'GWh')).toBe(sp('60.0 GWh'));
 	});
 	it('gives whole MW below 1 GW, so small figures never read as zero', () => {
-		expect(capacity(0.99)).toBe('990 MW');
-		expect(capacity(0.351)).toBe('351 MW');
-		expect(capacity(0.032)).toBe('32 MW');
-		expect(capacity(0.005)).toBe('5 MW');
-		expect(capacity(0.4, 'GWh')).toBe('400 MWh');
+		expect(capacity(0.99)).toBe(sp('990 MW'));
+		expect(capacity(0.351)).toBe(sp('351 MW'));
+		expect(capacity(0.032)).toBe(sp('32 MW'));
+		expect(capacity(0.005)).toBe(sp('5 MW'));
+		expect(capacity(0.4, 'GWh')).toBe(sp('400 MWh'));
 	});
 	it('rounds up into GW rather than printing 1,000 MW, and marks less than 1 MW', () => {
-		expect(capacity(0.9996)).toBe('1.0 GW');
-		expect(capacity(0.0004)).toBe('< 1 MW');
+		expect(capacity(0.9996)).toBe(sp('1.0 GW'));
+		expect(capacity(0.0004)).toBe(sp('< 1 MW'));
+	});
+	it('never breaks a line between the number and its unit', () => {
+		for (const s of [capacity(0.4), capacity(12), power(41), power(41_000), energy(22), usdBn(3)]) expect(s).not.toMatch(/ /);
 	});
 });
 
@@ -62,8 +68,8 @@ describe('percents', () => {
 
 describe('usdBn', () => {
 	it('gives billions of dollars with one decimal', () => {
-		expect(usdBn(15.94)).toBe('$15.9 bn');
-		expect(usdBn(1234.5)).toBe('$1,234.5 bn');
+		expect(usdBn(15.94)).toBe(sp('$15.9 bn'));
+		expect(usdBn(1234.5)).toBe(sp('$1,234.5 bn'));
 	});
 });
 
@@ -83,14 +89,14 @@ describe('power', () => {
 		[9_994, '9.99 kW'],
 		[-9_999, '-10.0 kW']
 	])('%d W is %s', (w, s) => {
-		expect(power(w)).toBe(s);
+		expect(power(w)).toBe(sp(s));
 	});
 });
 
 describe('energy', () => {
 	it('uses watt-hour units', () => {
-		expect(energy(12)).toBe('12 Wh');
-		expect(energy(1500)).toBe('1.50 kWh');
+		expect(energy(12)).toBe(sp('12 Wh'));
+		expect(energy(1500)).toBe(sp('1.50 kWh'));
 	});
 });
 

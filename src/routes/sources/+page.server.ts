@@ -3,8 +3,9 @@ import { lookThrough, perPersonW } from '#lib/domain/lookthrough.ts';
 import type { CompanySnapshot } from '#lib/market.ts';
 import { companyByTicker as companies, dataset } from '#lib/server/dataset.ts';
 import { marketInfo, sourcedCapacity } from '#lib/server/market/index.ts';
+import { sourceNumber } from '#lib/sources.ts';
 
-const n = (id: string) => dataset.sources.find((s) => s.id === id)?.n;
+const n = (id: string) => sourceNumber(dataset.sources, id);
 
 /** Sources by kind: the open datasets the site's charts use, the issuers' fund files, and the companies' own reports. */
 function groups(): { title: string; sources: Source[] }[] {

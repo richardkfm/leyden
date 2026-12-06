@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { capacity } from '../src/lib/format.ts';
+import { companyFigure, plain } from './data.ts';
 
 // This server reads tests/fixtures/alphavantage-cache.json, made-up prices in the Alpha Vantage cache format:
 // FSLR has prices, market value and analysts; ENR has prices only; the other listings have no prices.
@@ -23,8 +25,8 @@ test('a company shows sourced capacity with its report, and the mean target with
 	await page.goto(AV + '/companies/FSLR');
 	const facts = page.locator('.facts');
 	await expect(facts).toContainText('Shipped a year');
-	await expect(facts).toContainText('17.5 GW');
-	await expect(facts).toContainText('50.1 GW');
+	await expect(facts).toContainText(plain(capacity(companyFigure('FSLR', 'shipped_gw_per_year'))));
+	await expect(facts).toContainText(plain(capacity(companyFigure('FSLR', 'pipeline_gw'))));
 	await expect(page.getByTestId('capacity-source')).toContainText('solar modules sold in 2025');
 	await expect(page.getByTestId('capacity-source').getByRole('link', { name: /First Solar/ })).toBeVisible();
 	await expect(page.getByTestId('targets')).toContainText('Mean $260');
@@ -44,7 +46,7 @@ test('a company without sourced figures says "No data" for each', async ({ page 
 test('a listing without prices still shows its sourced capacity and the disclaimer', async ({ page }) => {
 	await page.goto(AV + '/companies/VWS');
 	await expect(page.getByTestId('no-data')).toContainText('No price data');
-	await expect(page.locator('.facts')).toContainText('14.5 GW');
+	await expect(page.locator('.facts')).toContainText(plain(capacity(companyFigure('VWS', 'shipped_gw_per_year'))));
 	await expect(page.getByTestId('countries')).toBeVisible();
 	await expect(page.getByTestId('disclaimer')).toBeVisible();
 });

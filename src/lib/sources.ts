@@ -2,7 +2,13 @@
 import { resolve } from '$app/paths';
 import type { Source } from './data.ts';
 
-export const sourceHref = (n: number | undefined) => `${resolve('/sources')}#src-${n}`;
+/** Link to entry `n`. Takes a number only, so a caller must decide what to show when a source is missing. */
+export const sourceHref = (n: number) => `${resolve('/sources')}#src-${n}`;
+
+export const sourceById = (sources: Source[], id: string): Source | undefined => sources.find((s) => s.id === id);
+
+/** The source's number in the list on /sources, or undefined when the id is not listed. */
+export const sourceNumber = (sources: Source[], id: string): number | undefined => sourceById(sources, id)?.n;
 
 /**
  * Number of the market data provider in the Sources list. It comes after the entries of sources.csv, because the

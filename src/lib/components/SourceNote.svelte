@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Source } from '#lib/data.ts';
-	import { marketSourceNumber, sourceHref as href } from '#lib/sources.ts';
+	import { marketSourceNumber, sourceById, sourceHref as href } from '#lib/sources.ts';
 	import type { MarketInfo } from '#lib/market.ts';
 
 	interface Props {
@@ -14,7 +14,7 @@
 	}
 	let { sources, ids, market, lead = '' }: Props = $props();
 
-	const used = $derived([...new Set(ids)].flatMap((id) => sources.find((s) => s.id === id) ?? []));
+	const used = $derived([...new Set(ids)].flatMap((id) => sourceById(sources, id) ?? []));
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- sourceHref() resolves -->

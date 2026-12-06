@@ -1,9 +1,9 @@
 // Refreshes data/fund-holdings.csv and data/fund-countries.csv from the issuers' own holdings files.
 // Run: npm run fetch-funds (also part of npm run fetch-data). Review the diff, and the matched names it prints.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { parseCsv, parseCsvObjects, toCsv } from '../src/lib/domain/csv.ts';
-import { atLeast, getJson, getText } from './http.ts';
+import { atLeast, getJson, getText, writeAll } from './http.ts';
 
 const require = createRequire(import.meta.url);
 const countries = require('i18n-iso-countries');
@@ -38,7 +38,8 @@ export function readIshares(text: string): { asOf: string; table: Record<string,
 type Holding = [fund: string, ticker: string, pct: number, asOf: string, source: string];
 type Country = [fund: string, iso: string, pct: number, asOf: string, source: string];
 
-export async function fetchFunds() {
+/** The fund holdings and country files, by path; nothing is written here. */
+export async function fetchFunds(): Promise<Record<string, string>> {
 	const listed = parseCsvObjects(readFileSync('data/companies.csv', 'utf8')).filter((c) => c.group !== 'fund');
 	const holdings: Holding[] = [];
 	const byCountry: Country[] = [];
@@ -81,12 +82,16 @@ export async function fetchFunds() {
 	add('TAN', tsums, tc.effectiveDate, 'invesco-tan-holdings');
 
 	for (const fund of ['ICLN', 'TAN']) atLeast(`${fund} holdings in companies.csv`, holdings.filter((h) => h[0] === fund), 1);
-	writeFileSync('data/fund-holdings.csv', toCsv(['fund', 'ticker', 'weight_pct', 'as_of', 'source_id'], holdings));
-	writeFileSync('data/fund-countries.csv', toCsv(['fund', 'iso_num', 'weight_pct', 'as_of', 'source_id'], byCountry));
+	return {
+		'data/fund-holdings.csv': toCsv(['fund', 'ticker', 'weight_pct', 'as_of', 'source_id'], holdings),
+		'data/fund-countries.csv': toCsv(['fund', 'iso_num', 'weight_pct', 'as_of', 'source_id'], byCountry)
+	};
 }
 
 if (process.argv[1]?.endsWith('fetch-funds.ts'))
-	fetchFunds().catch((e) => {
-		console.error(e);
-		process.exit(1);
-	});
+	fetchFunds()
+		.then(writeAll)
+		.catch((e) => {
+			console.error(e);
+			process.exit(1);
+		});

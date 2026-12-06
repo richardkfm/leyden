@@ -15,7 +15,7 @@
 
 <script lang="ts">
 	import { linear, niceTicks, sqrtScale, sqrtTicks } from '#lib/chart.ts';
-	import { signedPct } from '#lib/format.ts';
+	import { capacity, signedPct, usdBn } from '#lib/format.ts';
 	import { C } from './palette.ts';
 
 	let { dots }: { dots: Dot[] } = $props();
@@ -32,17 +32,30 @@
 	// bubble, so bubbles at either end do not cover the axis labels.
 	const xMax = $derived(niceTicks(0, Math.max(1, ...dots.map((d) => d.x)), 5).at(-1)!);
 	const x = $derived(sqrtScale(xMax, [m.l + maxR, w - m.r - maxR]));
-	const xTicks = $derived(sqrtTicks(xMax, x, 36));
+	// Ticks at least 48px apart, so neighbours such as 50 and 60 never crowd.
+	const xTicks = $derived(sqrtTicks(xMax, x, 48));
 	const k = $derived(maxR / Math.sqrt(Math.max(1e-9, ...dots.map((d) => d.size))));
 	const radius = (d: Dot) => Math.max(5, Math.sqrt(d.size) * k);
 	const bySize = $derived([...dots].sort((a, b) => b.size - a.size));
-	/** The largest circles carry their ticker, or for a numeric one (Hong Kong, Seoul) the first word of the name. */
-	const labelled = $derived(bySize.slice(0, 4).map((d) => ({ ...d, tag: /[A-Z]/i.test(d.key) ? d.key : d.name.split(' ')[0] })));
+	/** A short name: the whole name when it is short, else its first word ("Adani", "LG"). */
+	const tagOf = (name: string) => (name.length <= 11 ? name : name.split(' ')[0]);
+	/**
+	 * The largest circles carry a short name, 4 on wide screens and 2 on phones. A label that would overlap one already
+	 * placed is left out; the readout names every circle.
+	 */
+	const labelled = $derived.by(() => {
+		const placed: { x: number; y: number; w: number; d: Dot; tag: string }[] = [];
+		for (const d of bySize.slice(0, w < 480 ? 2 : 4)) {
+			const tag = tagOf(d.name), bw = tag.length * 7 + 6, cx = x(d.x), cy = y(d.y);
+			if (placed.every((p) => Math.abs(p.x - cx) * 2 > p.w + bw || Math.abs(p.y - cy) > 16)) placed.push({ x: cx, y: cy, w: bw, d, tag });
+		}
+		return placed;
+	});
 	const byX = $derived([...dots].sort((a, b) => a.x - b.x || b.y - a.y));
 
 	let hover: Dot | null = $state(null);
 	let focused: string | null = $state(null);
-	const line = (d: Dot) => `${d.name}: ${d.x.toFixed(1)} GW pipeline, ${signedPct(d.y, 0)} to mean target, $${d.size.toFixed(1)} bn market value`;
+	const line = (d: Dot) => `${d.name}: ${capacity(d.x)} pipeline, ${signedPct(d.y, 0)} to mean target, ${usdBn(d.size)} market value`;
 </script>
 
 <p class="readout" aria-live="polite">
@@ -64,8 +77,8 @@
 			{#each bySize as d (d.key)}
 				<circle cx={x(d.x)} cy={y(d.y)} r={radius(d)} fill={d.color} fill-opacity={hover?.key === d.key ? 0.95 : 0.6} stroke={hover?.key === d.key ? (focused === d.key ? 'var(--focus)' : C.ink) : C.paper} stroke-width={focused === d.key ? 3 : 2} />
 			{/each}
-			{#each labelled as d (d.key)}
-				<text x={x(d.x)} y={y(d.y) + 4} class="tag" text-anchor="middle" data-testid="scatter-label">{d.tag}</text>
+			{#each labelled as l (l.d.key)}
+				<text x={l.x} y={l.y + 4} class="tag" text-anchor="middle" data-testid="scatter-label">{l.tag}</text>
 			{/each}
 		</g>
 		<!-- Links in order of position, so Tab moves left to right; each has a tap area of at least 24px. -->

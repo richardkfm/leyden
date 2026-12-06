@@ -3,9 +3,6 @@ import type { Company } from '../data.ts';
 import type { Consensus, CompanySnapshot, PricePoint } from '../market.ts';
 import { shiftDays } from './dates.ts';
 
-// Projection labels live in horizon.ts; re-exported here for the company pages.
-export { HORIZON_LABELS, HORIZON_SHORT, horizonDefinition, upsidePct } from './horizon.ts';
-
 /** Price ranges on the company page, in trading days. */
 export const RANGES = [
 	{ key: '1M', days: 21 },

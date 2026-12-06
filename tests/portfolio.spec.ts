@@ -32,18 +32,18 @@ test('first visit starts empty with mock label, disclaimer and a demo button', a
 	await expect(total(page)).toHaveCount(0);
 	await expect(page.getByTestId('horizon')).toHaveCount(0);
 	await loadDemo(page);
-	await expect(page.getByTestId('benchmark-note')).toContainText(/11\.2 TW\[\d+\] shared by 8\.\d billion people\[\d+\] is about 1\.\d\d kW each/);
+	await expect(page.getByTestId('benchmark-note')).toContainText(/11\.2 TW\[\d+\] shared by 8\.\d billion people\[\d+\] is about 1\.\d\d\skW each/);
 });
 
 test('demo portfolio fills the look-through panels', async ({ page }) => {
 	await loadDemo(page);
 	await expect(total(page)).toHaveText('€15,300');
 	await expect(page.getByTestId('transition-share')).toHaveText('61%');
-	await expect(page.getByTestId('owned-w')).toHaveText(/^\d[\d.]* (W|kW|MW)$/);
-	await expect(page.getByTestId('shipped-w')).toHaveText(/^\d[\d.]* (W|kW|MW) a year$/);
-	await expect(page.getByTestId('pipeline-w')).toHaveText(/^\d[\d.]* (W|kW|MW)$/);
-	await expect(page.getByTestId('storage-wh')).toHaveText(/^\d[\d.]* (Wh|kWh|MWh)$/);
-	await expect(page.getByTestId('benchmark-pct')).toHaveText(/^\d+% of 1\.\d\d kW$/);
+	await expect(page.getByTestId('owned-w')).toHaveText(/^\d[\d.]*\s(W|kW|MW)$/);
+	await expect(page.getByTestId('shipped-w')).toHaveText(/^\d[\d.]*\s(W|kW|MW) a year$/);
+	await expect(page.getByTestId('pipeline-w')).toHaveText(/^\d[\d.]*\s(W|kW|MW)$/);
+	await expect(page.getByTestId('storage-wh')).toHaveText(/^\d[\d.]*\s(Wh|kWh|MWh)$/);
+	await expect(page.getByTestId('benchmark-pct')).toHaveText(/^\d+% of 1\.\d\d\skW$/);
 	await expect(page.getByTestId('horizon').getByRole('img')).toHaveAttribute('aria-label', /Not in Leyden’s list 39%/);
 	await expect(page.getByTestId('regions').getByRole('listitem')).toHaveCount(6);
 	await expect(page.getByTestId('region-unsplit')).toContainText('Not split by country');
@@ -55,8 +55,8 @@ test('demo portfolio fills the look-through panels', async ({ page }) => {
 test('each holding says what it adds, owned and shipped apart, or why it adds nothing', async ({ page }) => {
 	await loadDemo(page);
 	const watts = (name: string) => rows(page).filter({ hasText: name }).getByTestId('holding-watts');
-	await expect(watts('NextEra Energy')).toHaveText(/^\d[\d.]* (W|kW) owned/);
-	await expect(watts('LONGi')).toHaveText(/^\d[\d.]* (W|kW) shipped a year/);
+	await expect(watts('NextEra Energy')).toHaveText(/^\d[\d.]*\s(W|kW) owned/);
+	await expect(watts('LONGi')).toHaveText(/^\d[\d.]*\s(W|kW) shipped a year/);
 	await expect(watts('World equity ETF')).toHaveCount(0);
 	await expect(rows(page).filter({ hasText: 'World equity ETF' })).toContainText(/Not in Leyden's list: counted as 0 W|Not in list: 0 W/);
 });

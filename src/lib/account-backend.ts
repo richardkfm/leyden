@@ -36,6 +36,8 @@ export interface AccountBackendOptions {
 	fallback: PortfolioBackend;
 	/** Where a declined browser copy is remembered; localStorage by default. */
 	storage?: () => Storage;
+	/** Offer the browser copy even if it was declined: the account page, where the saved portfolio is managed. */
+	ignoreDeclined?: boolean;
 	delayMs?: number;
 	fetchFn?: typeof fetch;
 	timers?: { set: (fn: () => void, ms: number) => unknown; clear: (t: unknown) => void };
@@ -47,8 +49,8 @@ export interface AccountBackend extends PortfolioBackend {
 	flush(): Promise<void>;
 	/** Calls fn with the browser copy on offer, now and whenever that changes; returns a function that stops. */
 	offers(fn: (c: BrowserCopy | null) => void): () => void;
-	/** Saves the browser copy on offer to the account, replacing what is there; the page then reloads. True if saved. */
-	useBrowserCopy(): Promise<boolean>;
+	/** Saves the browser copy on offer to the account, replacing what is there; the page then reloads. */
+	useBrowserCopy(): Promise<'saved' | SyncError>;
 	/** Keeps the account's portfolio and stops offering this browser copy until it changes. */
 	declineBrowserCopy(): void;
 }
@@ -90,7 +92,7 @@ export function accountBackend(opts: AccountBackendOptions): AccountBackend {
 	function compare(account: Portfolio | null) {
 		let declined: string | null = null;
 		try {
-			declined = storage().getItem(DECLINED_KEY);
+			if (!opts.ignoreDeclined) declined = storage().getItem(DECLINED_KEY);
 		} catch {
 			// Storage blocked: nothing was declined.
 		}
@@ -196,20 +198,26 @@ export function accountBackend(opts: AccountBackendOptions): AccountBackend {
 		},
 		async useBrowserCopy() {
 			const chosen = offer?.portfolio;
-			if (!chosen) return false;
-			let done = false;
+			if (!chosen) return 'failed';
+			let outcome: 'saved' | SyncError = 'failed';
 			await queue(async () => {
-				if (version === undefined) return opts.onStatus({ kind: 'error', error: blocked ?? 'failed' });
+				if (version === undefined) {
+					outcome = blocked ?? 'failed';
+					return opts.onStatus({ kind: 'error', error: outcome });
+				}
 				opts.onStatus({ kind: 'saving' });
 				const r = await saveToAccount(chosen, version, opts.fetchFn);
-				if (!r.ok) return r.error === 'conflict' ? conflict() : opts.onStatus({ kind: 'error', error: r.error });
+				if (!r.ok) {
+					outcome = r.error;
+					return r.error === 'conflict' ? conflict() : opts.onStatus({ kind: 'error', error: r.error });
+				}
 				version = known = r.value.updatedAt;
-				done = true;
+				outcome = 'saved';
 				compare(chosen);
 				opts.onStatus({ kind: 'saved' });
 				for (const f of reloaders) f();
 			});
-			return done;
+			return outcome;
 		},
 		declineBrowserCopy() {
 			if (!offer) return;

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Company } from '../data.ts';
 import type { CompanySnapshot } from '../market.ts';
-import { activeIn, changePct, lastDays, ratingCounts, upsidePct, yearChangePct } from './companies.ts';
+import { activeIn, changePct, lastDays, ratingCounts, yearChangePct } from './companies.ts';
+import { upsidePct } from './horizon.ts';
 
 const snap = (over: Partial<CompanySnapshot> = {}): CompanySnapshot => ({
 	ticker: 'A', currency: 'USD', price: 100, priceYearAgo: 80, asOf: '2026-12-03', marketCapUsdBn: 10, builtGw: 20, pipelineGw: 40, storageGwhPerYear: 0, plan: null,

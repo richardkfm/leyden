@@ -26,9 +26,11 @@ export async function sendLoginLink(email: string, link: string): Promise<void> 
 		to: email,
 		subject: 'Your Leyden sign-in link',
 		text: [
-			'Open this link to sign in to Leyden. It works once, for 15 minutes:',
+			'Open this link to sign in to Leyden. It works once, for 15 minutes, and only in the browser where you asked for it:',
 			'',
 			link,
+			'',
+			'If your mail app opens links in its own window, use "Open in browser" or copy the link into that browser.',
 			'',
 			'If you did not ask for it, ignore this email; nothing happens without the link.'
 		].join('\n')

@@ -8,8 +8,8 @@
 	import Sparkline from '#lib/components/Sparkline.svelte';
 	import { C, GROUP_COLORS } from '#lib/components/palette.ts';
 	import { GROUP_LABELS } from '#lib/domain/areas.ts';
-	import { HORIZON_LABELS, HORIZON_SHORT, horizonDefinition, upsidePct, yearChangePct } from '#lib/domain/companies.ts';
-	import { horizon } from '#lib/domain/lookthrough.ts';
+	import { yearChangePct } from '#lib/domain/companies.ts';
+	import { HORIZON_LABELS, HORIZON_SHORT, horizon, horizonDefinition, upsidePct } from '#lib/domain/horizon.ts';
 	import { money, signedPct } from '#lib/format.ts';
 
 	let { data } = $props();

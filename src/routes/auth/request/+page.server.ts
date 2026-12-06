@@ -13,7 +13,10 @@ export function load({ url, request }) {
 const REFUSED: Record<Exclude<RequestResult, 'sent'>, [number, string]> = {
 	invalid: [400, 'Enter a valid email address.'],
 	'limited-network': [429, 'Too many sign-in requests from this network. Try again in 15 minutes.'],
-	'limited-recent': [429, 'A link was sent to this address less than a minute ago. Check your inbox and spam folder, or ask again in a minute.'],
+	'limited-recent': [
+		429,
+		'A link was sent to this address less than a minute ago: check your inbox and spam folder. It works only in the browser you asked from. For a link that works in this browser, ask again in a minute.'
+	],
 	'limited-hour': [429, 'This address has had 10 sign-in links in the last hour. Try again later.']
 };
 

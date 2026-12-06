@@ -1,10 +1,9 @@
 // Refreshes data/*.csv from free, openly licensed sources. Run: npm run fetch-data
 // The app reads only the committed CSVs; it never calls these sources at runtime.
-import { writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { parseCsvObjects, toCsv } from '../src/lib/domain/csv.ts';
 import { fetchFunds } from './fetch-funds.ts';
-import { atLeast, getJson, getText } from './http.ts';
+import { atLeast, getJson, getText, writeAll } from './http.ts';
 
 const require = createRequire(import.meta.url);
 const countries = require('i18n-iso-countries');
@@ -79,6 +78,8 @@ export function readEmber(text: string) {
 }
 
 async function main() {
+	// Written together at the end, so a failed source leaves every file as it was.
+	const files: Record<string, string> = {};
 	const rows: (string | number)[][] = [];
 	const { names, demand, eu, emberWorld } = readEmber(await getText(EMBER_CSV));
 
@@ -111,10 +112,7 @@ async function main() {
 		add(iso3, iso3, 'demand', round((m[YEAR] / m[YEAR - 1] - 1) * 100, 2), '% a year', EMBER_SRC);
 	}
 	rows.sort((a, b) => String(a[2]).localeCompare(String(b[2])) || String(a[3]).localeCompare(String(b[3])));
-	writeFileSync(
-		'data/countries.csv',
-		toCsv(['iso3', 'iso_num', 'name', 'metric', 'year', 'value', 'unit', 'source_id'], rows)
-	);
+	files['data/countries.csv'] = toCsv(['iso3', 'iso_num', 'name', 'metric', 'year', 'value', 'unit', 'source_id'], rows);
 
 	// IRENA: world capacity by technology, 2015 to YEAR
 	const TECH: Record<string, string> = { 'Total Renewable': 'total', 'Solar energy': 'solar', 'Wind energy': 'wind', 'Renewable hydropower': 'hydro' };
@@ -164,18 +162,15 @@ async function main() {
 	const pop = wb[1]?.[0];
 	if (!pop?.value) throw new Error('World Bank population missing');
 	wrows.push(['population', Number(pop.date), pop.value, 'people', 'worldbank-pop']);
-	writeFileSync('data/world.csv', toCsv(['metric', 'year', 'value', 'unit', 'source_id'], wrows));
+	files['data/world.csv'] = toCsv(['metric', 'year', 'value', 'unit', 'source_id'], wrows);
 
 	// ECB reference rates via Frankfurter
 	const currencies = ['USD', 'DKK', 'CNY', 'HKD', 'INR', 'KRW'];
 	const fx = await getJson<{ date: string; rates: Record<string, number> }>(`https://api.frankfurter.dev/v1/latest?base=EUR&symbols=${currencies.join(',')}`);
 	const noRate = currencies.filter((c) => !(fx.rates?.[c] > 0));
 	if (noRate.length) throw new Error(`Frankfurter: no rate for ${noRate.join(' ')}`);
-	writeFileSync(
-		'data/fx.csv',
-		toCsv(['currency', 'per_eur', 'date', 'source_id'], [['EUR', 1, fx.date, 'ecb-fx'], ...Object.entries(fx.rates).map(([c, v]) => [c, v, fx.date, 'ecb-fx'])])
-	);
-	await fetchFunds();
+	files['data/fx.csv'] = toCsv(['currency', 'per_eur', 'date', 'source_id'], [['EUR', 1, fx.date, 'ecb-fx'], ...Object.entries(fx.rates).map(([c, v]) => [c, v, fx.date, 'ecb-fx'])]);
+	writeAll({ ...files, ...(await fetchFunds()) });
 	console.log(`countries.csv: ${rows.length} rows. No ISO numeric code, skipped: ${[...new Set(skipped)].join(' ') || 'none'}`);
 }
 
