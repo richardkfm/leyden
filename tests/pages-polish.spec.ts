@@ -372,6 +372,8 @@ test.describe('sources and methods', () => {
 		await page.goto('/ranking');
 		await expect(page.getByTestId('ranking-measure')).toContainText('Figures count as each company reports them');
 		await expect(page.getByTestId('ranking-measure')).not.toContainText('left out, and so are consolidated');
+		// A column, not a line across the whole page (D3-3).
+		expect((await page.getByTestId('ranking-measure').boundingBox())!.width).toBeLessThanOrEqual(720);
 		await page.getByTestId('ranking-measure').getByTestId('methods-link').click();
 		await expect(page).toHaveURL(/\/sources#methods-lookthrough$/);
 		await expect(page.getByRole('heading', { name: 'Look-through and ranking' })).toBeInViewport();

@@ -35,7 +35,7 @@
 		</div>
 	</div>
 	<MockBanner market={data.marketInfo} />
-	<p class="meta" data-testid="ranking-measure">
+	<p class="meta measure" data-testid="ranking-measure">
 		Ranks the clean capacity each euro owns through the companies held, by stake, so no one's wealth is visible. Only capacity
 		the companies own counts: makers' yearly shipments (solar modules, wind turbines) are a different measure and are left
 		out. Figures count as each company reports them; a tag on company pages and holding lines says when a figure is
@@ -155,6 +155,10 @@
 		justify-content: space-between;
 		align-items: flex-end;
 		gap: 8px;
+	}
+	/* A long explanation reads better in a column, as on /portfolio and /account. */
+	.measure {
+		max-width: 720px;
 	}
 	.you,
 	.join {
