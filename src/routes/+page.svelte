@@ -14,7 +14,7 @@
 	import { capacity } from '#lib/format.ts';
 	import { describeLens, domain, formatValue, legendEnds, LENS_KEYS, LENSES, lensOf, mix, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
 	import { own } from '#lib/own.ts';
-	import { sourceHref } from '#lib/sources.ts';
+	import { sourceById, sourceHref, sourceNumber } from '#lib/sources.ts';
 
 	let { data } = $props();
 
@@ -63,7 +63,8 @@
 
 	const lens = $derived(lensOf(lensKey));
 	const all = $derived(Object.values(data.countries));
-	const srcNum = (id: string) => data.sources.find((s) => s.id === id)?.n;
+	const srcNum = (id: string) => sourceNumber(data.sources, id);
+	const mapSource = $derived(sourceById(data.sources, 'natural-earth'));
 
 	const valuesFor = (key: LensKey) => all.flatMap((c) => (c.values[key] ? [c.values[key].value] : []));
 	// Layers with sourced data first; the ones without stay, muted and marked, after them.
@@ -117,7 +118,7 @@
 
 	const layerSources = $derived(
 		[...new Set(all.flatMap((c) => c.values[lensKey]?.sourceId ?? []))]
-			.flatMap((id) => data.sources.find((s) => s.id === id) ?? [])
+			.flatMap((id) => sourceById(data.sources, id) ?? [])
 	);
 	const builtTw = $derived(data.world.built.value.toFixed(2));
 	const targetTw = $derived(data.world.target.value);
@@ -149,7 +150,7 @@
 			<p class="caption js-only" aria-live="polite" data-testid="globe-caption">{country ? `${country.name} · ${describe(selected)}` : ''}</p>
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- sourceHref() resolves -->
 			<p class="fine note" data-testid="layer-source">
-				<span class="js-only">Drag to turn.</span> Map: <a href={sourceHref(srcNum('natural-earth'))}>Natural Earth [{srcNum('natural-earth')}]</a>.
+				<span class="js-only">Drag to turn.</span> {#if mapSource}Map: <a href={sourceHref(mapSource.n)}>{mapSource.publisher} [{mapSource.n}]</a>.{/if}
 				{#if layerSources.length}
 					Layer data: {#each layerSources as s, i (s.id)}{i ? ', ' : ''}<a href={sourceHref(s.n)}>{s.publisher} [{s.n}]</a>{/each}
 				{:else}
