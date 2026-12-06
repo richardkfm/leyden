@@ -7,10 +7,11 @@
 	import PriceChart from '#lib/components/PriceChart.svelte';
 	import SourceNote from '#lib/components/SourceNote.svelte';
 	import { C, GROUP_COLORS } from '#lib/components/palette.ts';
-	import { HORIZON_LABELS, horizonDefinition, lastDays, RANGES, type Range } from '#lib/domain/companies.ts';
-	import { GROUP_LABELS, REGION_LABELS } from '#lib/domain/areas.ts';
+	import { lastDays, RANGES, type Range } from '#lib/domain/companies.ts';
+	import { HORIZON_LABELS, horizon, horizonDefinition } from '#lib/domain/horizon.ts';
+	import { AREAS, GROUP_LABELS, REGION_LABELS, REGIONS } from '#lib/domain/areas.ts';
 	import { builtMetric, METRIC_TEXT } from '#lib/domain/capacity.ts';
-	import { AREAS, fundLookedThrough, horizon, REGIONS } from '#lib/domain/lookthrough.ts';
+	import { fundLookedThrough } from '#lib/domain/lookthrough.ts';
 	import { CAPACITY_METRICS } from '#lib/data.ts';
 	import { capacity, day, num, percents, usdBn } from '#lib/format.ts';
 
