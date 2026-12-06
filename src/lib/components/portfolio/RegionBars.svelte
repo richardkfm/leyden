@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { REGION_LABELS, REGIONS } from '#lib/domain/areas.ts';
-	import { share } from '#lib/format.ts';
+	import { percents } from '#lib/format.ts';
 	import type { RegionKey } from '#lib/market.ts';
 
 	let { regions, unsplit }: { regions: Record<RegionKey, number>; unsplit: number } = $props();
@@ -9,13 +9,15 @@
 		...REGIONS.map((r) => ({ key: r as string, name: REGION_LABELS[r], share: regions[r], unsplit: false })),
 		{ key: 'unsplit', name: 'Not split by country', share: unsplit, unsplit: true }
 	]);
+	// List-aware, so a small share with a visible bar does not read "0%".
+	const shown = $derived(percents(rows.map((r) => r.share)));
 	const max = $derived(Math.max(0, ...rows.map((r) => r.share)));
 </script>
 
 <ul data-testid="regions">
-	{#each rows as r (r.key)}
+	{#each rows as r, i (r.key)}
 		<li class:unsplit={r.unsplit} data-testid={r.unsplit ? 'region-unsplit' : undefined}>
-			<div class="row"><span>{r.name}</span><strong>{share(r.share)}</strong></div>
+			<div class="row"><span>{r.name}</span><strong>{shown[i]}</strong></div>
 			<div class="bar" style:width="{max ? (r.share / max) * 100 : 0}%"></div>
 		</li>
 	{/each}
