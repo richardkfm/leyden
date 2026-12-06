@@ -242,14 +242,19 @@ test.describe('company pages', () => {
 });
 
 test.describe('companies scatter', () => {
-	test('says how many companies it shows, labels the largest and uses a square-root axis (D-17)', async ({ page }) => {
+	test('says how many companies it shows, labels the largest by name without overlap and uses a square-root axis (D-17, D2-8)', async ({ page, isMobile }) => {
 		await page.goto('/companies');
 		await expect(page.getByTestId('scatter-count')).toHaveText(/^Shows \d+ of \d+ companies/);
-		await expect(page.getByTestId('scatter-label')).toHaveCount(4);
+		const labels = page.getByTestId('scatter-label');
+		await expect(labels.first()).toBeVisible();
+		expect(await labels.count()).toBeLessThanOrEqual(isMobile ? 2 : 4);
+		const boxes = await Promise.all((await labels.all()).map((l) => l.boundingBox()));
+		for (const [i, a] of boxes.entries())
+			for (const b of boxes.slice(i + 1)) expect(a!.x + a!.width <= b!.x || b!.x + b!.width <= a!.x || a!.y + a!.height <= b!.y || b!.y + b!.height <= a!.y).toBe(true);
 		await expect(page.getByTestId('scatter')).toContainText('square-root scale');
 		await page.goto(AV + '/companies');
 		await expect(page.getByTestId('scatter-count')).toHaveText(/^Shows 1 of \d+ companies: the rest have no analyst target or market value, no sourced pipeline, or build no pipeline of their own\.$/);
-		await expect(page.getByTestId('scatter-label')).toHaveText(['FSLR']);
+		await expect(labels).toHaveText(['First Solar']);
 	});
 });
 
