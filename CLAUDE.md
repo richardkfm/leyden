@@ -11,6 +11,9 @@ owner's OK. Decided: owned GW and makers' GW shipped a year are separate figures
 and never added; the ranking, the public entry and the per-person benchmark use
 owned capacity only. Items marked **(open)** await the owner's decision; do not
 settle them yourself:
+- **(open)** The pipeline figure adds owners' project pipelines to makers'
+  order backlogs where a maker reports one (First Solar's module backlog), the
+  same mix of kinds ruled out for owned and shipped capacity.
 - **(open)** Broad ETFs (MSCI World, All-World) and UCITS clean-energy ETFs are
   not looked through: no free, sourced holdings files found yet.
 - **(open)** Market data: Alpha Vantage free key is the first real provider
@@ -141,8 +144,8 @@ Rules that hold the design together:
    the day, the job most overdue for its refresh age first (weekly prices, then
    the overview: market value, analyst ratings, mean target); a failing symbol
    backs off from 1 hour, doubling, to 1 day. With a free key and 27 symbols,
-   prices refresh about every 30 hours and overviews about every 10 days (longer
-   while a fresh cache fills); 40+ calls a day keep prices under a day old.
+   prices refresh about every 30 hours and overviews about every 10 days (prices
+   up to about 3 days old while a fresh cache fills); 40+ calls a day keep prices under a day old.
    `covers(company)` says whether a provider has the listing at all; Alpha
    Vantage covers US listings, Xetra, Shanghai, Shenzhen and India (BSE), others
    show "No data". It has no target range and no 2030 projections, so the
@@ -322,7 +325,7 @@ Environment (declared in `src/env.ts`, read from `$app/env/private`):
 | `MARKET_PROVIDER` | `mock` (default) or `alphavantage` |
 | `ALPHAVANTAGE_API_KEY` | key for `alphavantage`; set by the instance's maintainer in `.env`, never in the UI. Free key at alphavantage.co. Without it the provider reads the cache only and logs one error at start |
 | `ALPHAVANTAGE_DAILY_CALLS` | calls a day (default 25, the free limit; 0 reads the cache only, used by the e2e server) |
-| `MARKET_CACHE_FILE` | market data cache, default `.cache/market.json`; the `marketcache` volume in compose. A fresh cache fills within about a day and a half for prices and two weeks for overviews on a free key |
+| `MARKET_CACHE_FILE` | market data cache, default `.cache/market.json`; the `marketcache` volume in compose. A fresh cache fills within about three days for prices and two weeks for overviews on a free key |
 | `ADDRESS_HEADER`, `XFF_DEPTH` | behind a reverse proxy: `X-Forwarded-For` and the number of proxies, so rate limits see the client's address instead of the proxy's (adapter-node options; commented out in `compose.yaml`). Set them only when the app is reachable through the proxy alone |
 | `POSTGRES_PASSWORD` | compose only; defaults to `leyden`. Set it (e.g. in `.env`, URL-safe characters) before the first start on a real server |
 
