@@ -1,6 +1,6 @@
 // Turns sourced company figures (data/company-capacity.csv) and fund holdings files into the figures
 // look-through uses. Pure, so the rule of which figure counts for which kind of company lives in one place.
-import type { Basis, CapacityFigure, CapacityMetric, Company, Dataset, FundData, Group } from '../data.ts';
+import { BASES, CAPACITY_METRICS, type Basis, type CapacityFigure, type CapacityMetric, type Company, type Dataset, type FundData, type Group } from '../data.ts';
 import type { FundLookThrough, RegionKey } from '../market.ts';
 import { AREAS, REGIONS, regionOf, type Area } from './areas.ts';
 
@@ -67,11 +67,60 @@ export function basisLabel(basis: Basis | null | undefined, explain = false): st
 	return explain && basis === 'consolidated' ? "consolidated, includes partners' shares" : BASIS_TAG[basis];
 }
 
+/** Bases of a company's figures that state one, by metric. */
+export type Bases = Partial<Record<CapacityMetric, Basis>>;
+/** Amounts by metric, e.g. a holding's watts or a company's figures. */
+export type MetricAmounts = Partial<Record<CapacityMetric, number>>;
+/** The part of each amount that comes from figures stating a basis, by metric and basis. */
+export type BasisAmounts = Partial<Record<CapacityMetric, Partial<Record<Basis, number>>>>;
+
+/** A company's figures that state a basis, by metric. */
+export function companyBases(figs: Partial<Record<CapacityMetric, CapacityFigure>>): Bases {
+	const out: Bases = {};
+	for (const [m, f] of Object.entries(figs) as [CapacityMetric, CapacityFigure][]) if (f.basis) out[m] = f.basis;
+	return out;
+}
+
 /** Each company's figures that state a basis, by ticker and metric, so holding lines can tag them. */
-export function figureBases(capacity: Dataset['capacity']): Record<string, Partial<Record<CapacityMetric, Basis>>> {
-	const out: Record<string, Partial<Record<CapacityMetric, Basis>>> = {};
-	for (const [ticker, figs] of Object.entries(capacity))
-		for (const [m, f] of Object.entries(figs) as [CapacityMetric, CapacityFigure][]) if (f.basis) (out[ticker] ??= {})[m] = f.basis;
+export function figureBases(capacity: Dataset['capacity']): Record<string, Bases> {
+	const out: Record<string, Bases> = {};
+	for (const [ticker, figs] of Object.entries(capacity)) {
+		const b = companyBases(figs);
+		if (Object.keys(b).length) out[ticker] = b;
+	}
+	return out;
+}
+
+/** Amounts that each come wholly from one figure, tagged with that figure's basis. */
+export function basisAmounts(amounts: MetricAmounts, bases: Bases | undefined): BasisAmounts {
+	const out: BasisAmounts = {};
+	for (const [m, b] of Object.entries(bases ?? {}) as [CapacityMetric, Basis][]) {
+		const v = amounts[m] ?? 0;
+		if (v > 0) out[m] = { [b]: v };
+	}
+	return out;
+}
+
+/**
+ * The basis tags of the amounts shown (above 0), by metric, e.g. "pro rata", or "partly pro rata" when only part of
+ * the amount comes from figures of that basis (a fund's holdings). The first consolidated tag says what it means.
+ */
+export function basisTags(shown: MetricAmounts, parts: BasisAmounts | undefined): Partial<Record<CapacityMetric, string>> {
+	const out: Partial<Record<CapacityMetric, string>> = {};
+	let explained = false;
+	for (const m of Object.keys(CAPACITY_METRICS) as CapacityMetric[]) {
+		const total = shown[m] ?? 0;
+		if (!(total > 0)) continue;
+		const tags = BASES.flatMap((b) => {
+			const v = parts?.[m]?.[b] ?? 0;
+			if (!(v > 0)) return [];
+			const text = basisLabel(b, !explained);
+			explained ||= b === 'consolidated';
+			// Rounding in a sum of parts is not a part left out.
+			return [(v < total * (1 - 1e-9) ? 'partly ' : '') + text];
+		});
+		if (tags.length) out[m] = tags.join('; ');
+	}
 	return out;
 }
 

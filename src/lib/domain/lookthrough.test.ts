@@ -137,7 +137,7 @@ describe('figure bases', () => {
 		expect(r.ownedW).toBeCloseTo(2500);
 		expect(r.wattsPer1000Eur).toBeCloseTo(2500);
 		expect(r.pipelineW).toBeCloseTo(5000);
-		expect(r.perHolding[0]).toMatchObject({ reason: null, basis: { owned_gw: 'consolidated' } });
+		expect(r.perHolding[0]).toMatchObject({ reason: null, bases: { owned_gw: { consolidated: r.ownedW } } });
 		expect(sp(holdingLine(r.perHolding[0]))).toBe("2.50 kW owned (consolidated, includes partners' shares) · 5.00 kW pipeline");
 	});
 	it('give the same watts with or without bases', () => {
@@ -150,7 +150,7 @@ describe('figure bases', () => {
 	it("count a fund's consolidated holdings, untagged on the fund's line", () => {
 		const r = lookThrough([{ ticker: 'F', amount: 1000 }], 'EUR', companies, snaps, perEur, { basis });
 		expect(r.ownedW).toBeCloseTo(1250);
-		expect(r.perHolding[0].basis).toBeUndefined();
+		expect(r.perHolding[0].bases).toBeUndefined();
 	});
 	it('tag pro-rata figures', () => {
 		const r = lookThrough([{ ticker: 'N', amount: 1000 }], 'EUR', companies, { N: snap('N') }, perEur, { basis });
@@ -172,13 +172,13 @@ describe('holdingLine', () => {
 		expect(holdingLine({ kind: 'company', reason: 'no-figure', ...z })).toBe('0 W: no sourced capacity figure');
 	});
 	it('tags figures with their basis, saying what consolidated means at its first tag only', () => {
-		expect(sp(holdingLine({ kind: 'company', reason: null, ...z, storageWhPerYear: 30, basis: { storage_gwh_per_year: 'lower_bound' } }))).toBe('30 Wh storage a year (lower bound)');
-		const both = { owned_gw: 'consolidated', pipeline_gw: 'consolidated' } as const;
-		expect(sp(holdingLine({ kind: 'company', reason: null, ...z, ownedW: 420, pipelineW: 1100, basis: both }))).toBe(
+		expect(sp(holdingLine({ kind: 'company', reason: null, ...z, storageWhPerYear: 30, bases: { storage_gwh_per_year: { lower_bound: 30 } } }))).toBe('30 Wh storage a year (lower bound)');
+		const both = { owned_gw: { consolidated: 420 }, pipeline_gw: { consolidated: 1100 } };
+		expect(sp(holdingLine({ kind: 'company', reason: null, ...z, ownedW: 420, pipelineW: 1100, bases: both }))).toBe(
 			"420 W owned (consolidated, includes partners' shares) · 1.10 kW pipeline (consolidated)"
 		);
 		// A tag only follows a figure the holding adds.
-		expect(sp(holdingLine({ kind: 'company', reason: null, ...z, pipelineW: 1100, basis: { owned_gw: 'consolidated' } }))).toBe('1.10 kW pipeline');
+		expect(sp(holdingLine({ kind: 'company', reason: null, ...z, pipelineW: 1100, bases: { owned_gw: { consolidated: 5 } } }))).toBe('1.10 kW pipeline');
 	});
 });
 

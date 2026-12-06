@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CapacityFigure, Company, FundData } from '../data.ts';
-import { basisLabel, builtKind, builtMetric, companyCapacity, figureBases, fundLookThrough, headlineMetric, METRIC_TEXT } from './capacity.ts';
+import { basisAmounts, basisLabel, basisTags, builtKind, builtMetric, companyCapacity, figureBases, fundLookThrough, headlineMetric, METRIC_TEXT } from './capacity.ts';
 
 const co = (ticker: string, group: Company['group']): Company => ({ ticker, name: ticker, exchange: 'X', currency: 'USD', group, role: '', countries: ['840'], sourceId: 's' });
 const fig = (value: number, sourceId = 'r'): CapacityFigure => ({ value, asOf: '2025-12-31', sourceId, basis: null, note: '' });
@@ -59,6 +59,21 @@ describe('bases', () => {
 	it('say what consolidated means where asked to explain, and only for consolidated', () => {
 		expect(basisLabel('consolidated', true)).toBe("consolidated, includes partners' shares");
 		expect(basisLabel('pro_rata', true)).toBe('pro rata');
+	});
+	it('tag the amounts shown, explaining consolidated at its first tag only', () => {
+		const bases = { owned_gw: 'consolidated', pipeline_gw: 'consolidated', storage_gwh_per_year: 'lower_bound' } as const;
+		const shown = { owned_gw: 9, pipeline_gw: 2, storage_gwh_per_year: 0 };
+		expect(basisAmounts(shown, bases)).toEqual({ owned_gw: { consolidated: 9 }, pipeline_gw: { consolidated: 2 } });
+		expect(basisTags(shown, basisAmounts(shown, bases))).toEqual({ owned_gw: "consolidated, includes partners' shares", pipeline_gw: 'consolidated' });
+		// Nothing shown, nothing tagged; a figure without a basis has no tag.
+		expect(basisTags({ owned_gw: 0, pipeline_gw: 2 }, basisAmounts({ owned_gw: 0, pipeline_gw: 2 }, { owned_gw: 'consolidated' }))).toEqual({});
+	});
+	it('say "partly" when only part of an amount comes from figures of that basis', () => {
+		const parts = { owned_gw: { consolidated: 3, pro_rata: 1 }, pipeline_gw: { pro_rata: 2 } };
+		expect(basisTags({ owned_gw: 10, pipeline_gw: 2 }, parts)).toEqual({
+			owned_gw: "partly consolidated, includes partners' shares; partly pro rata",
+			pipeline_gw: 'pro rata'
+		});
 	});
 	it('do not change the figure companyCapacity counts', () => {
 		const owned = { ...fig(30), basis: 'consolidated' as const };

@@ -1,10 +1,10 @@
 // Look-through watts: a holder's share of the clean capacity the companies they hold own, ship and plan.
 // Pure functions, used in the browser (signed-out portfolios) and on the server (ranking).
-import type { Basis, CapacityMetric, Company } from '../data.ts';
+import type { CapacityMetric, Company } from '../data.ts';
 import type { CompanySnapshot, FundLookThrough, RegionKey } from '../market.ts';
 import { own } from '../own.ts';
 import { AREAS, REGIONS, type Area } from './areas.ts';
-import { basisLabel, builtKind } from './capacity.ts';
+import { basisAmounts, basisTags, builtKind, type Bases, type BasisAmounts, type MetricAmounts } from './capacity.ts';
 import { horizon, type Horizon } from './horizon.ts';
 import { energy, power } from '../format.ts';
 
@@ -55,15 +55,12 @@ export interface Contribution {
  */
 export type ZeroReason = 'not-in-list' | 'exchange-not-covered' | 'no-market-data' | 'no-market-value' | 'no-figure' | 'not-applicable' | 'fund-none';
 
-/** Bases of a company's figures that state one, by metric (capacity.ts figureBases). */
-export type Bases = Partial<Record<CapacityMetric, Basis>>;
-
 export interface HoldingLook extends Contribution {
 	kind: 'company' | 'fund' | 'other';
 	/** Why the holding adds nothing; null when it adds something. */
 	reason: ZeroReason | null;
-	/** A company's figures that state a basis, so its line can tag them; absent when none does. */
-	basis?: Bases;
+	/** The part of its watts that comes from figures stating a basis, so its line can tag them; absent when none. */
+	bases?: BasisAmounts;
 }
 
 export interface LookThrough extends Contribution {
@@ -123,6 +120,13 @@ export function fundLookedThrough(fund: Pick<FundLookThrough, 'holdings'>, snaps
 const zeros = <K extends string>(keys: readonly K[]) => Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>;
 const zero = (): Contribution => ({ ownedW: 0, shippedWPerYear: 0, pipelineW: 0, storageWhPerYear: 0 });
 const adds = (c: Contribution) => c.ownedW > 0 || c.shippedWPerYear > 0 || c.pipelineW > 0 || c.storageWhPerYear > 0;
+/** A contribution by the metric of the figure each part comes from. */
+const byMetric = (c: Contribution): MetricAmounts => ({
+	owned_gw: c.ownedW,
+	shipped_gw_per_year: c.shippedWPerYear,
+	pipeline_gw: c.pipelineW,
+	storage_gwh_per_year: c.storageWhPerYear
+});
 
 /** A stake of `amountUsd` in one company. Without a market value the stake is unknown and adds nothing. */
 function stakeIn(c: Company, s: CompanySnapshot, amountUsd: number, into: Contribution): void {
@@ -232,8 +236,8 @@ export function lookThrough(
 		res.shippedWPerYear += mine.shippedWPerYear;
 		res.pipelineW += mine.pipelineW;
 		res.storageWhPerYear += mine.storageWhPerYear;
-		const basis = c.group === 'fund' ? undefined : own(bases, c.ticker);
-		res.perHolding.push({ kind: c.group === 'fund' ? 'fund' : 'company', reason, ...mine, ...(basis && { basis }) });
+		const tagged = c.group === 'fund' ? {} : basisAmounts(byMetric(mine), own(bases, c.ticker));
+		res.perHolding.push({ kind: c.group === 'fund' ? 'fund' : 'company', reason, ...mine, ...(Object.keys(tagged).length && { bases: tagged }) });
 	}
 	if (res.transition > 0) {
 		for (const r of REGIONS) res.regions[r] = regionAmt[r] / res.transition;
@@ -262,14 +266,8 @@ export function holdingLine(h: HoldingLook, exchange = ''): string {
 		};
 		return '0 W: ' + why[h.reason];
 	}
-	let explained = false;
-	const tag = (m: CapacityMetric) => {
-		const b = h.basis?.[m];
-		if (!b) return '';
-		const text = basisLabel(b, !explained);
-		explained ||= b === 'consolidated';
-		return ` (${text})`;
-	};
+	const tags = basisTags(byMetric(h), h.bases);
+	const tag = (m: CapacityMetric) => (tags[m] ? ` (${tags[m]})` : '');
 	const parts = [
 		h.ownedW > 0 && `${power(h.ownedW)} owned${tag('owned_gw')}`,
 		h.shippedWPerYear > 0 && `${power(h.shippedWPerYear)} shipped a year${tag('shipped_gw_per_year')}`,
