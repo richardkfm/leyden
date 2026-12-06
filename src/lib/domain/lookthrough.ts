@@ -93,8 +93,11 @@ export interface LookThrough extends Contribution {
 	funds: { ticker: string; coverage: number }[];
 	/** One entry per holding, in the order given. */
 	perHolding: HoldingLook[];
-	/** Listed holdings the provider gives no market value for: they add no watts but count in the transition. */
-	noMarketValue: { count: number; amount: number };
+	/**
+	 * Listed holdings the provider gives no market value for: they add no watts but count in the transition. Of them,
+	 * `uncovered` are on exchanges the provider does not cover at all (named in `exchanges`); the rest may get one later.
+	 */
+	noMarketValue: { count: number; amount: number; uncovered: { count: number; amount: number; exchanges: string[] } };
 }
 
 export interface LookThroughOptions {
@@ -172,7 +175,7 @@ export function lookThrough(
 		wattsPer1000Eur: 0,
 		funds: [],
 		perHolding: [],
-		noMarketValue: { count: 0, amount: 0 }
+		noMarketValue: { count: 0, amount: 0, uncovered: { count: 0, amount: 0, exchanges: [] } }
 	};
 	const regionAmt = zeros(REGIONS);
 	let unsplitAmt = 0;
@@ -236,6 +239,12 @@ export function lookThrough(
 		if (reason === 'exchange-not-covered' || reason === 'no-market-data' || reason === 'no-market-value') {
 			res.noMarketValue.count++;
 			res.noMarketValue.amount += amount;
+		}
+		if (reason === 'exchange-not-covered') {
+			const u = res.noMarketValue.uncovered;
+			u.count++;
+			u.amount += amount;
+			if (!u.exchanges.includes(c.exchange)) u.exchanges.push(c.exchange);
 		}
 		res.ownedW += mine.ownedW;
 		res.shippedWPerYear += mine.shippedWPerYear;

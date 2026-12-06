@@ -23,7 +23,7 @@ describe('toPublicEntry', () => {
 		byHorizon: { quick: 1, long: 2, steady: 3, other: 23456.78 },
 		wattsPer1000Eur: 812.6,
 		perHolding: [{ kind: 'company', reason: null, ownedW: 98765.4, shippedWPerYear: 4321, pipelineW: 5, storageWhPerYear: 6 }],
-		noMarketValue: { count: 1, amount: 4242.42 },
+		noMarketValue: { count: 1, amount: 4242.42, uncovered: { count: 1, amount: 4242.42, exchanges: ['Copenhagen'] } },
 		unsplit: 0.1
 	};
 	const portfolio = { currency: 'USD', holdings: [{ ticker: 'NEE', amount: 123456.78 }] };

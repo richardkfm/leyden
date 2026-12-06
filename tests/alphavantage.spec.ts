@@ -70,6 +70,7 @@ test('portfolio: listings without market data stay in the transition, with the r
 	await expect(row('First Solar').getByTestId('holding-watts')).toHaveText(/shipped a year/);
 	await expect(page.getByTestId('transition-share')).toHaveText('100%');
 	await expect(page.getByTestId('no-market-value')).toContainText('3 holdings (€3,000) have no market value');
+	await expect(page.getByTestId('no-market-value')).toContainText('1 (€1,000) is on an exchange the provider does not cover (Copenhagen), 2 may get one later');
 	// First Solar is a maker: its shipments are shown apart and never counted as owned.
 	await expect(page.getByTestId('owned-w')).toHaveText('0 W');
 	await expect(page.getByTestId('shipped-w')).not.toHaveText('0 W a year');

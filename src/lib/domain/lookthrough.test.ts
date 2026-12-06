@@ -95,7 +95,7 @@ describe('listed holdings without market data', () => {
 		expect(r.byArea).toEqual({ own: 1500, grid: 250, sol: 250, win: 0, sto: 0 });
 		expect(r.regions.EU).toBeCloseTo(0.25);
 		expect(r.perHolding.map((p) => p.reason)).toEqual([null, 'no-market-value', 'no-market-data', 'exchange-not-covered']);
-		expect(r.noMarketValue).toEqual({ count: 3, amount: 1000 });
+		expect(r.noMarketValue).toEqual({ count: 3, amount: 1000, uncovered: { count: 1, amount: 250, exchanges: ['X'] } });
 		// Without a snapshot there is no analyst cover: "Neither", not "Not in Leyden's list".
 		expect(r.byHorizon).toEqual({ quick: 0, long: 0, steady: 2000, other: 0 });
 		expect(r.ownedW).toBeCloseTo(2500);

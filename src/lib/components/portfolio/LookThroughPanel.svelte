@@ -27,6 +27,16 @@
 
 	// Owned capacity only: makers' yearly shipments are a flow, not a share of what stands.
 	const ofBenchmark = $derived(benchmark ? lt.ownedW / benchmark.w : 0);
+
+	// Holdings without a market value: those on exchanges the provider never covers are told apart from those that may
+	// get one later.
+	const noValue = $derived.by(() => {
+		const { count, amount, uncovered: u } = lt.noMarketValue;
+		const one = count === 1, later = count - u.count;
+		const where = `on ${u.count === 1 ? 'an exchange' : 'exchanges'} the provider does not cover (${u.exchanges.join(', ')})`;
+		const split = !u.count ? '' : !later ? `: ${one ? 'it is' : 'they are'} ${where}` : `: ${u.count} (${money(u.amount, currency, true)}) ${u.count === 1 ? 'is' : 'are'} ${where}, ${later} may get one later`;
+		return `${nHoldings(count)} (${money(amount, currency, true)}) ${one ? 'has' : 'have'} no market value from the market data provider, so ${one ? 'it adds' : 'they add'} no watts${split}. ${one ? 'It' : 'They'} still ${one ? 'counts' : 'count'} in your transition share, mix and regions.`;
+	});
 </script>
 
 <div class="panel" data-testid="lookthrough">
@@ -54,11 +64,7 @@
 			</p>
 		</div>
 		{#if lt.noMarketValue.count}
-			<p class="meta warn" data-testid="no-market-value">
-				{nHoldings(lt.noMarketValue.count)} ({money(lt.noMarketValue.amount, currency, true)}) {lt.noMarketValue.count === 1 ? 'has' : 'have'}
-				no market value from the market data provider, so {lt.noMarketValue.count === 1 ? 'it adds' : 'they add'} no watts. They still
-				count in your transition share, mix and regions.
-			</p>
+			<p class="meta warn" data-testid="no-market-value">{noValue}</p>
 		{/if}
 		<div class="bench">
 			{#if benchmark}
