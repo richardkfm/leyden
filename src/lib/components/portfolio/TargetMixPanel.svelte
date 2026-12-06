@@ -1,9 +1,8 @@
 <script lang="ts">
 	import { GROUP_COLORS } from '#lib/components/palette.ts';
-	import { GROUP_LABELS } from '#lib/domain/areas.ts';
-	import type { Area } from '#lib/domain/areas.ts';
+	import { GROUP_LABELS, type Area } from '#lib/domain/areas.ts';
 	import type { Currency } from '#lib/domain/lookthrough.ts';
-	import type { MixRow } from '#lib/domain/targetmix.ts';
+	import { STARTING_TARGETS, type MixRow } from '#lib/domain/targetmix.ts';
 	import { money } from '#lib/format.ts';
 
 	let {
@@ -53,7 +52,7 @@
 	<p class="meta">
 		Bars show where you are. {#if own}The line marks the target you set; amounts compare your mix with it,
 			<strong class="strong" data-testid="by-area">by area, not by stock</strong>.{:else}The lines mark equal starting values
-			(20% each), not a recommendation. Set your own targets with − and + to compare your mix with them,
+			({STARTING_TARGETS.sol}% each), not a recommendation. Set your own targets with − and + to compare your mix with them,
 			<strong class="strong" data-testid="by-area">by area, not by stock</strong>.{/if} This counts only the part of your portfolio in
 		companies and funds on Leyden's list.
 	</p>
