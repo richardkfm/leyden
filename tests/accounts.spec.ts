@@ -49,6 +49,8 @@ async function rename(page: Page, handle: string) {
 }
 
 const PORTFOLIO = {
+	// The format version every saved copy carries (src/lib/portfolio.ts).
+	v: 2,
 	currency: 'EUR',
 	holdings: [
 		{ ticker: 'NEE', amount: 73_219.37 },

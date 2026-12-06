@@ -4,6 +4,8 @@ import type { CompanySnapshot } from '../market.ts';
 import { convert, fundLookedThrough, holdingLine, horizon, lookThrough, perPersonW, regionOf } from './lookthrough.ts';
 
 const perEur = { EUR: 1, USD: 1.25 };
+// format.ts joins numbers and units with a no-break space.
+const sp = (s: string) => s.replace(/\u00a0/g, ' ');
 const co = (ticker: string, group: Company['group'], countries: string[]): Company => ({ ticker, name: ticker, exchange: 'X', currency: 'USD', group, role: '', countries, sourceId: 's' });
 const snap = (ticker: string, over: Partial<CompanySnapshot> = {}): CompanySnapshot => ({
 	ticker, currency: 'USD', price: 100, priceYearAgo: 90, asOf: '2026-12-03', marketCapUsdBn: 10, builtGw: 20, pipelineGw: 40, storageGwhPerYear: 0, plan: null,
@@ -148,14 +150,13 @@ describe('consolidated figures', () => {
 	it('count pro-rata figures', () => {
 		const r = lookThrough([{ ticker: 'N', amount: 1000 }], 'EUR', companies, { N: snap('N') }, perEur, { basis });
 		expect(r.ownedW).toBeCloseTo(2500);
-		expect(holdingLine(r.perHolding[0])).toBe('2.50 kW owned (pro rata) · 5.00 kW pipeline (pro rata)');
+		expect(sp(holdingLine(r.perHolding[0]))).toBe('2.50 kW owned (pro rata) · 5.00 kW pipeline (pro rata)');
 	});
 });
 
 describe('holdingLine', () => {
 	const z = { ownedW: 0, shippedWPerYear: 0, pipelineW: 0, storageWhPerYear: 0 };
 	it('names what a holding adds, owned and shipped apart', () => {
-		const sp = (s: string) => s.replace(/\u00a0/g, ' ');
 		expect(sp(holdingLine({ kind: 'company', reason: null, ...z, ownedW: 420, pipelineW: 1100 }))).toBe('420 W owned · 1.10 kW pipeline');
 		expect(sp(holdingLine({ kind: 'company', reason: null, ...z, shippedWPerYear: 2500, storageWhPerYear: 30 }))).toBe('2.50 kW shipped a year · 30 Wh storage a year');
 		expect(sp(holdingLine({ kind: 'company', reason: null, ...z }))).toBe('0 W');
@@ -167,8 +168,8 @@ describe('holdingLine', () => {
 		expect(holdingLine({ kind: 'company', reason: 'consolidated', ...z })).toBe("0 W: consolidated figure, includes partners' shares; not counted");
 	});
 	it('tags figures with their basis and names consolidated owned capacity as not counted', () => {
-		expect(holdingLine({ kind: 'company', reason: null, ...z, storageWhPerYear: 30, basis: { storage_gwh_per_year: 'lower_bound' } })).toBe('30 Wh storage a year (lower bound)');
-		expect(holdingLine({ kind: 'company', reason: null, ...z, pipelineW: 1100, basis: { owned_gw: 'consolidated' } })).toBe(
+		expect(sp(holdingLine({ kind: 'company', reason: null, ...z, storageWhPerYear: 30, basis: { storage_gwh_per_year: 'lower_bound' } }))).toBe('30 Wh storage a year (lower bound)');
+		expect(sp(holdingLine({ kind: 'company', reason: null, ...z, pipelineW: 1100, basis: { owned_gw: 'consolidated' } }))).toBe(
 			"1.10 kW pipeline · owned: consolidated figure, includes partners' shares; not counted"
 		);
 	});
