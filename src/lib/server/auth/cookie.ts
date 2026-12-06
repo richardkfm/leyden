@@ -19,25 +19,17 @@ function options() {
 	};
 }
 
-/**
- * This browser's session secret. `legacy`: it came under the name from before the prefix; only a session issued
- * back then is accepted under it (sessionUser), and the hook then moves it to the prefixed name.
- */
-export function sessionSecret(cookies: Cookies): { secret: string | undefined; legacy: boolean } {
-	const secret = cookies.get(named(SESSION_COOKIE));
-	if (secret || !prefixed()) return { secret, legacy: false };
-	const old = cookies.get(SESSION_COOKIE);
-	return { secret: old, legacy: old !== undefined };
+/** This browser's session secret. In production a cookie under the plain name is ignored: it could have been planted. */
+export function sessionSecret(cookies: Cookies): string | undefined {
+	return cookies.get(named(SESSION_COOKIE));
 }
 
 export function setSessionCookie(cookies: Cookies, secret: string): void {
 	cookies.set(named(SESSION_COOKIE), secret, { ...options(), maxAge: SESSION_TTL_MS / 1000 });
-	if (prefixed()) cookies.delete(SESSION_COOKIE, options());
 }
 
 export function clearSessionCookie(cookies: Cookies): void {
 	cookies.delete(named(SESSION_COOKIE), options());
-	if (prefixed()) cookies.delete(SESSION_COOKIE, options());
 }
 
 /** The sign-in nonce this browser has, if any. */

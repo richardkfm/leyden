@@ -36,7 +36,7 @@ export const actions = {
 		try {
 			result = await consumeLoginToken(form.get('token'), currentSignInNonce(cookies));
 			// A new sign-in replaces the session this browser had, so the old id stops working.
-			if (typeof result !== 'string') await endSession(sessionSecret(cookies).secret);
+			if (typeof result !== 'string') await endSession(sessionSecret(cookies));
 		} catch (e) {
 			logError('[auth] sign-in failed', e);
 			return fail(503, { refused: 'unavailable' as const });

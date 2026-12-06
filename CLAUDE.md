@@ -325,10 +325,7 @@ Work one phase at a time. Stop at the end of each phase for the owner's OK.
   deletes all of the user's sessions.
 - Cookies (`auth/cookie.ts`): in production `__Host-leyden_session` and
   `__Host-leyden_signin` (Secure, path `/`); dev and test use the plain names
-  without Secure. Sessions issued before the prefix (`sessions.legacy_cookie`)
-  are still accepted under the old name and moved to the new one; that column
-  and its code can be dropped about 30 days (the session lifetime) after every
-  instance has upgraded.
+  without Secure. In production a cookie under a plain name is ignored.
 - Database down: `/ranking` shows "Ranking unavailable" (503), `/api/ranking`
   answers 503, sign-in shows a friendly error; a signed-in user keeps the
   cookie, `locals.accountUnreachable` is set, the header says "Account" and

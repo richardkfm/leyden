@@ -38,27 +38,19 @@ describe('cookies in production', () => {
 			expect(opts).toMatchObject({ path: '/', secure: true, httpOnly: true, sameSite: 'lax' });
 			expect(opts).not.toHaveProperty('domain');
 		}
-		expect(sessionSecret(j.cookies)).toEqual({ secret: SECRET, legacy: false });
+		expect(sessionSecret(j.cookies)).toBe(SECRET);
 		expect(currentSignInNonce(j.cookies)).toMatch(/^[\w-]{43}$/);
 	});
 
-	it('read a session from before the prefix as legacy, and move it on the next set', () => {
-		const j = jar({ leyden_session: SECRET });
-		expect(sessionSecret(j.cookies)).toEqual({ secret: SECRET, legacy: true });
-		setSessionCookie(j.cookies, SECRET);
-		expect(j.deleted).toEqual(['leyden_session']);
-		expect(sessionSecret(j.cookies)).toEqual({ secret: SECRET, legacy: false });
+	it('ignore a session under the plain name: it could have been planted', () => {
+		expect(sessionSecret(jar({ leyden_session: SECRET }).cookies)).toBeUndefined();
+		expect(sessionSecret(jar({ '__Host-leyden_session': SECRET, leyden_session: 'b'.repeat(43) }).cookies)).toBe(SECRET);
 	});
 
-	it('prefer the prefixed session over an old one', () => {
-		const j = jar({ '__Host-leyden_session': SECRET, leyden_session: 'b'.repeat(43) });
-		expect(sessionSecret(j.cookies)).toEqual({ secret: SECRET, legacy: false });
-	});
-
-	it('clearing removes both names', () => {
+	it('clearing removes the prefixed name only', () => {
 		const j = jar({ '__Host-leyden_session': SECRET, leyden_session: SECRET });
 		clearSessionCookie(j.cookies);
-		expect(j.deleted).toEqual(['__Host-leyden_session', 'leyden_session']);
+		expect(j.deleted).toEqual(['__Host-leyden_session']);
 	});
 
 	it('ignore the old sign-in nonce: it could have been planted', () => {
@@ -71,7 +63,7 @@ describe('cookies in dev and test', () => {
 
 	it('keep the plain names, without Secure', () => {
 		const j = jar({ leyden_session: SECRET });
-		expect(sessionSecret(j.cookies)).toEqual({ secret: SECRET, legacy: false });
+		expect(sessionSecret(j.cookies)).toBe(SECRET);
 		setSessionCookie(j.cookies, SECRET);
 		clearSessionCookie(j.cookies);
 		expect(j.set).toEqual([{ name: 'leyden_session', opts: expect.objectContaining({ secure: false, path: '/' }) }]);

@@ -7,7 +7,7 @@ import { logError } from '#lib/server/errorlog.ts';
 
 export async function POST({ cookies, request, url }) {
 	try {
-		if (accountsEnabled) await endSession(sessionSecret(cookies).secret);
+		if (accountsEnabled) await endSession(sessionSecret(cookies));
 	} catch (e) {
 		// The cookie goes anyway: the session row expires on its own, and "Sign out everywhere" ends it sooner.
 		logError('[auth] ending a session failed', e);
