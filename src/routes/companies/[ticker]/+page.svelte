@@ -10,7 +10,7 @@
 	import { lastDays, RANGES, type Range } from '#lib/domain/companies.ts';
 	import { HORIZON_LABELS, horizon, horizonDefinition } from '#lib/domain/horizon.ts';
 	import { AREAS, GROUP_LABELS, REGION_LABELS, REGIONS } from '#lib/domain/areas.ts';
-	import { builtMetric, METRIC_TEXT } from '#lib/domain/capacity.ts';
+	import { basisLabel, builtMetric, leftOut, METRIC_TEXT } from '#lib/domain/capacity.ts';
 	import { fundLookedThrough } from '#lib/domain/lookthrough.ts';
 	import { CAPACITY_METRICS } from '#lib/data.ts';
 	import { capacity, day, num, percents, usdBn } from '#lib/format.ts';
@@ -142,8 +142,16 @@
 						{#each CAP_ROWS as r (r.key)}
 							<!-- Zero means the figure does not apply (a storage maker builds no capacity of its own), so it is left out. -->
 							{@const v = cap[r.key]}
-							<!-- The figure's basis (consolidated, pro rata, lower bound) belongs after the value, from the capacity basis helper. -->
-							{#if v !== 0}<div><dt>{r.label}</dt><dd class:none={v === null}>{v === null ? 'No data' : capacity(v, r.unit)}</dd></div>{/if}
+							<!-- The basis the report states (consolidated, pro rata, lower bound); consolidated owned capacity is not counted. -->
+							{@const b = v === null ? null : (data.figures[r.metric]?.basis ?? null)}
+							{#if v !== 0}<div>
+									<dt>{r.label}</dt>
+									<dd class:none={v === null}>
+										{v === null ? 'No data' : capacity(v, r.unit)}{#if b}<span class="basis" data-testid="capacity-basis">
+												({basisLabel(b)}{leftOut(r.metric, b) ? ', not counted in look-through' : ''})</span
+											>{/if}
+									</dd>
+								</div>{/if}
 						{/each}
 					{/if}
 					{#if co.group !== 'fund' && hz}<div><dt>Projection label</dt><dd class="label">{HORIZON_LABELS[hz]}</dd></div>{/if}
@@ -342,6 +350,12 @@
 	.facts dd.label {
 		font: 600 var(--t-sm) / 1.3 var(--sans);
 		padding-top: 4px;
+	}
+	/* The basis is a qualifier of the figure, in the small sans of a label. */
+	.basis {
+		display: block;
+		font: 400 var(--t-xs) / 1.45 var(--sans);
+		color: var(--muted);
 	}
 	/* An absent value stays quieter than the real figures beside it. */
 	.facts dd.none {

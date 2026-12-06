@@ -127,7 +127,7 @@ function mockCapacity(c: Company, capUsdBn: number): CapacityPart {
 	const [sLo, sHi] = FUNDAMENTALS_PER_USD[g].wh;
 	const storage = capUsdBn * between(r, sLo, sHi);
 	const metric = builtMetric(g);
-	const fig = (v: number): CapacityFigure => ({ value: round(v, 1), asOf: '', sourceId: '', note: '' });
+	const fig = (v: number): CapacityFigure => ({ value: round(v, 1), asOf: '', sourceId: '', basis: null, note: '' });
 	// The rule real figures follow decides which generated figures apply, e.g. no pipeline for grid or storage makers.
 	// A fund has no figures of its own, as with real data: it is looked through to its holdings.
 	const { builtGw, pipelineGw, storageGwhPerYear } = companyCapacity(
