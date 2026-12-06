@@ -247,7 +247,8 @@ test.describe('companies scatter', () => {
 		await expect(page.getByTestId('scatter-count')).toHaveText(/^Shows \d+ of \d+ companies/);
 		const labels = page.getByTestId('scatter-label');
 		await expect(labels.first()).toBeVisible();
-		expect(await labels.count()).toBeLessThanOrEqual(isMobile ? 2 : 4);
+		// The server renders at a default width; the count settles once the chart knows its own width.
+		await expect.poll(() => labels.count()).toBeLessThanOrEqual(isMobile ? 2 : 4);
 		const boxes = await Promise.all((await labels.all()).map((l) => l.boundingBox()));
 		for (const [i, a] of boxes.entries())
 			for (const b of boxes.slice(i + 1)) expect(a!.x + a!.width <= b!.x || b!.x + b!.width <= a!.x || a!.y + a!.height <= b!.y || b!.y + b!.height <= a!.y).toBe(true);
