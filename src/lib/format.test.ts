@@ -63,6 +63,9 @@ describe('percents', () => {
 		expect(percents([0.104, 0.05, 0.07])).toEqual(['10%', '5%', '7%']);
 		expect(percents([0.104, 0.003])).toEqual(['10.4%', '0.3%']);
 		expect(percents([0, 1])).toEqual(['0%', '100%']);
+		// A share above zero never reads as 0, and does not force a decimal on the rest unless the decimal says something.
+		expect(percents([0.00035, 0.1, 0.094, 0.00005, 0])).toEqual(['<1%', '10%', '9%', '<1%', '0%']);
+		expect(percents([0.0003, 0.003, 0.5])).toEqual(['<0.1%', '0.3%', '50.0%']);
 	});
 });
 

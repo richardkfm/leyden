@@ -74,10 +74,15 @@ export function capacity(v: number, unit: 'GW' | 'GWh' = 'GW'): string {
 	return (mw === 0 ? '<' + NBSP + '1' : num(mw)) + NBSP + small;
 }
 
-/** Shares (0..1) of one list as percentages with one precision: whole percent, or one decimal for all when a share would read as 0%. */
+/**
+ * Shares (0..1) of one list as percentages with one precision: whole percent, or one decimal for all when a share
+ * under 1% would say something with it (0.05% or more). A share above zero never reads as 0: below what the list's
+ * precision shows it reads "<1%" (or "<0.1%").
+ */
 export function percents(shares: number[]): string[] {
-	const d = shares.some((s) => s > 0 && s < 0.005) ? 1 : 0;
-	return shares.map((s) => num(s * 100, d) + '%');
+	const d = shares.some((s) => s >= 0.0005 && s < 0.005) ? 1 : 0;
+	const least = d ? 0.0005 : 0.005;
+	return shares.map((s) => (s > 0 && s < least ? `<${d ? '0.1' : '1'}%` : num(s * 100, d) + '%'));
 }
 
 /** A market value in billions of US dollars, e.g. "$15.9 bn". */
