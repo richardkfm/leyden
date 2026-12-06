@@ -21,6 +21,11 @@ describe('safeNext', () => {
 		'',
 		'/auth/verify?token=x',
 		'/auth',
+		'/.//evil.example',
+		'/..//evil.example',
+		'/a/..//evil.example',
+		'/%2e//evil.example',
+		'/a/../auth/verify',
 		'/' + 'a'.repeat(600),
 		null,
 		42

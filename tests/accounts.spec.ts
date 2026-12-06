@@ -231,7 +231,7 @@ test.describe('accounts', () => {
 
 		await page.getByRole('banner').getByRole('button', { name: 'Sign out' }).click();
 		await page.goto(link);
-		await expect(page.getByRole('alert')).toContainText('invalid, already used or expired');
+		await expect(page.getByTestId('verify-refused')).toContainText('invalid, already used or expired');
 		await expect(page.getByRole('button', { name: 'Sign in to Leyden' })).toHaveCount(0);
 		expect((await page.context().cookies()).find((c) => c.name === 'leyden_session')).toBeUndefined();
 	});
@@ -243,12 +243,13 @@ test.describe('accounts', () => {
 		const nonce = (await page.context().cookies()).find((c) => c.name === 'leyden_signin')!;
 		expect(nonce.httpOnly).toBe(true);
 		expect(nonce.sameSite).toBe('Lax');
-		expect(nonce.path).toBe('/auth');
+		expect(nonce.path).toBe('/');
 		const link = await linkFor(page.request, email);
 
 		const victim = await browser.newPage({ extraHTTPHeaders: { 'x-forwarded-for': randomIp() } });
 		await victim.goto(link);
-		await expect(victim.getByRole('alert')).toContainText('asked for in another browser or on another device');
+		await expect(victim.getByRole('heading', { level: 1 })).toHaveText('Open this link in the browser you asked from');
+		await expect(victim.getByTestId('verify-refused')).toContainText('asked for in another browser or on another device');
 		await expect(victim.getByRole('button', { name: 'Sign in to Leyden' })).toHaveCount(0);
 		await expect(victim.getByText(email.slice(1))).toHaveCount(0);
 		// Posting the form by hand does not work either.
@@ -274,7 +275,7 @@ test.describe('accounts', () => {
 		await sql`update login_tokens set expires_at = now() - interval '1 second' where email = ${email}`;
 		await sql.end();
 		await page.goto(link);
-		await expect(page.getByRole('alert')).toContainText('expired');
+		await expect(page.getByTestId('verify-refused')).toContainText('expired');
 		await expect(page.getByRole('button', { name: 'Sign in to Leyden' })).toHaveCount(0);
 	});
 
@@ -297,12 +298,14 @@ test.describe('accounts', () => {
 		await requestLink(page, email);
 		await expect(page.getByTestId('sent-to')).toHaveText(email);
 		await expect(page.getByTestId('check-inbox')).toContainText('spam folder');
+		await expect(page.getByTestId('check-inbox')).toContainText('Open the link in this browser');
 		await page.goto('/account');
 		// A +tag reaches the same inbox, so it shares the limit.
 		const tagged = email.replace('@', '+again@');
 		await page.getByLabel('Email').fill(tagged);
 		await page.getByRole('button', { name: 'Email me a sign-in link' }).click();
 		await expect(page.getByRole('alert')).toContainText('A link was sent to this address less than a minute ago');
+		await expect(page.getByRole('alert')).toContainText('It works only in the browser you asked from');
 		// The address is kept, focused and tied to the message.
 		const field = page.getByLabel('Email');
 		await expect(field).toHaveValue(tagged);
@@ -413,9 +416,13 @@ test.describe('accounts', () => {
 		const { handle } = await signIn(page);
 		await page.evaluate((p) => localStorage.setItem('leyden-portfolio', JSON.stringify(p)), PORTFOLIO);
 		await page.reload();
-		await expect(page.getByTestId('browser-copy')).toContainText('This browser has a portfolio with 3 holdings.');
+		await expect(page.getByTestId('browser-copy')).toContainText('This browser has a portfolio with 3 holdings');
+		// No "Not now" here: this is where the saved portfolio is managed, so the offer always shows.
+		await expect(page.getByTestId('browser-copy').getByRole('button', { name: 'Not now' })).toHaveCount(0);
 		await page.getByRole('button', { name: `Save this browser's portfolio to account ${handle}` }).click();
-		await expect(page.getByTestId('sync-note')).toHaveText(`Saved this browser's portfolio to account ${handle}.`);
+		const done = page.getByTestId('browser-copy-done');
+		await expect(done).toHaveText(`This browser's portfolio is now saved in account ${handle}.`);
+		await expect(done).toBeFocused();
 		await expect(page.getByTestId('saved-status')).toContainText('3 holdings');
 		await expect(page.getByTestId('browser-copy')).toHaveCount(0);
 	});
@@ -425,13 +432,18 @@ test.describe('accounts', () => {
 		expect((await putPortfolio(page)).status()).toBe(200);
 		await page.evaluate((p) => localStorage.setItem('leyden-portfolio', JSON.stringify(p)), { ...PORTFOLIO, holdings: [{ ticker: 'VWS', amount: 777 }] });
 		await page.reload();
-		await page.getByRole('button', { name: "Replace saved portfolio with this browser's" }).click();
-		await expect(page.getByTestId('browser-copy')).toContainText(`Replace the 3 holdings saved in account ${handle} with this browser's 1 holding?`);
+		const use = page.getByRole('button', { name: "Use this browser's portfolio" });
+		await use.focus();
+		await page.keyboard.press('Enter');
+		// Focus goes to the question, not to the destructive Replace.
+		await expect(page.getByText(`Replace the 3 holdings saved in account ${handle} with this browser's 1 holding?`)).toBeFocused();
 		await page.getByRole('button', { name: 'Cancel' }).click();
+		await expect(use).toBeFocused();
 		await expect(page.getByTestId('saved-status')).toContainText('3 holdings');
-		await page.getByRole('button', { name: "Replace saved portfolio with this browser's" }).click();
+		await use.click();
 		await page.getByRole('button', { name: 'Replace', exact: true }).click();
 		await expect(page.getByTestId('saved-status')).toContainText('1 holding.');
+		await expect(page.getByTestId('browser-copy-done')).toBeFocused();
 	});
 
 	test('after sign-in the browser portfolio is never saved to the account on its own', async ({ page }) => {
@@ -468,6 +480,8 @@ test.describe('accounts', () => {
 		await page.goto('/portfolio');
 		await page.getByRole('button', { name: "Keep the account's" }).click();
 		await expect(page.getByTestId('browser-copy')).toHaveCount(0);
+		await expect(page.getByTestId('browser-copy-done')).toContainText('Nothing was saved to your account.');
+		await expect(page.getByTestId('browser-copy-done')).toBeFocused();
 		await page.reload();
 		await expect(page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem')).toHaveCount(3);
 		await expect(page.getByTestId('browser-copy')).toHaveCount(0);
@@ -544,7 +558,11 @@ test.describe('accounts', () => {
 		await expect(page.getByRole('button', { name: 'Public' })).toHaveAttribute('aria-pressed', 'true');
 		expect(await (await page.request.get('/api/ranking')).text()).toContain(name);
 
+		// The same portfolio in this browser: nothing on offer until the saved one is removed.
+		await page.evaluate((p) => localStorage.setItem('leyden-portfolio', JSON.stringify(p)), PORTFOLIO);
+		await page.reload();
 		await accountReady(page);
+		await expect(page.getByTestId('browser-copy')).toHaveCount(0);
 		await page.getByRole('button', { name: 'Remove saved portfolio' }).click();
 		// The required box stops the form; nothing is removed.
 		await expect(page.getByTestId('saved-status')).toContainText('3 holdings');
@@ -553,8 +571,33 @@ test.describe('accounts', () => {
 		await expect(page.getByTestId('forgotten')).toHaveText(
 			'Saved portfolio removed. The copy in this browser, if any, is unchanged. You are no longer in the ranking; save a portfolio again to be ranked.'
 		);
+		await expect(page.getByTestId('forgotten')).toBeFocused();
 		await expect(page.getByTestId('saved-status')).toContainText('Nothing saved');
 		expect(await (await page.request.get('/api/ranking')).text()).not.toContain(name);
+
+		// Saving this browser's copy now: the "removed" line goes, so the page never says both.
+		await page.getByRole('button', { name: /^Save this browser's portfolio/ }).click();
+		await expect(page.getByTestId('saved-status')).toContainText('3 holdings');
+		await expect(page.getByTestId('forgotten')).toBeEmpty();
+	});
+
+	test('the visibility switches keep keyboard focus', async ({ page }) => {
+		await signIn(page);
+		const pub = page.getByRole('button', { name: 'Public' });
+		await pub.focus();
+		await page.keyboard.press('Enter');
+		await expect(pub).toHaveAttribute('aria-pressed', 'true');
+		await expect(pub).toBeFocused();
+		const mix = page.getByLabel('Show my mix by area');
+		await mix.focus();
+		await page.keyboard.press('Space');
+		await expect(page.getByTestId('visibility-note')).toContainText('with your mix by area');
+		await expect(mix).toBeFocused();
+		const priv = page.getByRole('button', { name: 'Private' });
+		await priv.focus();
+		await page.keyboard.press('Enter');
+		await expect(priv).toHaveAttribute('aria-pressed', 'true');
+		await expect(priv).toBeFocused();
 	});
 
 	test('delete account removes the user and all data', async ({ page }) => {

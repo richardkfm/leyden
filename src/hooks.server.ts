@@ -1,9 +1,8 @@
 import { building } from '$app/env';
 import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
 import { sessionUser } from '#lib/server/auth/index.ts';
-import { clearSessionCookie } from '#lib/server/auth/cookie.ts';
+import { clearSessionCookie, sessionSecret, setSessionCookie } from '#lib/server/auth/cookie.ts';
 import { localOriginServedElsewhere } from '#lib/server/auth/mode.ts';
-import { SESSION_COOKIE } from '#lib/server/auth/token.ts';
 import { accountsEnabled, ensureMigrated } from '#lib/server/db/index.ts';
 import { logError, logRequestError } from '#lib/server/errorlog.ts';
 
@@ -29,11 +28,12 @@ export const handle: Handle = async ({ event, resolve }) => {
 	}
 	event.locals.user = null;
 	event.locals.accountUnreachable = false;
-	const secret = event.cookies.get(SESSION_COOKIE);
+	const { secret, legacy } = sessionSecret(event.cookies);
 	if (accountsEnabled && secret) {
 		try {
-			event.locals.user = await sessionUser(secret);
+			event.locals.user = await sessionUser(secret, legacy);
 			if (!event.locals.user) clearSessionCookie(event.cookies);
+			else if (legacy) setSessionCookie(event.cookies, secret);
 		} catch (e) {
 			logError('[auth] session lookup failed', e);
 			// The cookie stays: the session is likely fine once the database is back. Pages say so meanwhile.

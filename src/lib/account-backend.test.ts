@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accountBackend, browserCopyToOffer, DECLINED_KEY, type AccountStatus, type BrowserCopy } from './account-backend.ts';
+import { accountBackend, browserCopyToOffer, DECLINED_KEY, type AccountBackendOptions, type AccountStatus, type BrowserCopy } from './account-backend.ts';
 import type { PortfolioBackend } from './portfolio-store.svelte.ts';
 import { emptyPortfolio, type Portfolio } from './portfolio.ts';
 
@@ -26,7 +26,7 @@ function memoryStorage(): Storage {
 	};
 }
 
-function setup(getBody: unknown, getStatus = 200, putStatus = 200) {
+function setup(getBody: unknown, getStatus = 200, putStatus = 200, extra: Partial<AccountBackendOptions> = {}) {
 	const puts: Portfolio[] = [];
 	const bases: (string | null)[] = [];
 	let gets = 0;
@@ -51,7 +51,8 @@ function setup(getBody: unknown, getStatus = 200, putStatus = 200) {
 		fallback,
 		fetchFn,
 		storage: () => storage,
-		timers: { set: (fn) => (fire = fn), clear: () => (fire = null) }
+		timers: { set: (fn) => (fire = fn), clear: () => (fire = null) },
+		...extra
 	});
 	backend.watch!(() => reloads.push(1));
 	backend.offers((c) => offers.push(c));
@@ -93,7 +94,7 @@ describe('accountBackend', () => {
 		const t = setup({ portfolio: withHoldings(100), updatedAt: 'v0' });
 		await shown(t.backend);
 		await t.backend.save(withHoldings(1));
-		expect(await t.backend.useBrowserCopy()).toBe(true);
+		expect(await t.backend.useBrowserCopy()).toBe('saved');
 		expect(t.puts.map((p) => p.holdings[0].amount)).toEqual([1, 7]);
 		expect(t.bases).toEqual(['v0', 'v1']);
 		expect(t.reloads).toHaveLength(1);
@@ -103,7 +104,7 @@ describe('accountBackend', () => {
 	it('a replacement refused because the account changed elsewhere reloads instead', async () => {
 		const t = setup({ portfolio: withHoldings(100), updatedAt: 'v0' }, 200, 409);
 		await shown(t.backend);
-		expect(await t.backend.useBrowserCopy()).toBe(false);
+		expect(await t.backend.useBrowserCopy()).toBe('conflict');
 		expect(t.reloads).toHaveLength(1);
 	});
 
@@ -118,7 +119,14 @@ describe('accountBackend', () => {
 		t.browser.copy = withHoldings(8);
 		await shown(t.backend);
 		expect(t.offers.at(-1)?.portfolio).toEqual(withHoldings(8));
-		expect(await t.backend.useBrowserCopy()).toBe(true);
+		expect(await t.backend.useBrowserCopy()).toBe('saved');
+	});
+
+	it('on the account page a declined copy is still offered', async () => {
+		const t = setup({ portfolio: withHoldings(100), updatedAt: 'v0' }, 200, 200, { ignoreDeclined: true });
+		t.storage.setItem(DECLINED_KEY, JSON.stringify(t.browser.copy));
+		await shown(t.backend);
+		expect(t.offers.at(-1)?.portfolio).toEqual(t.browser.copy);
 	});
 
 	it('coalesces quick changes into one request with the latest portfolio', async () => {
@@ -175,7 +183,7 @@ describe('accountBackend', () => {
 		expect((await shown(t.backend)).portfolio).toBeNull();
 		expect(t.statuses).toEqual(['error']);
 		expect(t.offers.at(-1)).toBeNull();
-		expect(await t.backend.useBrowserCopy()).toBe(false);
+		expect(await t.backend.useBrowserCopy()).toBe('failed');
 	});
 
 	it('never overwrites an account it could not read', async () => {

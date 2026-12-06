@@ -15,7 +15,8 @@ export function safeNext(value: unknown): string | null {
 	} catch {
 		return null;
 	}
-	if (url.origin !== base || url.pathname === '/auth' || url.pathname.startsWith('/auth/')) return null;
+	// Checked again after normalising: dot segments collapse, so "/.//evil.example" becomes "//evil.example".
+	if (url.origin !== base || url.pathname.startsWith('//') || url.pathname === '/auth' || url.pathname.startsWith('/auth/')) return null;
 	if (url.searchParams.has('signedout')) url.searchParams.delete('signedout');
 	return url.pathname + url.search + url.hash;
 }

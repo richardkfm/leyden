@@ -148,14 +148,17 @@ export async function consumeLoginToken(token: unknown, browserNonce: string | u
 	return { secret };
 }
 
-export async function sessionUser(secret: string | undefined): Promise<SessionUser | null> {
+/** legacy: the secret came under the cookie name from before the __Host- prefix (see sessions.legacyCookie). */
+export async function sessionUser(secret: string | undefined, legacy = false): Promise<SessionUser | null> {
 	if (!isWellFormedSecret(secret)) return null;
 	const d = await db();
 	const [row] = await d
 		.select({ id: users.id, handle: users.handle })
 		.from(sessions)
 		.innerJoin(users, eq(users.id, sessions.userId))
-		.where(and(eq(sessions.idHash, hashSecret(secret)), gt(sessions.expiresAt, new Date())))
+		.where(
+			and(eq(sessions.idHash, hashSecret(secret)), gt(sessions.expiresAt, new Date()), legacy ? eq(sessions.legacyCookie, true) : undefined)
+		)
 		.limit(1);
 	return row ?? null;
 }

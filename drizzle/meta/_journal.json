@@ -15,6 +15,13 @@
       "when": 1796505756120,
       "tag": "0001_signin_browser",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796532563751,
+      "tag": "0002_session_cookie_prefix",
+      "breakpoints": true
     }
   ]
 }

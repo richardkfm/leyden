@@ -18,6 +18,7 @@
 	{:else if form?.sent}
 		<div role="status" data-testid="check-inbox">
 			<p class="lede">Check your inbox. If <strong data-testid="sent-to">{form.email}</strong> can receive mail, a sign-in link is on its way. It works once, for 15 minutes.</p>
+			<p>Open the link in this browser, on this device: it does not work anywhere else.</p>
 			<p class="meta">Not there after a minute or two? Look in your spam folder. You can ask for another link after a minute.</p>
 		</div>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
