@@ -26,7 +26,8 @@ export type PortfolioEdits = ReturnType<typeof createPortfolioEdits>;
 export function createPortfolioEdits(store: PortfolioStore, opts: { companies: () => Company[]; perEur: () => Record<string, number> }) {
 	// The import status line.
 	let message = $state(IMPORT_HINT);
-	// The last removal or import: the list before it, and the list it produced, so Undo applies only to that list.
+	// The last removal or import: the list before it, and the list it produced (with its currency), so Undo applies only
+	// to that list.
 	let undo = $state<{ text: string; before: Holding[]; after: string } | null>(null);
 	// What the Undo line says once there is nothing to undo, e.g. that Undo was done.
 	let note = $state('');
@@ -35,22 +36,23 @@ export function createPortfolioEdits(store: PortfolioStore, opts: { companies: (
 	let edits = $state(0);
 
 	const list = () => store.portfolio.holdings;
-	const key = (h: readonly Holding[]) => JSON.stringify(h);
 	const currency = () => store.portfolio.currency;
+	// The currency is part of it: switching an empty list to another currency leaves the list as it was.
+	const key = () => JSON.stringify([currency(), list()]);
 
 	function change(fn: (h: Holding[]) => Holding[], undoText: string | null = null) {
 		const before = $state.snapshot(list());
 		store.update((x) => ({ ...x, holdings: fn(x.holdings) }));
 		edits++;
 		note = '';
-		undo = undoText ? { text: undoText, before, after: key(list()) } : null;
+		undo = undoText ? { text: undoText, before, after: key() } : null;
 	}
 
 	function restore() {
 		const u = undo;
 		undo = null;
 		if (!u) return;
-		if (key(list()) !== u.after) {
+		if (key() !== u.after) {
 			note = UNDO_GONE;
 			return;
 		}
@@ -111,7 +113,7 @@ export function createPortfolioEdits(store: PortfolioStore, opts: { companies: (
 		},
 		/** The Undo line: the change Undo reverts while the list is still the one it produced; else a note, or nothing. */
 		get undo(): { text: string; canUndo: boolean } | null {
-			if (undo) return key(list()) === undo.after ? { text: undo.text, canUndo: true } : { text: UNDO_GONE, canUndo: false };
+			if (undo) return key() === undo.after ? { text: undo.text, canUndo: true } : { text: UNDO_GONE, canUndo: false };
 			return note ? { text: note, canUndo: false } : null;
 		},
 		get edits() {

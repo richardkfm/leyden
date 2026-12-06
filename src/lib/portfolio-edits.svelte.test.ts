@@ -24,10 +24,10 @@ async function setup(start: Portfolio['holdings'] = []) {
 	const store = createPortfolioStore(backend);
 	await store.load();
 	const edits = createPortfolioEdits(store, { companies: () => companies, perEur: () => perEur });
-	const elsewhere = async (holdings: Portfolio['holdings']) => {
+	const elsewhere = async (holdings: Portfolio['holdings'], currency = stored.currency) => {
 		// Let this tab's own saves land first, as they would have long before another tab's change.
 		await new Promise((r) => setTimeout(r, 0));
-		stored = { ...stored, holdings };
+		stored = { ...stored, currency, holdings };
 		onChange();
 		await new Promise((r) => setTimeout(r, 0));
 	};
@@ -50,6 +50,15 @@ describe('portfolio edits', () => {
 		expect(edits.undo).toEqual({ text: UNDO_GONE, canUndo: false });
 		edits.restore();
 		expect(store.portfolio.holdings).toEqual([{ ticker: 'NEE', amount: 1000 }, { ticker: 'VWS', amount: 5000 }]);
+	});
+	it('offers no Undo once another tab switched the emptied list to another currency', async () => {
+		const { store, edits, elsewhere } = await setup([{ ticker: 'NEE', amount: 1000 }]);
+		edits.remove(0);
+		expect(edits.undo?.canUndo).toBe(true);
+		await elsewhere([], 'USD');
+		expect(edits.undo).toEqual({ text: UNDO_GONE, canUndo: false });
+		edits.restore();
+		expect(store.portfolio).toMatchObject({ currency: 'USD', holdings: [] });
 	});
 	it('drops Undo on any other change', async () => {
 		const { edits } = await setup([{ ticker: 'NEE', amount: 1000 }, { ticker: 'FLNC', amount: 2000 }]);
