@@ -3,21 +3,19 @@
 	import AccountNotice from '#lib/components/AccountNotice.svelte';
 	import Disclaimer from '#lib/components/Disclaimer.svelte';
 	import { C } from '#lib/components/palette.ts';
-	import HoldingsEditor, { type HoldingRow, type PendingImport } from '#lib/components/portfolio/HoldingsEditor.svelte';
+	import HoldingsEditor, { type HoldingRow } from '#lib/components/portfolio/HoldingsEditor.svelte';
 	import HorizonSplit from '#lib/components/portfolio/HorizonSplit.svelte';
 	import LookThroughPanel from '#lib/components/portfolio/LookThroughPanel.svelte';
 	import RegionBars from '#lib/components/portfolio/RegionBars.svelte';
 	import Ref from '#lib/components/Ref.svelte';
 	import TargetMixPanel from '#lib/components/portfolio/TargetMixPanel.svelte';
-	import { DEMO_CURRENCY, DEMO_HOLDINGS } from '#lib/demo.ts';
-	import { decodeFile, importSummary, NOT_IN_LIST, otherLabel, parseBrokerCsv } from '#lib/domain/brokercsv.ts';
-	import { addHolding, convertHoldings, mergeHoldings, removeHolding, setAmount } from '#lib/domain/holdings.ts';
+	import { NOT_IN_LIST, otherLabel } from '#lib/domain/brokercsv.ts';
 	import { HORIZON_LABELS, HORIZON_SHORT, horizon, type Horizon } from '#lib/domain/horizon.ts';
-	import { holdingLine, lookThrough, OTHER, perPersonW, type Area, type Currency, type Holding } from '#lib/domain/lookthrough.ts';
+	import { holdingLine, lookThrough, OTHER, perPersonW, type Area } from '#lib/domain/lookthrough.ts';
 	import { compareMix, shownTargets, stepTarget, targetSum } from '#lib/domain/targetmix.ts';
-	import { money, nHoldings, power, share } from '#lib/format.ts';
-	import { MAX_AMOUNT } from '#lib/portfolio.ts';
+	import { power, share } from '#lib/format.ts';
 	import { own } from '#lib/own.ts';
+	import { createPortfolioEdits } from '#lib/portfolio-edits.svelte.ts';
 	import { createPortfolioStore, localBackend } from '#lib/portfolio-store.svelte.ts';
 	import { accountBackend, type AccountStatus } from '#lib/account-backend.ts';
 	import { resolve } from '$app/paths';
@@ -29,6 +27,7 @@
 	// Chosen once per page load; signing in or out reloads the page.
 	const account = untrack(() => data.user) ? accountBackend({ onStatus: (s) => (sync = s), fallback: localBackend(), events: () => globalThis.document }) : null;
 	const store = createPortfolioStore(account ?? localBackend());
+	const edits = createPortfolioEdits(store, { companies: () => data.companies, perEur: () => data.fx.perEur });
 	let mounted = $state(false);
 	onMount(() => {
 		mounted = true;
@@ -99,6 +98,7 @@
 			const look = lt.perHolding[i];
 			return {
 				key: h.ticker === OTHER ? `${OTHER}-${++others}` : h.ticker,
+				ticker: h.ticker,
 				name: c ? c.name : otherLabel(h.label),
 				badge,
 				badgeShort,
@@ -117,99 +117,6 @@
 	const rate = $derived(data.fx.perEur.USD ? { text: `1 € = $${data.fx.perEur.USD}`, ref: data.sources.fx?.n } : null);
 	const companies = $derived(data.companies.filter((c) => c.group !== 'fund'));
 	const funds = $derived(data.companies.filter((c) => c.group === 'fund'));
-
-	let importMsg = $state('Example line: VWS;1500 or "Vestas Wind Systems",1500');
-	const MAX_FILE_BYTES = 1_000_000;
-
-	// The list before the last removal or import, so Undo can bring it back. Any other change clears it, so Undo never
-	// throws away a later edit.
-	let undo = $state<{ text: string; holdings: Holding[] } | null>(null);
-	// A file read while the list was not empty waits here until the user chooses to replace, add or cancel.
-	let pending = $state<{ holdings: Holding[]; summary: string } | null>(null);
-	const pendingInfo: PendingImport | null = $derived(pending && { incoming: pending.holdings.length, existing: p.holdings.length });
-
-	function change(fn: (h: Holding[]) => Holding[], undoText: string | null = null) {
-		const before = p.holdings;
-		store.update((x) => ({ ...x, holdings: fn(x.holdings) }));
-		undo = undoText ? { text: undoText, holdings: before } : null;
-	}
-
-	function restore() {
-		if (!undo) return;
-		const before = undo.holdings;
-		undo = null;
-		store.update((x) => ({ ...x, holdings: before }));
-		importMsg = 'Undone: your list is back as it was.';
-	}
-
-
-	async function importFile(file: File) {
-		pending = null;
-		if (file.size > MAX_FILE_BYTES) {
-			importMsg = 'That file is larger than 1 MB. Export only your holdings and try again.';
-			return;
-		}
-		// Read and parsed here in the browser; the file is never uploaded.
-		const r = parseBrokerCsv(decodeFile(new Uint8Array(await file.arrayBuffer())), data.companies, { currency: p.currency, perEur });
-		const text = importSummary(r, money(MAX_AMOUNT, p.currency, true));
-		if (!r.holdings.length) {
-			importMsg = text;
-			return;
-		}
-		if (p.holdings.length) {
-			pending = { holdings: r.holdings, summary: text };
-			importMsg = 'Read ' + nHoldings(r.holdings.length) + ' from the file. Nothing changes until you choose.';
-			return;
-		}
-		change(() => r.holdings, 'Imported ' + nHoldings(r.holdings.length) + '.');
-		importMsg = text;
-	}
-
-	function choose(choice: 'replace' | 'add' | 'cancel') {
-		const f = pending;
-		pending = null;
-		if (!f) return;
-		if (choice === 'cancel') {
-			importMsg = 'Import cancelled. Your list was not changed.';
-			return;
-		}
-		const was = p.holdings.length;
-		if (choice === 'replace') {
-			change(() => f.holdings, `Replaced your ${nHoldings(was)} with the ${nHoldings(f.holdings.length)} from the file.`);
-			importMsg = f.summary;
-			return;
-		}
-		const m = mergeHoldings(p.holdings, f.holdings);
-		change(() => m.list, `Added the ${nHoldings(f.holdings.length)} from the file to your ${nHoldings(was)}.`);
-		const notes = [
-			m.capped ? `${nHoldings(m.capped)} reached the cap of ${money(MAX_AMOUNT, p.currency, true)}.` : '',
-			m.overLimit ? `${nHoldings(m.overLimit)} left out: the list is full.` : ''
-		];
-		importMsg = [f.summary, ...notes].filter(Boolean).join(' ');
-	}
-
-	function add(ticker: string, amount: number, label?: string): { capped: boolean; now: number } {
-		const r = addHolding(p.holdings, label ? { ticker, amount, label } : { ticker, amount });
-		change(() => r.list);
-		const now = ticker === OTHER ? amount : (r.list.find((h) => h.ticker === ticker)?.amount ?? amount);
-		return { capped: r.capped, now };
-	}
-
-	function remove(i: number) {
-		const h = p.holdings[i], name = own(byTicker, h.ticker)?.name ?? otherLabel(h.label);
-		change((list) => removeHolding(list, i), `Removed ${name} (${money(h.amount, p.currency, true)}).`);
-	}
-
-	function setCurrency(c: Currency) {
-		if (c === p.currency) return;
-		undo = null;
-		store.update((x) => ({ ...x, currency: c, holdings: convertHoldings(x.holdings, x.currency, c, perEur) }));
-	}
-
-	function loadDemo() {
-		change(() => convertHoldings([...DEMO_HOLDINGS], DEMO_CURRENCY, p.currency, perEur));
-		importMsg = 'Demo portfolio loaded. It is made up; replace it with your own holdings.';
-	}
 </script>
 
 <svelte:head>
@@ -237,28 +144,10 @@
 		{#if store.notice}<p class="meta warn" role="alert" data-testid="store-notice">{store.notice}</p>{/if}
 		<div class="cols" class:empty={rows.length === 0}>
 			<div class="col c1">
-				<LookThroughPanel {lt} currency={p.currency} {benchmark} market={data.market} empty={rows.length === 0} ondemo={loadDemo} />
+				<LookThroughPanel {lt} currency={p.currency} {benchmark} market={data.market} empty={rows.length === 0} ondemo={edits.loadDemo} />
 			</div>
 			<div class="col c2">
-				<HoldingsEditor
-					{rows}
-					currency={p.currency}
-					{companies}
-					{funds}
-					{importMsg}
-					onadd={add}
-					onamount={(i, amount) => change((list) => setAmount(list, i, amount))}
-					onremove={remove}
-					oncurrency={setCurrency}
-					onimport={importFile}
-					with2030={data.market.projection2030}
-					{rate}
-					undo={undo?.text ?? null}
-					onundo={restore}
-					pending={pendingInfo}
-					onpending={choose}
-					{summary}
-				/>
+				<HoldingsEditor {rows} currency={p.currency} {companies} {funds} {edits} with2030={data.market.projection2030} {rate} {summary} />
 				{#if data.user && sync}
 					<p class={['meta', (sync.kind === 'error' || sync.kind === 'conflict') && 'warn']} role="status" data-testid="sync-status">
 						{syncText(sync)} <a href={resolve('/account')}>Account</a>

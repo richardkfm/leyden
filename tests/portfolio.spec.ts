@@ -93,6 +93,8 @@ test('add, edit and remove holdings', async ({ page }) => {
 	await expect(rows(page)).toHaveCount(1);
 	await expect(total(page)).toHaveText('€3,000');
 	await expect(page.getByTestId('undo-status')).toContainText('Removed Savings account (€1,000).');
+	// The message about the last add no longer applies once the list changed.
+	await expect(page.getByTestId('add-done')).toHaveText('');
 
 	await page.getByLabel('Amount, €').fill('0');
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
@@ -177,9 +179,13 @@ test('importing onto a list asks to replace or add, and can be undone', async ({
 	await importInput(page).setInputFiles(file);
 	const choice = page.getByTestId('import-choice');
 	await expect(choice).toContainText('Replace your 7 holdings with the 2 holdings in this file');
+	// Focus goes to the question, so Enter does not replace the list; Replace is not styled as the default.
+	await expect(choice.getByText(/^Replace your 7 holdings/)).toBeFocused();
+	await expect(choice.getByRole('button', { name: 'Replace' })).not.toHaveClass(/dark/);
 	await expect(rows(page)).toHaveCount(7);
 	await choice.getByRole('button', { name: 'Cancel' }).click();
 	await expect(page.getByTestId('import-msg')).toHaveText('Import cancelled. Your list was not changed.');
+	await expect(page.getByTestId('import-msg')).toBeFocused();
 	await expect(rows(page)).toHaveCount(7);
 
 	await importInput(page).setInputFiles(file);
@@ -195,6 +201,7 @@ test('importing onto a list asks to replace or add, and can be undone', async ({
 	await expect(page.getByTestId('undo-status')).toContainText('Replaced your 7 holdings with the 2 holdings from the file.');
 	await page.getByTestId('undo-status').getByRole('button', { name: 'Undo' }).click();
 	await expect(rows(page)).toHaveCount(7);
+	await expect(page.getByTestId('undo-status').getByText('Undone: your list is back as it was.')).toBeFocused();
 });
 
 test('broker CSV import: a garbage file changes nothing', async ({ page }) => {

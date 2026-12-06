@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_AMOUNT, MAX_HOLDINGS } from '../portfolio.ts';
-import { addHolding, amountText, checkAmount, convertHoldings, mergeHoldings, removeHolding, setAmount } from './holdings.ts';
+import { addHolding, amountProblem, amountText, checkAmount, convertHoldings, mergeHoldings, removeHolding, setAmount } from './holdings.ts';
 
 describe('mergeHoldings', () => {
 	it('adds to holdings already listed and appends the rest', () => {
@@ -32,6 +32,10 @@ describe('checkAmount', () => {
 	});
 	it('lets an existing row be set to zero', () => {
 		expect(checkAmount(0, true)).toEqual({ ok: true, amount: 0, capped: false });
+	});
+	it('says why an amount was refused', () => {
+		expect(amountProblem({ ok: false, reason: 'zero' }, 'USD')).toBe('The smallest amount is $0.01.');
+		expect(amountProblem({ ok: false, reason: 'negative' }, 'EUR')).toBe('Amounts cannot be negative.');
 	});
 });
 

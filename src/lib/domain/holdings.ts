@@ -21,6 +21,13 @@ export function checkAmount(v: number | null, allowZero = false): AmountCheck {
 	return amount > MAX_AMOUNT ? { ok: true, amount: MAX_AMOUNT, capped: true } : { ok: true, amount, capped: false };
 }
 
+/** Says why an amount was refused, e.g. "The smallest amount is €0.01." */
+export function amountProblem(c: AmountCheck & { ok: false }, currency: Currency): string {
+	if (c.reason === 'invalid') return 'Enter the amount as a number, for example 1500, 12,5 or 1.234,56.';
+	if (c.reason === 'negative') return 'Amounts cannot be negative.';
+	return `The smallest amount is ${currency === 'EUR' ? '€' : '$'}0.01.`;
+}
+
 /**
  * Adds a holding whose amount has passed checkAmount; a company already in the list gets the amount added to it,
  * up to MAX_AMOUNT (`capped` is then true). Other holdings stay separate.
