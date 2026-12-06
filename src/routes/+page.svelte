@@ -12,7 +12,8 @@
 	import { activeInCountry } from '#lib/domain/countrysplit.ts';
 	import { CAPACITY_METRICS } from '#lib/data.ts';
 	import { capacity } from '#lib/format.ts';
-	import { describeLens, domain, formatValue, legendEnds, LENS_KEYS, LENSES, lensOf, mix, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
+	import { describeLens, domain, formatValue, legendEnds, LENSES, lensOf, mix, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
+	import { DEFAULT_LAYER, homeQuery, parseHomeQuery, preHydrationCountry } from '#lib/home-url.ts';
 	import { own } from '#lib/own.ts';
 	import { sourceById, sourceHref, sourceNumber } from '#lib/sources.ts';
 
@@ -20,35 +21,31 @@
 
 	// After a shallow navigation, page.url keeps the address the page was loaded with and the
 	// address bar is in page.shallow.url; Back from another page restores it the same way.
-	// Strings, so they only change when a search parameter does, not on hash changes such as #pace.
-	const urlCountry = $derived((page.shallow?.url ?? page.url).searchParams.get('country'));
-	const urlLayer = $derived((page.shallow?.url ?? page.url).searchParams.get('layer'));
-	const isLens = (k: string | null): k is LensKey => LENS_KEYS.includes(k as LensKey);
-	let lensKey: LensKey = $state(untrack(() => (isLens(urlLayer) ? urlLayer : 'built')));
-	let selected = $state(untrack(() => (own(data.countries, urlCountry) ? urlCountry! : '156')));
-	// A country picked in the server-rendered list before the page became interactive: hydration would reset the list
-	// to the server's choice, so it is read here, before the template runs, and applied once the page has mounted.
-	let early = typeof document === 'undefined' ? null : (document.querySelector<HTMLSelectElement>('#map select[name="country"]')?.value ?? null);
+	// A string, so the query is only parsed again when a search parameter changes, not on hash changes such as #pace.
+	const search = $derived((page.shallow?.url ?? page.url).search);
+	const query = $derived(parseHomeQuery(search, (iso) => !!own(data.countries, iso)));
+	let lensKey: LensKey = $state(untrack(() => query.layer ?? DEFAULT_LAYER));
+	let selected = $state(untrack(() => query.country ?? '156'));
+	let early = preHydrationCountry();
 	/** Records the country (when one was chosen) and the layer in the URL, replacing the entry, so a reload, Back or a shared link keeps them. */
 	function record(country: string | null, layer: LensKey) {
-		const q = [country && `country=${country}`, layer !== 'built' && `layer=${layer}`].filter(Boolean);
-		if ((q.length ? '?' + q.join('&') : '') === location.search) return;
+		const q = homeQuery(country, layer);
+		if (q === location.search) return;
 		// The path comes from resolve(); only the in-page anchor (#pace) is kept from the current address.
 		// eslint-disable-next-line svelte/no-navigation-without-resolve
-		goto((q.length ? resolve(`/?${q.join('&')}`) : resolve('/')) + location.hash, { shallow: true, replace: true, state: page.state });
+		goto(resolve('/') + q + location.hash, { shallow: true, replace: true, state: page.state });
 	}
 	// Links such as /?country=276&layer=added#map (from a company page, or shared) select that country and layer.
 	$effect(() => {
-		const c = urlCountry, l = urlLayer;
+		const q = query;
 		untrack(() => {
 			const pick = early;
 			early = null;
 			if (pick !== selected && own(data.countries, pick)) return choose(pick!);
-			const knownCountry = !!own(data.countries, c);
-			if (knownCountry) selected = c!;
-			if (isLens(l)) lensKey = l;
+			if (q.country) selected = q.country;
+			if (q.layer) lensKey = q.layer;
 			// An unknown code would leave a shared link claiming a country or layer the page does not show.
-			if ((c !== null && !knownCountry) || (l !== null && !isLens(l))) record(knownCountry ? c : null, isLens(l) ? l : 'built');
+			if (!q.clean) record(q.country, q.layer ?? DEFAULT_LAYER);
 		});
 	});
 	function choose(id: string) {
@@ -58,7 +55,7 @@
 	}
 	function chooseLayer(k: LensKey) {
 		lensKey = k;
-		record(own(data.countries, urlCountry) ? urlCountry : null, k);
+		record(query.country, k);
 	}
 
 	const lens = $derived(lensOf(lensKey));
@@ -145,7 +142,7 @@
 			<noscript>
 				<p class="no-js">The globe, its map layers and the growth slider need JavaScript. The country figures, the charts with their tables and the sources work without it.</p>
 			</noscript>
-			<Globe {fillFor} {describe} {nameFor} {selected} faceSelected={untrack(() => !!own(data.countries, urlCountry))} onselect={choose} />
+			<Globe {fillFor} {describe} {nameFor} {selected} faceSelected={untrack(() => !!query.country)} onselect={choose} />
 			<!-- Names the country a tap chose, under the globe on phones, where the panel is out of sight; announced to screen readers everywhere. -->
 			<p class="caption js-only" aria-live="polite" data-testid="globe-caption">{country ? `${country.name} · ${describe(selected)}` : ''}</p>
 			<!-- eslint-disable svelte/no-navigation-without-resolve -- sourceHref() resolves -->
@@ -163,7 +160,7 @@
 		<div class="controls">
 			<!-- A plain GET form, so a layer pressed before the page is interactive still loads that layer. -->
 			<form method="get" class="lenses js-only" role="group" aria-label="Map layer">
-				{#if own(data.countries, urlCountry)}<input type="hidden" name="country" value={urlCountry} />{/if}
+				{#if query.country}<input type="hidden" name="country" value={query.country} />{/if}
 				{#each lensButtons as l (l.key)}
 					<button
 						class="btn"
