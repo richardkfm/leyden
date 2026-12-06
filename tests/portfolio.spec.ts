@@ -322,3 +322,13 @@ test('the add message in the old currency is cleared by a currency switch', asyn
 	await page.getByRole('group', { name: 'Currency' }).getByRole('button', { name: 'USD' }).click();
 	await expect(page.getByTestId('add-msg')).toHaveCount(0);
 });
+
+test('loading the demo from the keyboard moves focus to the list that replaces the button (U3-2)', async ({ page }) => {
+	const demo = page.getByRole('button', { name: 'Load demo portfolio' });
+	await expect(async () => {
+		await demo.focus({ timeout: 1000 });
+		await page.keyboard.press('Enter');
+		await expect(rows(page)).toHaveCount(7, { timeout: 1000 });
+	}).toPass();
+	await expect(page.getByRole('list', { name: 'Your holdings' })).toBeFocused();
+});

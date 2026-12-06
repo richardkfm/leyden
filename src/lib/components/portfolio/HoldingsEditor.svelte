@@ -95,6 +95,13 @@
 		else form?.focus();
 	}
 
+	// The empty box and its button go away, so focus moves to the list that replaces them.
+	async function loadDemo() {
+		edits.loadDemo();
+		await tick();
+		list?.focus();
+	}
+
 	// The Undo button goes away, so focus moves to the line that says what happened.
 	async function restore() {
 		edits.restore();
@@ -129,7 +136,7 @@
 	{#if rows.length === 0}
 		<div class="empty hair" data-testid="empty">
 			<p>No holdings yet. Add one below, import a broker file or try the demo portfolio.</p>
-			<button type="button" class="btn" onclick={edits.loadDemo}>Load demo portfolio</button>
+			<button type="button" class="btn" onclick={loadDemo}>Load demo portfolio</button>
 		</div>
 	{:else}
 		{#if summary}
@@ -138,7 +145,7 @@
 				<MockBanner {market} short />
 			</div>
 		{/if}
-		<ul aria-label="Your holdings" bind:this={list}>
+		<ul aria-label="Your holdings" tabindex="-1" bind:this={list}>
 			{#each rows as h, i (h.key)}
 				<li class="row" data-key={h.key}>
 					<span class="who">
