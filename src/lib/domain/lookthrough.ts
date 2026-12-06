@@ -79,6 +79,11 @@ export interface LookThrough extends Contribution {
 	unsplit: number;
 	/** Amount by horizon label, in the portfolio currency; 'other' is outside the transition. */
 	byHorizon: Record<Horizon | 'other', number>;
+	/**
+	 * The part of ownedW that comes from consolidated figures (which include partners' shares), from companies held
+	 * directly or through funds; 0 without bases.
+	 */
+	ownedConsolidatedW: number;
 	/** Owned watts per 1,000 euros of the whole portfolio: the ranking measure. Makers' shipments do not count. */
 	wattsPer1000Eur: number;
 	/** Each fund held, once, with the share of its weight that is looked through (0..1). */
@@ -171,6 +176,7 @@ export function lookThrough(
 		regions: zeros(REGIONS),
 		unsplit: 0,
 		byHorizon: { quick: 0, long: 0, steady: 0, other: 0 },
+		ownedConsolidatedW: 0,
 		wattsPer1000Eur: 0,
 		funds: [],
 		perHolding: [],
@@ -248,6 +254,7 @@ export function lookThrough(
 		res.shippedWPerYear += mine.shippedWPerYear;
 		res.pipelineW += mine.pipelineW;
 		res.storageWhPerYear += mine.storageWhPerYear;
+		res.ownedConsolidatedW += tagged.owned_gw?.consolidated ?? 0;
 		res.perHolding.push({ kind: c.group === 'fund' ? 'fund' : 'company', reason, ...mine, ...(Object.keys(tagged).length && { bases: tagged }) });
 	}
 	if (res.transition > 0) {

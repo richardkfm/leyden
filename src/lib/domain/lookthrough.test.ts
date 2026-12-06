@@ -164,6 +164,15 @@ describe('figure bases', () => {
 		// Mock figures carry no bases, so no tag.
 		expect(lookThrough([{ ticker: 'F', amount: 1000 }], 'EUR', companies, snaps, perEur).perHolding[0].bases).toBeUndefined();
 	});
+	it('give the part of owned watts from consolidated figures, held directly or through a fund', () => {
+		const all = { ...snaps, N: snap('N') };
+		const r = lookThrough([{ ticker: 'A', amount: 1000 }, { ticker: 'F', amount: 1000 }, { ticker: 'N', amount: 1000 }], 'EUR', companies, all, perEur, { basis });
+		// A directly (2,500 W) and half of F through A (1,250 W); N is pro rata.
+		expect(r.ownedConsolidatedW).toBeCloseTo(3750);
+		expect(r.ownedW).toBeCloseTo(6250);
+		expect(lookThrough([{ ticker: 'N', amount: 1000 }], 'EUR', companies, all, perEur, { basis }).ownedConsolidatedW).toBe(0);
+		expect(lookThrough([{ ticker: 'A', amount: 1000 }], 'EUR', companies, all, perEur).ownedConsolidatedW).toBe(0);
+	});
 	it('tag pro-rata figures', () => {
 		const r = lookThrough([{ ticker: 'N', amount: 1000 }], 'EUR', companies, { N: snap('N') }, perEur, { basis });
 		expect(r.ownedW).toBeCloseTo(2500);

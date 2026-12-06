@@ -205,7 +205,10 @@ Rules that hold the design together:
   0 W. Figures count as reported, in owned W, the benchmark, the ranking and the
   regions; a figure whose report states a basis carries its tag on holding lines
   and company pages (consolidated, which includes partners' shares and is
-  explained where its tag first appears; pro rata; lower bound). A listed
+  explained where its tag first appears; pro rata; lower bound); a fund's line
+  says "partly" when only some of its holdings' figures have that basis. Under
+  the owned headline one line gives the part from consolidated figures, direct
+  or through funds (`ownedConsolidatedW`; hidden when 0). A listed
   holding without a market value adds no watts but still counts in the
   transition share, the mix and the regions. Funds are looked through to
   their holdings by weight; only holdings with a market value count

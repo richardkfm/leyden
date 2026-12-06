@@ -3,7 +3,8 @@ import { capacity } from '../src/lib/format.ts';
 import { companyFigure, plain } from './data.ts';
 
 // This server reads tests/fixtures/alphavantage-cache.json, made-up prices in the Alpha Vantage cache format:
-// FSLR has prices, market value and analysts; ENR has prices only; the other listings have no prices.
+// FSLR has prices, market value and analysts; BEP has prices and a market value; ENR has prices only; the other listings
+// have no prices.
 // Capacity and fund holdings come from the committed, sourced CSVs in data/.
 const AV = `http://localhost:${Number(process.env.PW_PORT ?? 4173) + 3}`;
 
@@ -90,4 +91,18 @@ test('portfolio: listings without market data stay in the transition, with the r
 	await expect(page.getByTestId('owned-w')).toHaveText('0 W');
 	await expect(page.getByTestId('shipped-w')).not.toHaveText('0 W a year');
 	await expect(page.getByTestId('horizon').getByRole('img')).toHaveAttribute('aria-label', /Not in Leyden's list 0%/);
+});
+
+test('portfolio: owned watts from consolidated figures are named under the headline and tagged on the line', async ({ page }) => {
+	await page.goto(AV + '/portfolio');
+	const file = { name: 'b.csv', mimeType: 'text/csv', buffer: Buffer.from('Ticker;Amount\nBEP;1000\nFSLR;1000\n') };
+	await page.getByLabel(/Import a broker CSV/).setInputFiles(file);
+	const row = page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem').filter({ hasText: 'Brookfield' });
+	await expect(row.getByTestId('holding-watts')).toContainText("owned (consolidated, includes partners' shares)");
+	// All of the owned watts come from Brookfield's consolidated figure.
+	await expect(page.getByTestId('owned-w')).not.toHaveText('0 W');
+	const owned = (await page.getByTestId('owned-w').textContent()) ?? '';
+	await expect(page.getByTestId('owned-consolidated')).toHaveText(`Of which ${owned} from consolidated figures, which include partners' shares.`);
+	await page.getByRole('button', { name: /Remove Brookfield/ }).click();
+	await expect(page.getByTestId('owned-consolidated')).toHaveCount(0);
 });

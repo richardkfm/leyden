@@ -52,6 +52,11 @@
 				of clean capacity owned by the companies you hold: your slice of what they own, by your share of each (amount ÷ market
 				value). <a href="{resolve('/sources')}#methods-lookthrough" data-testid="methods-link">How look-through works</a>
 			</p>
+			{#if lt.ownedConsolidatedW > 0}
+				<p class="meta" data-testid="owned-consolidated">
+					Of which {power(lt.ownedConsolidatedW)} from consolidated figures, which include partners' shares.
+				</p>
+			{/if}
 		</div>
 		<MockBanner {market} />
 		<div>
