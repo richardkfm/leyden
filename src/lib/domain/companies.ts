@@ -50,3 +50,20 @@ export function activeCountries(c: Company): string[] {
 export function activeIn(companies: Company[], country: string | null): Company[] {
 	return country ? companies.filter((c) => activeCountries(c).includes(country)) : companies;
 }
+
+/**
+ * A short label for a company: the whole name when it has at most 11 characters, else its first word ("Adani", "LG").
+ * A first word that is a country name would read as the country ("China Three Gorges Renewables"), so it is skipped,
+ * and the next words are kept up to 12 characters ("Three Gorges"). Words of the name only: nothing is made up.
+ */
+export function shortName(name: string, countryNames: Iterable<string>): string {
+	if (name.length <= 11) return name;
+	const [first, ...rest] = name.split(' ');
+	if (!rest.length || ![...countryNames].includes(first)) return first;
+	let tag = rest[0];
+	for (const w of rest.slice(1)) {
+		if (tag.length + 1 + w.length > 12) break;
+		tag += ' ' + w;
+	}
+	return tag;
+}

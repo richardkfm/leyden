@@ -98,7 +98,7 @@ src/
     scenario.ts           growth path, required rate, verdict, year the target is reached
     capacity.ts           which figure is a group's capacity (builtMetric, builtKind, METRIC_TEXT); fund files;
                           basis tags (basisTags: one rule for holding lines and company pages, figureBases)
-    companies.ts          price change, rating counts, price ranges, country filter
+    companies.ts          price change, rating counts, price ranges, country filter, short names
     lookthrough.ts        stake -> owned W, shipped W a year, pipeline, storage; funds; regions
     countrysplit.ts       company figures by country (company pages, globe panel, regionShares)
     horizon.ts            projection labels (keys quick / long / steady) and their thresholds

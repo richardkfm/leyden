@@ -19,7 +19,7 @@
 		data.companies.flatMap((c) => {
 			const s = data.snapshots[c.ticker], up = s && upsidePct(s);
 			// A pipeline of 0 means the figure does not apply (a storage or grid maker), null that none is sourced.
-			return s && up !== null && s.marketCapUsdBn && s.pipelineGw ? [{ key: c.ticker, name: c.name, x: s.pipelineGw, y: up, size: s.marketCapUsdBn, color: GROUP_COLORS[c.group], href: href(c.ticker) }] : [];
+			return s && up !== null && s.marketCapUsdBn && s.pipelineGw ? [{ key: c.ticker, name: c.name, tag: data.shortNames[c.ticker] ?? c.name, x: s.pipelineGw, y: up, size: s.marketCapUsdBn, color: GROUP_COLORS[c.group], href: href(c.ticker) }] : [];
 		})
 	);
 	const listed = $derived(data.companies.filter((c) => c.group !== 'fund').length);

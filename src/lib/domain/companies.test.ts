@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Company } from '../data.ts';
 import type { CompanySnapshot } from '../market.ts';
-import { activeIn, changePct, lastDays, ratingCounts, yearChangePct } from './companies.ts';
+import { activeIn, changePct, lastDays, ratingCounts, shortName, yearChangePct } from './companies.ts';
 import { upsidePct } from './horizon.ts';
 
 const snap = (over: Partial<CompanySnapshot> = {}): CompanySnapshot => ({
@@ -49,5 +49,18 @@ describe('activeIn', () => {
 		const list = [co('A', ['156']), co('B', ['840', '156']), co('C', ['840'])];
 		expect(activeIn(list, '840').map((c) => c.ticker)).toEqual(['B', 'C']);
 		expect(activeIn(list, null)).toHaveLength(3);
+	});
+});
+
+describe('shortName', () => {
+	const countries = ['China', 'India', 'United States'];
+	it('keeps a short name whole and cuts a long one to its first word', () => {
+		expect(shortName('First Solar', countries)).toBe('First Solar');
+		expect(shortName('Adani Green Energy', countries)).toBe('Adani');
+		expect(shortName('LG Energy Solution', countries)).toBe('LG');
+	});
+	it('skips a first word that names a country, so the label does not read as the country', () => {
+		expect(shortName('China Three Gorges Renewables', countries)).toBe('Three Gorges');
+		expect(shortName('Canadian Solar Inc.', countries)).toBe('Canadian');
 	});
 });

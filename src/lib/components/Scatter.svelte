@@ -2,6 +2,8 @@
 	export interface Dot {
 		key: string;
 		name: string;
+		/** A short name for its label (companies.ts shortName). */
+		tag: string;
 		/** Project pipeline or order backlog, GW. */
 		x: number;
 		/** Upside to the mean analyst target, %. */
@@ -37,8 +39,6 @@
 	const k = $derived(maxR / Math.sqrt(Math.max(1e-9, ...dots.map((d) => d.size))));
 	const radius = (d: Dot) => Math.max(5, Math.sqrt(d.size) * k);
 	const bySize = $derived([...dots].sort((a, b) => b.size - a.size));
-	/** A short name: the whole name when it is short, else its first word ("Adani", "LG"). */
-	const tagOf = (name: string) => (name.length <= 11 ? name : name.split(' ')[0]);
 	/**
 	 * The largest circles carry a short name, 4 on wide screens and 2 on phones. A label that would overlap one already
 	 * placed is left out; the readout names every circle.
@@ -46,7 +46,7 @@
 	const labelled = $derived.by(() => {
 		const placed: { x: number; y: number; w: number; d: Dot; tag: string }[] = [];
 		for (const d of bySize.slice(0, w < 480 ? 2 : 4)) {
-			const tag = tagOf(d.name), bw = tag.length * 7 + 6, cx = x(d.x), cy = y(d.y);
+			const tag = d.tag, bw = tag.length * 7 + 6, cx = x(d.x), cy = y(d.y);
 			if (placed.every((p) => Math.abs(p.x - cx) * 2 > p.w + bw || Math.abs(p.y - cy) > 16)) placed.push({ x: cx, y: cy, w: bw, d, tag });
 		}
 		return placed;
