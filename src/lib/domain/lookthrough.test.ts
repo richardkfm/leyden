@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Company } from '../data.ts';
 import type { CompanySnapshot } from '../market.ts';
-import { convert, fundLookedThrough, holdingLine, horizon, lookThrough, perPersonW, regionOf } from './lookthrough.ts';
+import { regionOf } from './areas.ts';
+import { horizon } from './horizon.ts';
+import { convert, fundLookedThrough, holdingLine, lookThrough, perPersonW } from './lookthrough.ts';
 
 const perEur = { EUR: 1, USD: 1.25 };
 // format.ts joins numbers and units with a no-break space.

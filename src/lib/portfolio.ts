@@ -1,5 +1,6 @@
 // The portfolio as the user owns it. Private: never part of any public response.
-import { AREAS, type Area, type Currency, type Holding } from './domain/lookthrough.ts';
+import { AREAS, type Area } from './domain/areas.ts';
+import type { Currency, Holding } from './domain/lookthrough.ts';
 import { STARTING_TARGETS } from './domain/targetmix.ts';
 
 export interface Portfolio {

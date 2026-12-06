@@ -2,7 +2,8 @@
 // different measure and do not count). Only the allow-listed fields below ever leave the server; amounts, holdings,
 // totals, currency, email and ids never do.
 import { niceCeil } from '../chart.ts';
-import { AREAS, type Area, type LookThrough } from './lookthrough.ts';
+import { AREAS, type Area } from './areas.ts';
+import type { LookThrough } from './lookthrough.ts';
 
 export interface PublicRankingEntry {
 	handle: string;

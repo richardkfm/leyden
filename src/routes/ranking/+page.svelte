@@ -5,8 +5,7 @@
 	import MockBanner from '#lib/components/MockBanner.svelte';
 	import SourceNote from '#lib/components/SourceNote.svelte';
 	import { C, GROUP_COLORS, PRIVATE_MIX_COLOR } from '#lib/components/palette.ts';
-	import { GROUP_LABELS } from '#lib/domain/areas.ts';
-	import { AREAS } from '#lib/domain/lookthrough.ts';
+	import { AREAS, GROUP_LABELS } from '#lib/domain/areas.ts';
 	import { rankingRows, type PublicRankingEntry } from '#lib/domain/ranking.ts';
 	import { share } from '#lib/format.ts';
 

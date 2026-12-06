@@ -8,9 +8,6 @@ import { BASIS_TEXT, builtKind, builtMetric, leftOut } from './capacity.ts';
 import { horizon, type Horizon } from './horizon.ts';
 import { energy, power } from '../format.ts';
 
-export { AREAS, REGIONS, regionOf, type Area } from './areas.ts';
-export { horizon, type Horizon } from './horizon.ts';
-
 export type Currency = 'EUR' | 'USD';
 
 /** Ticker of a holding outside the transition (anything not in the company list). */

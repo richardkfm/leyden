@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { GROUP_COLORS } from '#lib/components/palette.ts';
 	import { GROUP_LABELS } from '#lib/domain/areas.ts';
-	import type { Area, Currency } from '#lib/domain/lookthrough.ts';
+	import type { Area } from '#lib/domain/areas.ts';
+	import type { Currency } from '#lib/domain/lookthrough.ts';
 	import type { MixRow } from '#lib/domain/targetmix.ts';
 	import { money } from '#lib/format.ts';
 

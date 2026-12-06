@@ -11,7 +11,8 @@
 	import TargetMixPanel from '#lib/components/portfolio/TargetMixPanel.svelte';
 	import { NOT_IN_LIST, otherLabel } from '#lib/domain/brokercsv.ts';
 	import { HORIZON_LABELS, HORIZON_SHORT, horizon, type Horizon } from '#lib/domain/horizon.ts';
-	import { holdingLine, lookThrough, OTHER, perPersonW, type Area } from '#lib/domain/lookthrough.ts';
+	import type { Area } from '#lib/domain/areas.ts';
+	import { holdingLine, lookThrough, OTHER, perPersonW } from '#lib/domain/lookthrough.ts';
 	import { compareMix, shownTargets, stepTarget, targetSum } from '#lib/domain/targetmix.ts';
 	import { power, share } from '#lib/format.ts';
 	import { own } from '#lib/own.ts';
