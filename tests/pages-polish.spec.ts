@@ -219,8 +219,42 @@ test.describe('company pages with a real provider', () => {
 test.describe('company pages', () => {
 	test('a long list of other countries folds into a disclosure (D-5)', async ({ page }) => {
 		await page.goto('/companies/VWS');
+test.describe('company page layout (D2-1, D2-6)', () => {
+	test('a fund shows its top holdings in the main column and folds the rest', async ({ page }) => {
+		await page.goto(AV + '/companies/ICLN');
+		const holdings = page.locator('.main').getByTestId('fund-holdings');
+		await expect(holdings).toBeVisible();
+		const shown = holdings.locator('> ul.holdings li');
+		expect(await shown.count()).toBeLessThanOrEqual(8);
+		const more = holdings.getByTestId('more-holdings');
+		if (await more.count()) {
+			await expect(more.locator('summary')).toHaveText(/^Show the \d+ other holdings$/);
+			await expect(more.locator('li').first()).toBeHidden();
+		}
+		await expect(holdings.getByTestId('fund-source')).toContainText('Holdings as of');
+		// The fund panel speaks of Leyden's list and the issuer, not of an annual report or analysts.
+		const panelNote = page.locator('.side > [data-testid="source-note"]');
+		await expect(panelNote).toContainText("Leyden's company list");
+		await expect(panelNote).not.toContainText(/annual report|analyst/);
+	});
+
+	test('without a price chart a company shows its countries in the main column', async ({ page }) => {
+		await page.goto(AV + '/companies/VWS');
+		await expect(page.locator('.main').getByTestId('countries')).toBeVisible();
+		await page.goto('/companies/VWS');
+		await expect(page.locator('.side').getByTestId('countries')).toBeVisible();
+	});
+});
+
 		const others = page.getByTestId('other-countries');
-		await expect(others.locator('summary')).toHaveText(/^\d+ other countries$/);
+		await expect(others.locator('summary')).toHaveText(/^Show the \d+ other countries$/);
+		// Right under the bars whose "other countries" row it opens, before their source note (D2-5).
+		const split = page.getByTestId('split-shipped_gw_per_year');
+		const below = (await split.locator('ul.bars').boundingBox())!;
+		const note = (await split.getByTestId('source-note').boundingBox())!;
+		const summary = (await others.locator('summary').boundingBox())!;
+		expect(summary.y).toBeGreaterThan(below.y);
+		expect(summary.y).toBeLessThan(note.y);
 		await expect(others.locator('.chip').first()).toBeHidden();
 		expect((await others.locator('summary').boundingBox())!.height).toBeGreaterThanOrEqual(44);
 		await others.locator('summary').click();
