@@ -61,7 +61,7 @@
 	const p = $derived(store.portfolio);
 	const perEur = $derived(data.fx.perEur);
 	const byTicker = $derived(Object.fromEntries(data.companies.map((c) => [c.ticker, c])));
-	const lt = $derived(lookThrough(p.holdings, p.currency, byTicker, data.snapshots, perEur, { regionShares: data.regionShares, uncovered: data.uncovered }));
+	const lt = $derived(lookThrough(p.holdings, p.currency, byTicker, data.snapshots, perEur, { regionShares: data.regionShares, uncovered: data.uncovered, basis: data.basis }));
 	const targets = $derived(shownTargets(p.targets));
 	const mixRows = $derived(compareMix(lt.byArea, lt.transition, targets));
 	const sum = $derived(targetSum(targets));

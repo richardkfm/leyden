@@ -2,7 +2,7 @@
 import type { CapacityFigure, CapacityMetric, Company, CountryFigure, Group } from '../data.ts';
 import type { RegionKey } from '../market.ts';
 import { regionOf } from './areas.ts';
-import { headlineMetric } from './capacity.ts';
+import { headlineMetric, leftOut } from './capacity.ts';
 import { activeCountries } from './companies.ts';
 
 export const METRIC_ORDER: CapacityMetric[] = ['owned_gw', 'shipped_gw_per_year', 'pipeline_gw', 'storage_gwh_per_year'];
@@ -49,11 +49,12 @@ export function countrySplits(rows: CountryFigure[], totals: Partial<Record<Capa
  * A company's headline figure (headlineMetric: owned, shipped or storage) split into look-through regions by the
  * countries its report names, as shares of the total, 0..1. What the report does not assign to a country is left
  * out, so the shares add up to less than 1 when the split is incomplete. Null when the report names no country for
- * that figure: then the company is not split by country at all.
+ * that figure, or when the figure is left out (consolidated owned capacity): then the company is not split by country.
  */
 export function regionShares(group: Group, rows: CountryFigure[], totals: Partial<Record<CapacityMetric, CapacityFigure>>): Partial<Record<RegionKey, number>> | null {
 	const metric = headlineMetric(group);
-	const total = metric ? totals[metric]?.value : undefined;
+	if (!metric || leftOut(metric, totals[metric]?.basis)) return null;
+	const total = totals[metric]?.value;
 	const mine = rows.filter((r) => r.metric === metric && r.value > 0);
 	if (!total || !(total > 0) || !mine.length) return null;
 	const shares: Partial<Record<RegionKey, number>> = {};

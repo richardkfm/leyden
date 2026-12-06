@@ -126,6 +126,32 @@ describe('zero reasons', () => {
 	});
 });
 
+describe('consolidated figures', () => {
+	const basis = { A: { owned_gw: 'consolidated' as const }, N: { owned_gw: 'pro_rata' as const, pipeline_gw: 'pro_rata' as const } };
+	it('leave consolidated owned capacity out of owned watts and the ranking measure, but keep the pipeline', () => {
+		const r = lookThrough([{ ticker: 'A', amount: 1000 }], 'EUR', companies, snaps, perEur, { basis });
+		expect(r.ownedW).toBe(0);
+		expect(r.wattsPer1000Eur).toBe(0);
+		expect(r.pipelineW).toBeCloseTo(5000);
+		expect(r.perHolding[0]).toMatchObject({ reason: null, basis: { owned_gw: 'consolidated' } });
+	});
+	it('say why a holding adds nothing when its only figure is consolidated', () => {
+		const s = { A: snap('A', { pipelineGw: 0 }) };
+		const r = lookThrough([{ ticker: 'A', amount: 1000 }], 'EUR', companies, s, perEur, { basis });
+		expect(r.perHolding[0].reason).toBe('consolidated');
+	});
+	it("leave a fund's consolidated holdings out too", () => {
+		const r = lookThrough([{ ticker: 'F', amount: 1000 }], 'EUR', companies, snaps, perEur, { basis });
+		expect(r.ownedW).toBe(0);
+		expect(r.pipelineW).toBeCloseTo(2500);
+	});
+	it('count pro-rata figures', () => {
+		const r = lookThrough([{ ticker: 'N', amount: 1000 }], 'EUR', companies, { N: snap('N') }, perEur, { basis });
+		expect(r.ownedW).toBeCloseTo(2500);
+		expect(holdingLine(r.perHolding[0])).toBe('2.50 kW owned (pro rata) · 5.00 kW pipeline (pro rata)');
+	});
+});
+
 describe('holdingLine', () => {
 	const z = { ownedW: 0, shippedWPerYear: 0, pipelineW: 0, storageWhPerYear: 0 };
 	it('names what a holding adds, owned and shipped apart', () => {
@@ -137,7 +163,15 @@ describe('holdingLine', () => {
 		expect(holdingLine({ kind: 'company', reason: 'exchange-not-covered', ...z }, 'Copenhagen')).toBe('0 W: the market data provider does not cover Copenhagen listings');
 		expect(holdingLine({ kind: 'other', reason: 'not-in-list', ...z })).toBe("0 W: not in Leyden's list");
 		expect(holdingLine({ kind: 'company', reason: 'no-figure', ...z })).toBe('0 W: no sourced capacity figure');
+		expect(holdingLine({ kind: 'company', reason: 'consolidated', ...z })).toBe("0 W: consolidated figure, includes partners' shares; not counted");
 	});
+	it('tags figures with their basis and names consolidated owned capacity as not counted', () => {
+		expect(holdingLine({ kind: 'company', reason: null, ...z, storageWhPerYear: 30, basis: { storage_gwh_per_year: 'lower_bound' } })).toBe('30 Wh storage a year (lower bound)');
+		expect(holdingLine({ kind: 'company', reason: null, ...z, pipelineW: 1100, basis: { owned_gw: 'consolidated' } })).toBe(
+			"1.10 kW pipeline · owned: consolidated figure, includes partners' shares; not counted"
+		);
+	});
+
 });
 
 describe('regions', () => {

@@ -1,6 +1,6 @@
 // Turns sourced company figures (data/company-capacity.csv) and fund holdings files into the figures
 // look-through uses. Pure, so the rule of which figure counts for which kind of company lives in one place.
-import type { CapacityFigure, CapacityMetric, Company, FundData, Group } from '../data.ts';
+import type { Basis, CapacityFigure, CapacityMetric, Company, Dataset, FundData, Group } from '../data.ts';
 import type { FundLookThrough, RegionKey } from '../market.ts';
 import { AREAS, REGIONS, regionOf, type Area } from './areas.ts';
 
@@ -54,6 +54,35 @@ export const METRIC_TEXT: Record<CapacityMetric, { label: string; short: string;
 /** The figure that best says what a company of this group builds: its capacity figure, else its storage. */
 export function headlineMetric(group: Group): CapacityMetric | null {
 	return BUILT[group] ?? (STORAGE[group] ? 'storage_gwh_per_year' : null);
+}
+
+/**
+ * How each basis is named: `tag` after a value ("20 GW owned (pro rata)"), `text` where there is room to say what it
+ * means. Consolidated owned capacity includes partners' shares, so it is left out of owned watts, the per-person
+ * benchmark, the ranking and the regions until a pro-rata figure is sourced.
+ */
+export const BASIS_TEXT: Record<Basis, { tag: string; text: string }> = {
+	consolidated: { tag: 'consolidated', text: "consolidated figure, includes partners' shares" },
+	pro_rata: { tag: 'pro rata', text: "pro rata: the company's own share only" },
+	lower_bound: { tag: 'lower bound', text: 'lower bound: the report says "more than"' }
+};
+
+/** The short tag of a figure's basis, e.g. "pro rata", or '' when the report states none. */
+export function basisLabel(basis: Basis | null | undefined): string {
+	return basis ? BASIS_TEXT[basis].tag : '';
+}
+
+/** Whether a figure is left out of owned watts, the benchmark, the ranking and the regions: consolidated owned capacity. */
+export function leftOut(metric: CapacityMetric, basis: Basis | null | undefined): boolean {
+	return metric === 'owned_gw' && basis === 'consolidated';
+}
+
+/** Each company's figures that state a basis, by ticker and metric, for look-through. */
+export function figureBases(capacity: Dataset['capacity']): Record<string, Partial<Record<CapacityMetric, Basis>>> {
+	const out: Record<string, Partial<Record<CapacityMetric, Basis>>> = {};
+	for (const [ticker, figs] of Object.entries(capacity))
+		for (const [m, f] of Object.entries(figs) as [CapacityMetric, CapacityFigure][]) if (f.basis) (out[ticker] ??= {})[m] = f.basis;
+	return out;
 }
 
 export function companyCapacity(c: Company, figs: Partial<Record<CapacityMetric, CapacityFigure>> = {}): CompanyCapacity {

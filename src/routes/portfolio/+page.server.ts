@@ -1,6 +1,7 @@
 // Public data only. The portfolio never goes through this load: signed out it lives in the browser, signed in
 // the page fetches it from /api/portfolio. Either way the look-through is computed in the browser.
 import { marketSourceNumber } from '#lib/sources.ts';
+import { figureBases } from '#lib/domain/capacity.ts';
 import { regionShares } from '#lib/domain/countrysplit.ts';
 import { dataset } from '#lib/server/dataset.ts';
 import { allSnapshots, market, marketInfo } from '#lib/server/market/index.ts';
@@ -31,6 +32,8 @@ export async function load() {
 		// Listings the market data provider cannot give data for, so the page can say why they add no watts.
 		uncovered: companies.filter((c) => !market.covers(c)).map((c) => c.ticker),
 		regionShares: shares,
+		// Bases of the sourced figures, so consolidated owned capacity is left out; mock figures have none.
+		basis: marketInfo.capacityMock ? {} : figureBases(capacity),
 		regionRefs,
 		fx,
 		target: world.target,

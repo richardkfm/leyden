@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CapacityFigure, Company, CountryFigure } from '../data.ts';
 import { activeInCountry, countrySplits, regionShares } from './countrysplit.ts';
 
-const fig = (value: number): CapacityFigure => ({ value, asOf: '2025-12-31', sourceId: 's', note: '' });
+const fig = (value: number, basis: CapacityFigure['basis'] = null): CapacityFigure => ({ value, asOf: '2025-12-31', sourceId: 's', basis, note: '' });
 const cf = (iso: string, metric: CountryFigure['metric'], value: number): CountryFigure => ({ iso, metric, value, asOf: '2025-12-31', sourceId: 's', note: '' });
 const co = (ticker: string, group: Company['group'], countries: string[]): Company => ({ ticker, name: ticker, exchange: 'X', currency: 'EUR', group, role: '', countries, sourceId: 's' });
 
@@ -14,6 +14,12 @@ describe('regionShares', () => {
 		expect(r['840']).toBeCloseTo(0.4);
 		expect(r.R).toBeUndefined();
 	});
+	it('leaves a consolidated owned figure out, so the company is not split by country', () => {
+		const rows = [cf('276', 'owned_gw', 2), cf('840', 'owned_gw', 4)];
+		expect(regionShares('own', rows, { owned_gw: fig(10, 'consolidated') })).toBeNull();
+		expect(regionShares('own', rows, { owned_gw: fig(10, 'pro_rata') })).toEqual({ EU: 0.2, '840': 0.4 });
+	});
+
 	it('uses the figure look-through uses for the group, not another one', () => {
 		// A wind maker reports owned capacity by country too; its headline figure is shipments.
 		expect(regionShares('win', [cf('156', 'owned_gw', 1)], { owned_gw: fig(1), shipped_gw_per_year: fig(5) })).toBeNull();
