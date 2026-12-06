@@ -15,7 +15,7 @@
 
 <script lang="ts">
 	import { linear, niceTicks, sqrtScale, sqrtTicks } from '#lib/chart.ts';
-	import { signedPct } from '#lib/format.ts';
+	import { capacity, signedPct, usdBn } from '#lib/format.ts';
 	import { C } from './palette.ts';
 
 	let { dots }: { dots: Dot[] } = $props();
@@ -55,7 +55,7 @@
 
 	let hover: Dot | null = $state(null);
 	let focused: string | null = $state(null);
-	const line = (d: Dot) => `${d.name}: ${d.x.toFixed(1)} GW pipeline, ${signedPct(d.y, 0)} to mean target, $${d.size.toFixed(1)} bn market value`;
+	const line = (d: Dot) => `${d.name}: ${capacity(d.x)} pipeline, ${signedPct(d.y, 0)} to mean target, ${usdBn(d.size)} market value`;
 </script>
 
 <p class="readout" aria-live="polite">
