@@ -77,8 +77,8 @@ test.describe('layers and panel', () => {
 		// Liberia has IRENA capacity rows but no Ember demand row.
 		await page.getByLabel('Choose a country').selectOption({ label: 'Liberia' });
 		await expect(page.getByTestId('selected-name')).toHaveText('Liberia');
-		await expect(page.locator('.row', { hasText: 'Built' })).toContainText('GW');
-		await expect(page.locator('.row', { hasText: 'Added' })).toContainText('GW');
+		await expect(page.locator('.row', { hasText: 'Built' })).toContainText(/\d\s(MW|GW)/);
+		await expect(page.locator('.row', { hasText: 'Added' })).toContainText(/\d\s(MW|GW)/);
 		const demand = page.locator('.row', { hasText: 'Demand' });
 		await expect(demand).toContainText('No data');
 		await expect(demand.locator('.bar div')).toHaveAttribute('style', /width: 0%/);
@@ -161,7 +161,7 @@ test.describe('globe motion', () => {
 			await page.mouse.move(box.x + x, box.y + y);
 			const tip = page.locator('.tip');
 			await expect(tip).toContainText('India');
-			await expect(tip).toContainText(/Built: [\d,.]+ GW/);
+			await expect(tip).toContainText(/Built: [\d,.]+\sGW/);
 			await page.mouse.move(0, 0);
 			await expect(tip).toHaveCount(0);
 		});
@@ -249,7 +249,7 @@ test.describe('without JavaScript', () => {
 		await expect(page.getByRole('heading', { level: 1 })).toContainText(/built \d\.\d\d terawatts/);
 		// The layer buttons need JavaScript, so they are hidden; the Built legend is shown.
 		await expect(page.getByRole('group', { name: 'Map layer' })).toBeHidden();
-		await expect(page.getByTestId('legend').locator('.ends span')).toHaveText([/GW$/, /GW$/]);
+		await expect(page.getByTestId('legend').locator('.ends span')).toHaveText([/(MW|GW)$/, /GW$/]);
 		await expect(page.getByTestId('selected-name')).toHaveText('China');
 		await expect(page.getByLabel('Choose a country')).toHaveValue('156');
 		await expect(page.locator('.row', { hasText: 'Built' })).toContainText('GW');

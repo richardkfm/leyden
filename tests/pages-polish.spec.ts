@@ -79,7 +79,7 @@ test.describe('home hero', () => {
 		const R = (box.width / 2) * 0.94;
 		// Central India, as in interaction.spec.ts.
 		await canvas.tap({ position: { x: box.width / 2 + 0.129 * R, y: box.height / 2 - 0.073 * R } });
-		await expect(caption).toHaveText(/^India · Built: [\d,.]+ GW$/);
+		await expect(caption).toHaveText(/^India · Built: [\d,.]+\sGW$/);
 		await expect(caption).toBeInViewport();
 		await expect(page.getByTestId('active-here').getByRole('heading')).toHaveText('Listed companies active in India');
 	});
@@ -103,7 +103,7 @@ test.describe('home hero', () => {
 		await expect(ends.first()).toHaveText('≤ 100 MW');
 		await page.getByRole('button', { name: 'Added' }).click();
 		await expect(ends.first()).toHaveText('≤ 100 MW');
-		await expect(ends.last()).toHaveText(/^[\d,.]+ GW$/);
+		await expect(ends.last()).toHaveText(/^[\d,.]+\sGW$/);
 	});
 });
 
@@ -170,7 +170,7 @@ test.describe('number formats', () => {
 
 	test('market value says it is in US dollars next to a price in another currency (D-12)', async ({ page }) => {
 		await page.goto('/companies/VWS');
-		await expect(page.getByTestId('market-value')).toHaveText(/^Market value, USD\s*\$[\d,.]+ bn$/);
+		await expect(page.getByTestId('market-value')).toHaveText(/^Market value, USD\s*\$[\d,.]+\sbn$/);
 	});
 
 	test('fund shares use one precision per list (D-11)', async ({ page }) => {
