@@ -93,7 +93,8 @@
 					share of a figure is that stake times the figure, as the company’s own report gives it. Figures count as
 					reported. A tag on company pages and holding lines says when the report states a basis: consolidated (it
 					includes partners’ shares, so it can overstate a holder’s share), pro rata (the company’s own share) or a
-					lower bound (the report says “more than”).
+					lower bound (the report says “more than”). A fund’s line says “partly” when only some of its holdings’ figures
+					have that basis.
 				</p>
 				{#if ex}
 					{@const r = ex.result}

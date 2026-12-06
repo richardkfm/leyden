@@ -147,10 +147,22 @@ describe('figure bases', () => {
 		const plain = lookThrough(holdings, 'EUR', companies, all, perEur);
 		for (const k of ['ownedW', 'shippedWPerYear', 'pipelineW', 'storageWhPerYear', 'wattsPer1000Eur'] as const) expect(tagged[k]).toBe(plain[k]);
 	});
-	it("count a fund's consolidated holdings, untagged on the fund's line", () => {
+	it("count a fund's consolidated holdings and tag the fund's line with them", () => {
 		const r = lookThrough([{ ticker: 'F', amount: 1000 }], 'EUR', companies, snaps, perEur, { basis });
 		expect(r.ownedW).toBeCloseTo(1250);
-		expect(r.perHolding[0].bases).toBeUndefined();
+		expect(r.perHolding[0].bases).toEqual({ owned_gw: { consolidated: r.ownedW } });
+		expect(sp(holdingLine(r.perHolding[0]))).toBe("1.25 kW owned (consolidated, includes partners' shares) · 2.50 kW pipeline");
+	});
+	it("say which part of a fund's watts comes from figures of each basis", () => {
+		const fund = { holdings: [{ ticker: 'A', weight: 0.25 }, { ticker: 'N', weight: 0.25 }, { ticker: 'B', weight: 0.5 }], mix: {}, regions: {}, source: null };
+		const all = { ...snaps, F: snap('F', { consensus: null, fund }), N: snap('N'), B: snap('B') };
+		const r = lookThrough([{ ticker: 'F', amount: 1000 }], 'EUR', { ...companies, B: co('B', 'own', ['840']) }, all, perEur, { basis });
+		expect(r.perHolding[0].bases?.owned_gw?.consolidated).toBeCloseTo(625);
+		expect(sp(holdingLine(r.perHolding[0]))).toBe(
+			"2.50 kW owned (partly consolidated, includes partners' shares; partly pro rata) · 5.00 kW pipeline (partly pro rata)"
+		);
+		// Mock figures carry no bases, so no tag.
+		expect(lookThrough([{ ticker: 'F', amount: 1000 }], 'EUR', companies, snaps, perEur).perHolding[0].bases).toBeUndefined();
 	});
 	it('tag pro-rata figures', () => {
 		const r = lookThrough([{ ticker: 'N', amount: 1000 }], 'EUR', companies, { N: snap('N') }, perEur, { basis });

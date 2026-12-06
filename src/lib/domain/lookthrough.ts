@@ -1,6 +1,6 @@
 // Look-through watts: a holder's share of the clean capacity the companies they hold own, ship and plan.
 // Pure functions, used in the browser (signed-out portfolios) and on the server (ranking).
-import type { CapacityMetric, Company } from '../data.ts';
+import type { Basis, CapacityMetric, Company } from '../data.ts';
 import type { CompanySnapshot, FundLookThrough, RegionKey } from '../market.ts';
 import { own } from '../own.ts';
 import { AREAS, REGIONS, type Area } from './areas.ts';
@@ -59,7 +59,10 @@ export interface HoldingLook extends Contribution {
 	kind: 'company' | 'fund' | 'other';
 	/** Why the holding adds nothing; null when it adds something. */
 	reason: ZeroReason | null;
-	/** The part of its watts that comes from figures stating a basis, so its line can tag them; absent when none. */
+	/**
+	 * The part of its watts that comes from figures stating a basis (a fund's: its holdings' figures), so its line can tag
+	 * them; absent when none.
+	 */
 	bases?: BasisAmounts;
 }
 
@@ -128,16 +131,24 @@ const byMetric = (c: Contribution): MetricAmounts => ({
 	storage_gwh_per_year: c.storageWhPerYear
 });
 
-/** A stake of `amountUsd` in one company. Without a market value the stake is unknown and adds nothing. */
-function stakeIn(c: Company, s: CompanySnapshot, amountUsd: number, into: Contribution): void {
+/**
+ * A stake of `amountUsd` in one company, added to `into`; the part from figures stating a basis (`bases`, the
+ * company's) is added to `tagged`. Without a market value the stake is unknown and adds nothing.
+ */
+function stakeIn(c: Company, s: CompanySnapshot, amountUsd: number, into: Contribution, tagged: BasisAmounts, bases: Bases | undefined): void {
 	if (!hasMarketValue(s)) return;
 	const f = (amountUsd / (s.marketCapUsdBn! * 1e9)) * 1e9;
 	// A figure without a sourced value (null) adds nothing.
 	const kind = builtKind(c.group);
-	if (kind === 'owned') into.ownedW += f * (s.builtGw ?? 0);
-	if (kind === 'shipped') into.shippedWPerYear += f * (s.builtGw ?? 0);
-	into.pipelineW += f * (s.pipelineGw ?? 0);
-	into.storageWhPerYear += f * (s.storageGwhPerYear ?? 0);
+	const d: Contribution = {
+		ownedW: kind === 'owned' ? f * (s.builtGw ?? 0) : 0,
+		shippedWPerYear: kind === 'shipped' ? f * (s.builtGw ?? 0) : 0,
+		pipelineW: f * (s.pipelineGw ?? 0),
+		storageWhPerYear: f * (s.storageGwhPerYear ?? 0)
+	};
+	for (const k of Object.keys(d) as (keyof Contribution)[]) into[k] += d[k];
+	for (const [m, parts] of Object.entries(basisAmounts(byMetric(d), bases)) as [CapacityMetric, Partial<Record<Basis, number>>][])
+		for (const [b, v] of Object.entries(parts) as [Basis, number][]) (tagged[m] ??= {})[b] = (tagged[m]?.[b] ?? 0) + v;
 }
 
 /** Why a company with a market value adds nothing: a figure is missing, or none applies to its kind. */
@@ -184,12 +195,13 @@ export function lookThrough(
 		res.byHorizon[s ? horizon(s) : 'steady'] += amount;
 		const usd = convert(amount, currency, 'USD', perEur);
 		const mine = zero();
+		const tagged: BasisAmounts = {};
 		let reason: ZeroReason | null = null;
 		if (c.group === 'fund') {
 			if (s?.fund) {
 				for (const { ticker, weight } of s.fund.holdings) {
 					const hc = own(companies, ticker), hs = own(snaps, ticker);
-					if (hc && hs) stakeIn(hc, hs, usd * weight, mine);
+					if (hc && hs) stakeIn(hc, hs, usd * weight, mine, tagged, own(bases, ticker));
 				}
 				for (const a of AREAS) res.byArea[a] += amount * (s.fund.mix[a] ?? 0);
 				let assigned = 0;
@@ -218,7 +230,7 @@ export function lookThrough(
 			if (!s) reason = uncovered.has(h.ticker) ? 'exchange-not-covered' : 'no-market-data';
 			else if (!hasMarketValue(s)) reason = 'no-market-value';
 			else {
-				stakeIn(c, s, usd, mine);
+				stakeIn(c, s, usd, mine, tagged, own(bases, c.ticker));
 				if (!adds(mine)) reason = companyZero(c, s);
 			}
 		}
@@ -236,7 +248,6 @@ export function lookThrough(
 		res.shippedWPerYear += mine.shippedWPerYear;
 		res.pipelineW += mine.pipelineW;
 		res.storageWhPerYear += mine.storageWhPerYear;
-		const tagged = c.group === 'fund' ? {} : basisAmounts(byMetric(mine), own(bases, c.ticker));
 		res.perHolding.push({ kind: c.group === 'fund' ? 'fund' : 'company', reason, ...mine, ...(Object.keys(tagged).length && { bases: tagged }) });
 	}
 	if (res.transition > 0) {
