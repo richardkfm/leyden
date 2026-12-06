@@ -1,6 +1,6 @@
 // Public data only. The portfolio never goes through this load: signed out it lives in the browser, signed in
 // the page fetches it from /api/portfolio. Either way the look-through is computed in the browser.
-import { marketSourceNumber } from '#lib/sources.ts';
+import { marketSourceNumber, sourceById, sourceNumber } from '#lib/sources.ts';
 import { figureBases } from '#lib/domain/capacity.ts';
 import { regionShares } from '#lib/domain/countrysplit.ts';
 import { dataset } from '#lib/server/dataset.ts';
@@ -8,8 +8,8 @@ import { allSnapshots, market, marketInfo } from '#lib/server/market/index.ts';
 
 export async function load() {
 	const { companies, fx, world, sources, countryFigures, capacity, funds } = dataset;
-	const cite = (id: string) => sources.find((s) => s.id === id) ?? null;
-	const num = (id: string) => sources.find((s) => s.id === id)?.n ?? [];
+	const cite = (id: string) => sourceById(sources, id) ?? null;
+	const num = (id: string) => sourceNumber(sources, id) ?? [];
 	const population = world.population ?? null;
 	// Each company's figure by region, from its report's split by country (sourced whatever the provider), and the
 	// sources each holding's regions come from: the split's sources, or a fund issuer's country weights.
