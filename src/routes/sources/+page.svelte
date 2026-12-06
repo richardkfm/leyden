@@ -90,7 +90,10 @@
 				<p class="meta">
 					Look-through turns money into watts. Your stake in a company is the amount you hold divided by the company’s
 					market value, in the same currency; amounts in other currencies are converted at ECB reference rates. Your
-					share of a figure is that stake times the figure, as the company’s own report gives it.
+					share of a figure is that stake times the figure, as the company’s own report gives it. Figures count as
+					reported. A tag on company pages and holding lines says when the report states a basis: consolidated (it
+					includes partners’ shares, so it can overstate a holder’s share), pro rata (the company’s own share) or a
+					lower bound (the report says “more than”).
 				</p>
 				{#if ex}
 					{@const r = ex.result}
@@ -143,8 +146,7 @@
 				{/if}
 				<p class="meta">
 					The target mix on the portfolio page shows equal shares, {STARTING_TARGETS.sol}% for each of the five areas,
-					until you set your own. They are neutral starting values, not a recommendation. Each company page says what its
-					figures include, for example consolidated or pro rata, or a lower bound.
+					until you set your own. They are neutral starting values, not a recommendation.
 				</p>
 			</div>
 		</div>

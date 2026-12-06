@@ -38,7 +38,8 @@
 	<p class="meta" data-testid="ranking-measure">
 		Ranks the clean capacity each euro owns through the companies held, by stake, so no one's wealth is visible. Only capacity
 		the companies own counts: makers' yearly shipments (solar modules, wind turbines) are a different measure and are left
-		out, and so are consolidated figures, which include partners' shares, until a pro-rata figure is sourced. Holdings the
+		out. Figures count as each company reports them; a tag on company pages and holding lines says when a figure is
+		consolidated (it includes partners' shares, so it can overstate a holder's share), pro rata or a lower bound. Holdings the
 		market data provider gives no market value for add 0 W but still count in the euros, so they lower a portfolio's value.
 		Only public accounts with a saved portfolio appear. Values use the market data shown on company pages{data.marketInfo.mock ? ', which is mock data for now' : data.marketInfo.capacityMock ? '; company capacity is mock data for now' : ''}.
 		<a href="{resolve('/sources')}#methods-lookthrough" data-testid="methods-link">How the ranking is worked out</a>

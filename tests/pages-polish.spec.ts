@@ -362,11 +362,16 @@ test.describe('sources and methods', () => {
 		await expect(ex).toContainText('Not split by country');
 		await expect(page.locator('.methods')).toContainText('20% for each of the five areas');
 		await expect(page.locator('.methods')).toContainText('not a recommendation');
+		// Figures count as reported; the basis tag only informs.
+		await expect(page.locator('.methods')).toContainText('Figures count as reported');
+		await expect(page.locator('.methods')).toContainText('consolidated (it includes partners’ shares, so it can overstate a holder’s share)');
 		for (const href of await ex.locator('sup a').evaluateAll((as) => as.map((a) => a.getAttribute('href')))) expect(href).toMatch(/^\/sources#src-\d+$/);
 	});
 
 	test('the portfolio and the ranking link to the method (I-5)', async ({ page }) => {
 		await page.goto('/ranking');
+		await expect(page.getByTestId('ranking-measure')).toContainText('Figures count as each company reports them');
+		await expect(page.getByTestId('ranking-measure')).not.toContainText('left out, and so are consolidated');
 		await page.getByTestId('ranking-measure').getByTestId('methods-link').click();
 		await expect(page).toHaveURL(/\/sources#methods-lookthrough$/);
 		await expect(page.getByRole('heading', { name: 'Look-through and ranking' })).toBeInViewport();
