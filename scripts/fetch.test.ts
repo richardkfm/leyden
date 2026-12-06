@@ -1,7 +1,10 @@
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { px, readEmber } from './fetch-data.ts';
 import { readIshares } from './fetch-funds.ts';
-import { atLeast, getJson, getText } from './http.ts';
+import { atLeast, getJson, getText, writeAll } from './http.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -36,6 +39,13 @@ describe('http helpers', () => {
 	it('atLeast passes a long enough list and stops a short one', () => {
 		expect(atLeast('rows', [1, 2], 2)).toEqual([1, 2]);
 		expect(() => atLeast('rows', [1], 2)).toThrow('rows: 1 found, expected at least 2');
+	});
+
+	it('writeAll writes every file and leaves no temporary file', () => {
+		const dir = mkdtempSync(join(tmpdir(), 'leyden-fetch-'));
+		writeAll({ [join(dir, 'a.csv')]: 'a\n', [join(dir, 'b.csv')]: 'b\n' });
+		expect(readdirSync(dir).sort()).toEqual(['a.csv', 'b.csv']);
+		expect(readFileSync(join(dir, 'b.csv'), 'utf8')).toBe('b\n');
 	});
 });
 
