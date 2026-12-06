@@ -4,7 +4,7 @@ import type { Basis, CapacityMetric, Company } from '../data.ts';
 import type { CompanySnapshot, FundLookThrough, RegionKey } from '../market.ts';
 import { own } from '../own.ts';
 import { AREAS, REGIONS, type Area } from './areas.ts';
-import { BASIS_TEXT, builtKind, builtMetric, leftOut } from './capacity.ts';
+import { basisLabel, builtKind } from './capacity.ts';
 import { horizon, type Horizon } from './horizon.ts';
 import { energy, power } from '../format.ts';
 
@@ -50,19 +50,10 @@ export interface Contribution {
  * - no-market-data: listed, but the provider has no data for it (yet).
  * - no-market-value: the provider has a price but no market value, so the stake is unknown.
  * - no-figure: no sourced capacity, pipeline or storage figure.
- * - consolidated: its owned capacity is a consolidated figure (partners' shares included), which is not counted.
  * - not-applicable: its kind of company builds no generation or storage (the grid group).
  * - fund-none: a fund none of whose holdings can be looked through.
  */
-export type ZeroReason =
-	| 'not-in-list'
-	| 'exchange-not-covered'
-	| 'no-market-data'
-	| 'no-market-value'
-	| 'no-figure'
-	| 'consolidated'
-	| 'not-applicable'
-	| 'fund-none';
+export type ZeroReason = 'not-in-list' | 'exchange-not-covered' | 'no-market-data' | 'no-market-value' | 'no-figure' | 'not-applicable' | 'fund-none';
 
 /** Bases of a company's figures that state one, by metric (capacity.ts figureBases). */
 export type Bases = Partial<Record<CapacityMetric, Basis>>;
@@ -110,8 +101,8 @@ export interface LookThroughOptions {
 	/** Tickers listed on an exchange the market data provider does not cover. */
 	uncovered?: readonly string[];
 	/**
-	 * Bases of the sourced figures, by ticker (capacity.ts figureBases); consolidated owned capacity is left out. Omit
-	 * when the figures are not sourced (mock provider).
+	 * Bases of the sourced figures, by ticker (capacity.ts figureBases), so holding lines can tag them; they count as
+	 * reported. Omit when the figures are not sourced (mock provider).
 	 */
 	basis?: Record<string, Bases>;
 }
@@ -133,28 +124,20 @@ const zeros = <K extends string>(keys: readonly K[]) => Object.fromEntries(keys.
 const zero = (): Contribution => ({ ownedW: 0, shippedWPerYear: 0, pipelineW: 0, storageWhPerYear: 0 });
 const adds = (c: Contribution) => c.ownedW > 0 || c.shippedWPerYear > 0 || c.pipelineW > 0 || c.storageWhPerYear > 0;
 
-/** True when the company's capacity figure is left out (capacity.ts leftOut). */
-function builtLeftOut(c: Company, b: Bases | undefined): boolean {
-	const m = builtMetric(c.group);
-	return !!m && leftOut(m, b?.[m]);
-}
-
 /** A stake of `amountUsd` in one company. Without a market value the stake is unknown and adds nothing. */
-function stakeIn(c: Company, s: CompanySnapshot, amountUsd: number, into: Contribution, b: Bases | undefined): void {
+function stakeIn(c: Company, s: CompanySnapshot, amountUsd: number, into: Contribution): void {
 	if (!hasMarketValue(s)) return;
 	const f = (amountUsd / (s.marketCapUsdBn! * 1e9)) * 1e9;
 	// A figure without a sourced value (null) adds nothing.
-	const built = builtLeftOut(c, b) ? 0 : (s.builtGw ?? 0);
 	const kind = builtKind(c.group);
-	if (kind === 'owned') into.ownedW += f * built;
-	if (kind === 'shipped') into.shippedWPerYear += f * built;
+	if (kind === 'owned') into.ownedW += f * (s.builtGw ?? 0);
+	if (kind === 'shipped') into.shippedWPerYear += f * (s.builtGw ?? 0);
 	into.pipelineW += f * (s.pipelineGw ?? 0);
 	into.storageWhPerYear += f * (s.storageGwhPerYear ?? 0);
 }
 
-/** Why a company with a market value adds nothing: its capacity figure is left out, a figure is missing, or none applies. */
-function companyZero(c: Company, s: CompanySnapshot, b: Bases | undefined): ZeroReason {
-	if (builtLeftOut(c, b) && (s.builtGw ?? 0) > 0) return 'consolidated';
+/** Why a company with a market value adds nothing: a figure is missing, or none applies to its kind. */
+function companyZero(c: Company, s: CompanySnapshot): ZeroReason {
 	const figures = [builtKind(c.group) ? s.builtGw : 0, s.pipelineGw, s.storageGwhPerYear];
 	return figures.some((v) => v === null) ? 'no-figure' : 'not-applicable';
 }
@@ -198,12 +181,11 @@ export function lookThrough(
 		const usd = convert(amount, currency, 'USD', perEur);
 		const mine = zero();
 		let reason: ZeroReason | null = null;
-		let basis: Bases | undefined;
 		if (c.group === 'fund') {
 			if (s?.fund) {
 				for (const { ticker, weight } of s.fund.holdings) {
 					const hc = own(companies, ticker), hs = own(snaps, ticker);
-					if (hc && hs) stakeIn(hc, hs, usd * weight, mine, own(bases, ticker));
+					if (hc && hs) stakeIn(hc, hs, usd * weight, mine);
 				}
 				for (const a of AREAS) res.byArea[a] += amount * (s.fund.mix[a] ?? 0);
 				let assigned = 0;
@@ -221,7 +203,6 @@ export function lookThrough(
 			}
 		} else {
 			res.byArea[c.group] += amount;
-			basis = own(bases, c.ticker);
 			const shares = opts.regionShares?.[c.ticker] ?? null;
 			let assigned = 0;
 			if (shares)
@@ -233,8 +214,8 @@ export function lookThrough(
 			if (!s) reason = uncovered.has(h.ticker) ? 'exchange-not-covered' : 'no-market-data';
 			else if (!hasMarketValue(s)) reason = 'no-market-value';
 			else {
-				stakeIn(c, s, usd, mine, basis);
-				if (!adds(mine)) reason = companyZero(c, s, basis);
+				stakeIn(c, s, usd, mine);
+				if (!adds(mine)) reason = companyZero(c, s);
 			}
 		}
 		if (reason === 'exchange-not-covered' || reason === 'no-market-data' || reason === 'no-market-value') {
@@ -251,6 +232,7 @@ export function lookThrough(
 		res.shippedWPerYear += mine.shippedWPerYear;
 		res.pipelineW += mine.pipelineW;
 		res.storageWhPerYear += mine.storageWhPerYear;
+		const basis = c.group === 'fund' ? undefined : own(bases, c.ticker);
 		res.perHolding.push({ kind: c.group === 'fund' ? 'fund' : 'company', reason, ...mine, ...(basis && { basis }) });
 	}
 	if (res.transition > 0) {
@@ -262,12 +244,10 @@ export function lookThrough(
 	return res;
 }
 
-const NOT_COUNTED = `${BASIS_TEXT.consolidated.text}; not counted`;
-
 /**
  * One line saying what a holding adds, e.g. "420 W owned (pro rata) · 1.10 kW pipeline", or why it adds nothing,
- * e.g. "0 W: no sourced capacity figure". Figures are tagged with their basis, and consolidated owned capacity is
- * named as not counted. `exchange` names the listing for exchange-not-covered.
+ * e.g. "0 W: no sourced capacity figure". Figures are tagged with their basis; the first consolidated tag says what
+ * consolidated means. `exchange` names the listing for exchange-not-covered.
  */
 export function holdingLine(h: HoldingLook, exchange = ''): string {
 	if (h.reason) {
@@ -277,22 +257,24 @@ export function holdingLine(h: HoldingLook, exchange = ''): string {
 			'no-market-data': 'no market data from the market data provider yet',
 			'no-market-value': 'no market value from the market data provider',
 			'no-figure': 'no sourced capacity figure',
-			consolidated: NOT_COUNTED,
 			'not-applicable': 'builds no generation or storage of its own',
 			'fund-none': 'none of its holdings can be looked through'
 		};
 		return '0 W: ' + why[h.reason];
 	}
+	let explained = false;
 	const tag = (m: CapacityMetric) => {
 		const b = h.basis?.[m];
-		return b ? ` (${BASIS_TEXT[b].tag})` : '';
+		if (!b) return '';
+		const text = basisLabel(b, !explained);
+		explained ||= b === 'consolidated';
+		return ` (${text})`;
 	};
 	const parts = [
 		h.ownedW > 0 && `${power(h.ownedW)} owned${tag('owned_gw')}`,
 		h.shippedWPerYear > 0 && `${power(h.shippedWPerYear)} shipped a year${tag('shipped_gw_per_year')}`,
 		h.pipelineW > 0 && `${power(h.pipelineW)} pipeline${tag('pipeline_gw')}`,
-		h.storageWhPerYear > 0 && `${energy(h.storageWhPerYear)} storage a year${tag('storage_gwh_per_year')}`,
-		leftOut('owned_gw', h.basis?.owned_gw) && `owned: ${NOT_COUNTED}`
+		h.storageWhPerYear > 0 && `${energy(h.storageWhPerYear)} storage a year${tag('storage_gwh_per_year')}`
 	].filter(Boolean);
 	return parts.length ? parts.join(' · ') : '0 W';
 }

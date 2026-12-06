@@ -10,7 +10,7 @@
 	import { lastDays, RANGES, type Range } from '#lib/domain/companies.ts';
 	import { HORIZON_LABELS, horizon, horizonDefinition } from '#lib/domain/horizon.ts';
 	import { AREAS, GROUP_LABELS, REGION_LABELS, REGIONS } from '#lib/domain/areas.ts';
-	import { basisLabel, builtMetric, leftOut, METRIC_TEXT } from '#lib/domain/capacity.ts';
+	import { basisLabel, builtMetric, METRIC_TEXT } from '#lib/domain/capacity.ts';
 	import { fundLookedThrough } from '#lib/domain/lookthrough.ts';
 	import { CAPACITY_METRICS } from '#lib/data.ts';
 	import { capacity, day, num, percents, usdBn } from '#lib/format.ts';
@@ -37,6 +37,8 @@
 			return f && cap?.[r.key] !== 0 ? [`${r.label}: ${f.note}, ${day(f.asOf)}`] : [];
 		})
 	);
+	// The first row whose figure is consolidated says what that means; later rows only carry the tag.
+	const firstConsolidated = $derived(CAP_ROWS.find((r) => cap?.[r.key] && data.figures[r.metric]?.basis === 'consolidated')?.key);
 	// Why a figure is "No data": Leyden quotes only the company's own reports.
 	const missing = $derived(CAP_ROWS.filter((r) => cap?.[r.key] === null).map((r) => r.label.toLowerCase()));
 	const capacityLead = $derived.by(() => {
@@ -142,13 +144,13 @@
 						{#each CAP_ROWS as r (r.key)}
 							<!-- Zero means the figure does not apply (a storage maker builds no capacity of its own), so it is left out. -->
 							{@const v = cap[r.key]}
-							<!-- The basis the report states (consolidated, pro rata, lower bound); consolidated owned capacity is not counted. -->
+							<!-- The basis the report states (consolidated, pro rata, lower bound); the figure counts as reported. -->
 							{@const b = v === null ? null : (data.figures[r.metric]?.basis ?? null)}
 							{#if v !== 0}<div>
 									<dt>{r.label}</dt>
 									<dd class:none={v === null}>
 										{v === null ? 'No data' : capacity(v, r.unit)}{#if b}<span class="basis" data-testid="capacity-basis">
-												({basisLabel(b)}{leftOut(r.metric, b) ? ', not counted in look-through' : ''})</span
+												({basisLabel(b, r.key === firstConsolidated)})</span
 											>{/if}
 									</dd>
 								</div>{/if}

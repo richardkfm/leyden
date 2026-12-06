@@ -14,9 +14,9 @@ describe('regionShares', () => {
 		expect(r['840']).toBeCloseTo(0.4);
 		expect(r.R).toBeUndefined();
 	});
-	it('leaves a consolidated owned figure out, so the company is not split by country', () => {
+	it('splits a consolidated owned figure by country like any other', () => {
 		const rows = [cf('276', 'owned_gw', 2), cf('840', 'owned_gw', 4)];
-		expect(regionShares('own', rows, { owned_gw: fig(10, 'consolidated') })).toBeNull();
+		expect(regionShares('own', rows, { owned_gw: fig(10, 'consolidated') })).toEqual({ EU: 0.2, '840': 0.4 });
 		expect(regionShares('own', rows, { owned_gw: fig(10, 'pro_rata') })).toEqual({ EU: 0.2, '840': 0.4 });
 	});
 

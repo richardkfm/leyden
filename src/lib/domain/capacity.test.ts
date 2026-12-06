@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CapacityFigure, Company, FundData } from '../data.ts';
-import { basisLabel, builtKind, builtMetric, companyCapacity, figureBases, fundLookThrough, headlineMetric, leftOut, METRIC_TEXT } from './capacity.ts';
+import { basisLabel, builtKind, builtMetric, companyCapacity, figureBases, fundLookThrough, headlineMetric, METRIC_TEXT } from './capacity.ts';
 
 const co = (ticker: string, group: Company['group']): Company => ({ ticker, name: ticker, exchange: 'X', currency: 'USD', group, role: '', countries: ['840'], sourceId: 's' });
 const fig = (value: number, sourceId = 'r'): CapacityFigure => ({ value, asOf: '2025-12-31', sourceId, basis: null, note: '' });
@@ -50,21 +50,23 @@ describe('bases', () => {
 		const c = { A: { owned_gw: { ...fig(9), basis: 'consolidated' as const }, pipeline_gw: fig(2) }, B: { pipeline_gw: fig(1) } };
 		expect(figureBases(c)).toEqual({ A: { owned_gw: 'consolidated' } });
 	});
-	it('leave out consolidated owned capacity only', () => {
-		expect(leftOut('owned_gw', 'consolidated')).toBe(true);
-		expect(leftOut('owned_gw', 'pro_rata')).toBe(false);
-		expect(leftOut('pipeline_gw', 'consolidated')).toBe(false);
-		expect(leftOut('owned_gw', null)).toBe(false);
-	});
 	it('have short tags for company pages and holding lines', () => {
 		expect(basisLabel('pro_rata')).toBe('pro rata');
 		expect(basisLabel('lower_bound')).toBe('lower bound');
 		expect(basisLabel(null)).toBe('');
+		expect(basisLabel('consolidated')).toBe('consolidated');
+	});
+	it('say what consolidated means where asked to explain, and only for consolidated', () => {
+		expect(basisLabel('consolidated', true)).toBe("consolidated, includes partners' shares");
+		expect(basisLabel('pro_rata', true)).toBe('pro rata');
+	});
+	it('do not change the figure companyCapacity counts', () => {
+		const owned = { ...fig(30), basis: 'consolidated' as const };
+		expect(companyCapacity(co('B', 'own'), { owned_gw: owned }).builtGw).toBe(30);
 	});
 });
 
 describe('fundLookThrough', () => {
-
 	const companies = { A: co('A', 'sol'), B: co('B', 'own') };
 	const fund: FundData = {
 		asOf: '2026-12-02',

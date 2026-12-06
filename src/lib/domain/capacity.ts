@@ -56,28 +56,18 @@ export function headlineMetric(group: Group): CapacityMetric | null {
 	return BUILT[group] ?? (STORAGE[group] ? 'storage_gwh_per_year' : null);
 }
 
+const BASIS_TAG: Record<Basis, string> = { consolidated: 'consolidated', pro_rata: 'pro rata', lower_bound: 'lower bound' };
+
 /**
- * How each basis is named: `tag` after a value ("20 GW owned (pro rata)"), `text` where there is room to say what it
- * means. Consolidated owned capacity includes partners' shares, so it is left out of owned watts, the per-person
- * benchmark, the ranking and the regions until a pro-rata figure is sourced.
+ * The tag of a figure's basis after its value, e.g. "20 GW owned (pro rata)", or '' when the report states none.
+ * Figures count as reported whatever their basis. `explain` says what consolidated means, where its tag first appears.
  */
-export const BASIS_TEXT: Record<Basis, { tag: string; text: string }> = {
-	consolidated: { tag: 'consolidated', text: "consolidated figure, includes partners' shares" },
-	pro_rata: { tag: 'pro rata', text: "pro rata: the company's own share only" },
-	lower_bound: { tag: 'lower bound', text: 'lower bound: the report says "more than"' }
-};
-
-/** The short tag of a figure's basis, e.g. "pro rata", or '' when the report states none. */
-export function basisLabel(basis: Basis | null | undefined): string {
-	return basis ? BASIS_TEXT[basis].tag : '';
+export function basisLabel(basis: Basis | null | undefined, explain = false): string {
+	if (!basis) return '';
+	return explain && basis === 'consolidated' ? "consolidated, includes partners' shares" : BASIS_TAG[basis];
 }
 
-/** Whether a figure is left out of owned watts, the benchmark, the ranking and the regions: consolidated owned capacity. */
-export function leftOut(metric: CapacityMetric, basis: Basis | null | undefined): boolean {
-	return metric === 'owned_gw' && basis === 'consolidated';
-}
-
-/** Each company's figures that state a basis, by ticker and metric, for look-through. */
+/** Each company's figures that state a basis, by ticker and metric, so holding lines can tag them. */
 export function figureBases(capacity: Dataset['capacity']): Record<string, Partial<Record<CapacityMetric, Basis>>> {
 	const out: Record<string, Partial<Record<CapacityMetric, Basis>>> = {};
 	for (const [ticker, figs] of Object.entries(capacity))

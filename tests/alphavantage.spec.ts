@@ -51,11 +51,15 @@ test('a listing without prices still shows its sourced capacity and the disclaim
 	await expect(page.getByTestId('disclaimer')).toBeVisible();
 });
 
-test("a company figure shows the basis its report states, and a consolidated one says it is not counted", async ({ page }) => {
+test("a company figure shows the basis its report states, and a consolidated one says it includes partners' shares", async ({ page }) => {
 	await page.goto(AV + '/companies/RWE');
 	await expect(page.getByTestId('capacity-basis').first()).toHaveText('(pro rata)');
 	await page.goto(AV + '/companies/BEP');
-	await expect(page.getByTestId('capacity-basis')).toHaveText('(consolidated, not counted in look-through)');
+	await expect(page.getByTestId('capacity-basis')).toHaveText("(consolidated, includes partners' shares)");
+	await expect(page.locator('.facts')).toContainText(plain(capacity(companyFigure('BEP', 'owned_gw'))));
+	// Only the first consolidated figure says what consolidated means.
+	await page.goto(AV + '/companies/EDPR');
+	await expect(page.getByTestId('capacity-basis')).toHaveText(["(consolidated, includes partners' shares)", '(consolidated)']);
 	await page.goto(AV + '/companies/FSLR');
 	await expect(page.getByTestId('capacity-basis')).toHaveCount(0);
 });
