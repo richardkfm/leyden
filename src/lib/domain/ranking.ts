@@ -1,6 +1,7 @@
 // The public ranking: owned watts per EUR 1,000 (capacity the companies own, by stake; makers' yearly shipments are a
 // different measure and do not count). Only the allow-listed fields below ever leave the server; amounts, holdings,
 // totals, currency, email and ids never do.
+import { niceCeil } from '../chart.ts';
 import { AREAS, type Area, type LookThrough } from './lookthrough.ts';
 
 export interface PublicRankingEntry {
@@ -54,16 +55,11 @@ export interface Histogram {
 	counts: number[];
 }
 
-/** Rounds up to a readable axis maximum (1, 1.5, 2, 2.5, 3, 4, 5, 7.5 or 10 times a power of ten), so 2,069 becomes 2,500. */
-export function niceCeil(v: number): number {
-	if (!(v > 0)) return 1;
-	const p = 10 ** Math.floor(Math.log10(v));
-	for (const m of [1, 1.5, 2, 2.5, 3, 4, 5, 7.5, 10]) if (m * p >= v) return m * p;
-	return 10 * p;
-}
+/** Axis maxima of the histogram: these times a power of ten, so 2,069 becomes 2,500. Finer than other charts' steps. */
+const AXIS_STEPS = [1, 1.5, 2, 2.5, 3, 4, 5, 7.5, 10];
 
 export function histogram(values: number[], bins = 20): Histogram {
-	const max = niceCeil(Math.max(0, ...values));
+	const max = niceCeil(Math.max(0, ...values), AXIS_STEPS);
 	const step = max / bins;
 	const counts = Array<number>(bins).fill(0);
 	for (const v of values) counts[Math.min(bins - 1, Math.max(0, Math.floor(v / step)))]++;

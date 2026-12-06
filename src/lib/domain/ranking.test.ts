@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { competitionRanks, histogram, mixPercent, niceCeil, rankingRows, sortRanking, standing, toPublicEntry } from './ranking.ts';
+import { competitionRanks, histogram, mixPercent, rankingRows, sortRanking, standing, toPublicEntry } from './ranking.ts';
 
 describe('toPublicEntry', () => {
 	// Everything a server might have at hand when building an entry.
@@ -90,7 +90,7 @@ describe('histogram', () => {
 		[3000, 3000],
 		[3100, 4000],
 		[5200, 7500]
-	])('niceCeil(%d) = %d', (v, out) => expect(niceCeil(v)).toBe(out));
+	])('the axis of %d ends at %d', (v, out) => expect(histogram([v]).max).toBe(out));
 });
 
 describe('rankingRows', () => {
