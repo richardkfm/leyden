@@ -10,6 +10,10 @@ import { energy, power } from '../format.ts';
 
 export type Currency = 'EUR' | 'USD';
 
+/** How a holding outside Leyden's list is described in running text; NOT_IN_LIST_NAME starts a label or badge. */
+export const NOT_IN_LIST_TEXT = "not in Leyden's list";
+export const NOT_IN_LIST_NAME = 'N' + NOT_IN_LIST_TEXT.slice(1);
+
 /** Ticker of a holding outside the transition (anything not in the company list). */
 export const OTHER = 'OTHER';
 
@@ -268,7 +272,7 @@ const NOT_COUNTED = `${BASIS_TEXT.consolidated.text}; not counted`;
 export function holdingLine(h: HoldingLook, exchange = ''): string {
 	if (h.reason) {
 		const why: Record<ZeroReason, string> = {
-			'not-in-list': "not in Leyden's list",
+			'not-in-list': NOT_IN_LIST_TEXT,
 			'exchange-not-covered': `the market data provider does not cover ${exchange || 'this exchange'} listings`,
 			'no-market-data': 'no market data from the market data provider yet',
 			'no-market-value': 'no market value from the market data provider',

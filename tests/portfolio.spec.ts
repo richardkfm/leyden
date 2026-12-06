@@ -44,7 +44,7 @@ test('demo portfolio fills the look-through panels', async ({ page }) => {
 	await expect(page.getByTestId('pipeline-w')).toHaveText(/^\d[\d.]*\s(W|kW|MW)$/);
 	await expect(page.getByTestId('storage-wh')).toHaveText(/^\d[\d.]*\s(Wh|kWh|MWh)$/);
 	await expect(page.getByTestId('benchmark-pct')).toHaveText(/^\d+% of 1\.\d\d\skW$/);
-	await expect(page.getByTestId('horizon').getByRole('img')).toHaveAttribute('aria-label', /Not in Leyden’s list 39%/);
+	await expect(page.getByTestId('horizon').getByRole('img')).toHaveAttribute('aria-label', /Not in Leyden's list 39%/);
 	await expect(page.getByTestId('regions').getByRole('listitem')).toHaveCount(6);
 	await expect(page.getByTestId('region-unsplit')).toContainText('Not split by country');
 	await expect(page.getByTestId('regions-method')).toContainText('split by the countries the report names');

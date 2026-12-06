@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { C } from '#lib/components/palette.ts';
 	import { HORIZON_DEFS, HORIZON_LABELS } from '#lib/domain/horizon.ts';
-	import type { LookThrough } from '#lib/domain/lookthrough.ts';
+	import { NOT_IN_LIST_NAME, type LookThrough } from '#lib/domain/lookthrough.ts';
 	import { share } from '#lib/format.ts';
 
 	let { byHorizon, total, with2030 = true }: { byHorizon: LookThrough['byHorizon']; total: number; with2030?: boolean } = $props();
@@ -11,7 +11,7 @@
 		{ key: 'quick', label: HORIZON_LABELS.quick, col: C.navy, def: HORIZON_DEFS.quick },
 		{ key: 'long', label: HORIZON_LABELS.long, col: C.slate, def: HORIZON_DEFS.long },
 		{ key: 'steady', label: HORIZON_LABELS.steady, col: C.pale, def: HORIZON_DEFS.steady },
-		{ key: 'other', label: 'Not in Leyden’s list', col: C.sand, def: 'Counted as 0 W: not looked through.' }
+		{ key: 'other', label: NOT_IN_LIST_NAME, col: C.sand, def: 'Counted as 0 W: not looked through.' }
 	] as const;
 
 	const segs = $derived(SEGMENTS.filter((s) => with2030 || s.key !== 'long').map((s) => ({ ...s, share: total ? byHorizon[s.key] / total : 0 })));

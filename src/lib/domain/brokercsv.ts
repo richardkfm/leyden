@@ -5,7 +5,7 @@ import { count, nHoldings } from '../format.ts';
 import { cents, MAX_AMOUNT, MAX_HOLDINGS, MAX_LABEL } from '../portfolio.ts';
 import { parseCsv } from './csv.ts';
 import { addHolding } from './holdings.ts';
-import { convert, OTHER, type Currency, type Holding } from './lookthrough.ts';
+import { convert, NOT_IN_LIST_NAME, NOT_IN_LIST_TEXT, OTHER, type Currency, type Holding } from './lookthrough.ts';
 
 export type DecimalStyle = 'eu' | 'us';
 
@@ -54,7 +54,7 @@ export function otherLabel(label: string | undefined): string {
 }
 
 /** The badge of a holding outside Leyden's list, long and short. */
-export const NOT_IN_LIST = ["Not in Leyden's list: counted as 0 W", 'Not in list: 0 W'] as const;
+export const NOT_IN_LIST = [`${NOT_IN_LIST_NAME}: counted as 0 W`, 'Not in list: 0 W'] as const;
 
 const CURRENCY_NAMES = String.raw`€|\$|£|₹|₩|\b(?:eur|usd|gbp|chf|dkk|sek|nok|jpy|cny|hkd|inr|krw)\b`;
 /** Currency marks stripped from an amount, ¥ included. */
@@ -360,7 +360,7 @@ export function importSummary(r: BrokerImport, cap: string): string {
 	const out: string[] = [];
 	if (r.holdings.length) {
 		const parts = [`${r.recognised} recognised`];
-		if (r.notRecognised) parts.push(`${r.notRecognised} not in Leyden's list and counted as 0 W`);
+		if (r.notRecognised) parts.push(`${r.notRecognised} ${NOT_IN_LIST_TEXT} and counted as 0 W`);
 		out.push(`Imported ${nHoldings(r.holdings.length)}: ${parts.join(', ')}.`);
 	} else out.push('No rows with a name and an amount above zero were found. Nothing was changed.');
 	const conv = Object.entries(r.converted);

@@ -75,7 +75,7 @@ test('portfolio: listings without market data stay in the transition, with the r
 	await page.getByLabel(/Import a broker CSV/).setInputFiles(file);
 	const row = (name: string) => page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem').filter({ hasText: name });
 	await expect(row('Vestas').getByTestId('holding-watts')).toHaveText('0 W: the market data provider does not cover Copenhagen listings');
-	await expect(row('Vestas').getByTestId('holding-badge')).toHaveText(/In Leyden’s list, no market data|No market data/);
+	await expect(row('Vestas').getByTestId('holding-badge')).toHaveText(/In Leyden's list, no market data|No market data/);
 	await expect(row('Siemens Energy').getByTestId('holding-watts')).toHaveText('0 W: no market value from the market data provider');
 	await expect(row('NextEra').getByTestId('holding-watts')).toHaveText('0 W: no market data from the market data provider yet');
 	await expect(row('First Solar').getByTestId('holding-watts')).toHaveText(/shipped a year/);
@@ -85,5 +85,5 @@ test('portfolio: listings without market data stay in the transition, with the r
 	// First Solar is a maker: its shipments are shown apart and never counted as owned.
 	await expect(page.getByTestId('owned-w')).toHaveText('0 W');
 	await expect(page.getByTestId('shipped-w')).not.toHaveText('0 W a year');
-	await expect(page.getByTestId('horizon').getByRole('img')).toHaveAttribute('aria-label', /Not in Leyden’s list 0%/);
+	await expect(page.getByTestId('horizon').getByRole('img')).toHaveAttribute('aria-label', /Not in Leyden's list 0%/);
 });

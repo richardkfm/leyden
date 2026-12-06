@@ -88,7 +88,7 @@
 		long: [HORIZON_LABELS.long, HORIZON_SHORT.long, C.navy],
 		steady: [HORIZON_LABELS.steady, HORIZON_SHORT.steady, C.muted],
 		// In the list, but the market data provider has nothing for it: not the same as not being in the list.
-		nodata: ['In Leyden’s list, no market data', 'No market data', C.muted],
+		nodata: ["In Leyden's list, no market data", 'No market data', C.muted],
 		other: [...NOT_IN_LIST, C.muted]
 	};
 	const rows: HoldingRow[] = $derived.by(() => {
