@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { frames, globeReady } from './ready.ts';
 
 test.describe('home page country parameter', () => {
 	for (const bad of ['toString', '__proto__', 'valueOf', 'constructor', 'hasOwnProperty']) {
@@ -12,6 +13,7 @@ test.describe('home page country parameter', () => {
 	test('Back after leaving the page restores the country chosen last', async ({ page }) => {
 		await page.goto('/?country=276#map');
 		await expect(page.getByTestId('selected-name')).toHaveText('Germany');
+		await globeReady(page);
 		await page.getByRole('combobox', { name: 'Choose a country' }).selectOption('250');
 		await expect(page.getByTestId('selected-name')).toHaveText('France');
 		await expect(page).toHaveURL(/\/\?country=250#map$/);
@@ -64,6 +66,7 @@ test.describe('amount entry', () => {
 	test.beforeEach(async ({ page }) => {
 		await page.goto('/portfolio');
 		await expect(page.getByTestId('empty')).toBeVisible();
+		await page.getByLabel('Add a stock or fund').selectOption('NEE');
 	});
 
 	test('reads a decimal comma and grouped thousands', async ({ page }) => {
@@ -137,6 +140,7 @@ test.describe('broker CSV import', () => {
 
 		const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('Vestas;250\nØrsted;100\n', 'utf16le')]);
 		await input(page).setInputFiles({ name: 'b.csv', mimeType: 'text/csv', buffer: utf16 });
+		await page.getByTestId('import-choice').getByRole('button', { name: 'Replace' }).click();
 		await expect(msg(page)).toHaveText('Imported 2 holdings: 2 recognised.');
 	});
 
@@ -156,11 +160,11 @@ test('a click on a donut legend entry selects it until clicked again', async ({ 
 	await expect(wind).toHaveAttribute('aria-pressed', 'true');
 	await page.mouse.move(0, 0);
 	await page.getByRole('heading', { name: /What was built/ }).click();
-	await expect(mix.getByTestId('donut')).toContainText('Wind ·');
+	await expect(mix.getByTestId('donut-label')).toHaveText(/^Wind · \d{1,2}%$/);
 	await wind.click();
 	await expect(wind).toHaveAttribute('aria-pressed', 'false');
 	await page.mouse.move(0, 0);
-	await expect(mix.getByTestId('donut')).toContainText('Total');
+	await expect(mix.getByTestId('donut-label')).toContainText('Total');
 });
 
 test('portfolio footnotes use the numbers of the Sources page', async ({ page }) => {
@@ -236,7 +240,7 @@ test.describe('chart readouts on touch', () => {
 		const box = (await chart.boundingBox())!;
 		await chart.tap({ position: { x: box.width * 0.8, y: box.height / 2 } });
 		await expect(page.getByTestId('scenario-readout')).toContainText(/^20\d\d: /);
-		await page.waitForTimeout(300);
+		await frames(page, 20);
 		await expect(page.getByTestId('scenario-readout')).toContainText(/^20\d\d: /);
 	});
 
@@ -247,8 +251,8 @@ test.describe('chart readouts on touch', () => {
 		await chart.scrollIntoViewIfNeeded();
 		const box = (await chart.boundingBox())!;
 		await chart.tap({ position: { x: box.width * 0.3, y: box.height / 2 } });
-		await page.waitForTimeout(300);
-		await expect(page.getByTestId('price-readout')).not.toContainText('latest');
+		// The day tapped replaces "latest, <date>".
+		await expect(page.getByTestId('price-readout').locator('.meta')).toHaveText(/^\d{1,2} \w{3} \d{4}$/);
 	});
 });
 
@@ -329,6 +333,7 @@ test('the globe does not move when the company chips change', async ({ page }) =
 	const canvas = page.locator('#map canvas');
 	const top = async () => (await canvas.boundingBox())!.y + (await page.evaluate(() => scrollY));
 	await expect(page.getByTestId('active-here').locator('a.chip').first()).toBeVisible();
+	await globeReady(page);
 	const before = await top();
 	await page.getByLabel('Choose a country').selectOption({ label: 'Iceland' });
 	await expect(page.getByTestId('active-here')).toContainText('None of the companies');
@@ -358,6 +363,7 @@ test('the file import is a 44px button and stays keyboard reachable', async ({ p
 test('the three portfolio column headings line up on desktop', async ({ page, isMobile }) => {
 	test.skip(isMobile, 'columns stack on phones');
 	await page.goto('/portfolio');
+	await page.getByRole('button', { name: 'Load demo portfolio' }).click();
 	const tops = await Promise.all(
 		['Your look-through share', 'Holdings', 'Analyst and 2030 projections'].map(async (t) => (await page.getByText(t, { exact: true }).boundingBox())!.y)
 	);
@@ -366,6 +372,7 @@ test('the three portfolio column headings line up on desktop', async ({ page, is
 
 test('portfolio footnote links have a 24px tap area', async ({ page }) => {
 	await page.goto('/portfolio');
+	await page.getByRole('button', { name: 'Load demo portfolio' }).click();
 	const links = page.locator('sup a');
 	await expect(links.first()).toBeVisible();
 	const ok = await links.evaluateAll((els) =>
@@ -405,6 +412,7 @@ test('market figures link to the numbered market data source', async ({ page }) 
 test('a hash link keeps the chosen country, and the choice is kept in the URL', async ({ page }) => {
 	await page.goto('/?country=276#map');
 	await expect(page.getByTestId('selected-name')).toHaveText('Germany');
+	await globeReady(page);
 	await page.getByLabel('Choose a country').selectOption({ label: 'France' });
 	await expect(page.getByTestId('selected-name')).toHaveText('France');
 	await expect(page).toHaveURL(/[?&]country=250/);

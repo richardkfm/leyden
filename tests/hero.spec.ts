@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
+import { globeReady } from './ready.ts';
 
 // The rows of sources.csv plus the market data provider, which is listed last.
 const SOURCE_COUNT = readFileSync(new URL('../data/sources.csv', import.meta.url), 'utf8').trim().split('\n').length - 1 + 1;
@@ -7,6 +8,7 @@ const SOURCE_COUNT = readFileSync(new URL('../data/sources.csv', import.meta.url
 
 test.beforeEach(async ({ page }) => {
 	await page.goto('/');
+	await globeReady(page);
 });
 
 test('headline states the built and target figures', async ({ page }) => {

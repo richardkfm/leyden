@@ -11,41 +11,25 @@
 
 	let { data, children } = $props();
 
-	const links = [
-		{ href: resolve('/') + '#map', label: 'World' },
-		{ href: resolve('/portfolio'), label: 'Your portfolio' },
-		{ href: resolve('/') + '#pace', label: 'Pace' },
-		{ href: resolve('/ranking'), label: 'Ranking' },
-		{ href: resolve('/') + '#mix', label: 'Supply and demand' },
-		{ href: resolve('/companies'), label: 'Companies' }
-	];
-	const footer = $derived([
-		{
-			title: 'Explore',
-			links: [
-				{ href: resolve('/') + '#map', label: 'World' },
-				{ href: resolve('/') + '#pace', label: 'Pace' },
-				{ href: resolve('/') + '#mix', label: 'Supply and demand' },
-				{ href: resolve('/companies'), label: 'Companies' }
-			]
-		},
-		{
-			title: 'Your money',
-			links: [
-				{ href: resolve('/portfolio'), label: 'Your portfolio' },
-				{ href: resolve('/ranking'), label: 'Ranking' },
-				{ href: resolve('/account'), label: 'Account' }
-			]
-		},
+	const L = {
+		world: { href: resolve('/') + '#map', label: 'World' },
+		pace: { href: resolve('/') + '#pace', label: 'Pace' },
+		mix: { href: resolve('/') + '#mix', label: 'Supply and demand' },
+		companies: { href: resolve('/companies'), label: 'Companies' },
+		portfolio: { href: resolve('/portfolio'), label: 'Your portfolio' },
+		ranking: { href: resolve('/ranking'), label: 'Ranking' },
+		account: { href: resolve('/account'), label: 'Account' },
+		sources: { href: resolve('/sources'), label: 'Sources and methods' }
+	};
+	const links = [L.world, L.portfolio, L.pace, L.ranking, L.mix, L.companies];
+	const footer: { title: string; links: { href: string; label: string; external?: boolean }[] }[] = [
+		{ title: 'Explore', links: [L.world, L.pace, L.mix, L.companies] },
+		{ title: 'Your money', links: [L.portfolio, L.ranking, L.account] },
 		{
 			title: 'About',
-			links: [
-				{ href: resolve('/sources'), label: 'Sources and methods' },
-				{ href: SOURCE_CODE_URL, label: 'Source code', external: true },
-				{ href: LICENCE_URL, label: 'Licence: GNU AGPL v3', external: true }
-			]
+			links: [L.sources, { href: SOURCE_CODE_URL, label: 'Source code', external: true }, { href: LICENCE_URL, label: 'Licence: GNU AGPL v3', external: true }]
 		}
-	]);
+	];
 	const current = (href: string) => !href.includes('#') && page.url.pathname.startsWith(href) ? 'page' : undefined;
 </script>
 
@@ -69,11 +53,12 @@
 			{#if data.user}
 				<form class="acct" method="post" action={resolve('/auth/signout')}>
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
-					<a href={resolve('/account')} data-testid="header-handle" aria-current={current(resolve('/account'))}>{data.user.handle}</a> · <button type="submit">Sign out</button>
+					<a href={L.account.href} data-testid="header-handle" aria-current={current(L.account.href)}>{data.user.handle}</a> · <button type="submit">Sign out</button>
 				</form>
 			{:else}
+				<!-- A signed-in user whose account cannot be reached right now is not asked to sign in again. -->
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
-				<a class="acct" href={resolve('/account')} aria-current={current(resolve('/account'))}>Sign in</a>
+				<a class="acct" href={L.account.href} aria-current={current(L.account.href)}>{data.accountUnreachable ? 'Account' : 'Sign in'}</a>
 			{/if}
 		</div>
 		<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
@@ -106,7 +91,7 @@
 						<ul>
 							{#each col.links as l (l.label)}
 								<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above, or external -->
-								<li><a href={l.href} rel={'external' in l ? 'external' : undefined} aria-current={current(l.href)}>{l.label}</a></li>
+								<li><a href={l.href} rel={l.external ? 'external' : undefined} aria-current={current(l.href)}>{l.label}</a></li>
 							{/each}
 						</ul>
 					</div>
@@ -118,7 +103,7 @@
 			Informational only: nothing here is a recommendation to buy or sell. Leyden is free software under the GNU AGPL v3.
 			Reference figures come from open datasets and market figures from the provider named in
 			<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
-			<a href={resolve('/sources')}>Sources and methods</a>.
+			<a href={L.sources.href}>Sources and methods</a>.
 			</p>
 		</div>
 	</div>
@@ -174,8 +159,11 @@
 	.acct button:focus-visible {
 		outline: 2px solid var(--focus);
 	}
+	/* Only as wide as the wordmark, so the blank band beside it is not a link. */
 	.title {
 		display: flex;
+		width: fit-content;
+		margin-inline: auto;
 		justify-content: center;
 		font-size: clamp(40px, 5vw, 56px);
 		padding: 8px 0 12px;

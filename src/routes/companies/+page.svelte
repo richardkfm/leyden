@@ -7,8 +7,9 @@
 	import SourceNote from '#lib/components/SourceNote.svelte';
 	import Sparkline from '#lib/components/Sparkline.svelte';
 	import { C, GROUP_COLORS } from '#lib/components/palette.ts';
-	import { GROUP_LABELS, HORIZON_LABELS, HORIZON_SHORT, horizonDefinition, upsidePct, yearChangePct } from '#lib/domain/companies.ts';
-	import { horizon } from '#lib/domain/lookthrough.ts';
+	import { GROUP_LABELS } from '#lib/domain/areas.ts';
+	import { yearChangePct } from '#lib/domain/companies.ts';
+	import { HORIZON_LABELS, HORIZON_SHORT, horizon, horizonDefinition, upsidePct } from '#lib/domain/horizon.ts';
 	import { money, signedPct } from '#lib/format.ts';
 
 	let { data } = $props();
@@ -17,11 +18,21 @@
 	const dots = $derived(
 		data.companies.flatMap((c) => {
 			const s = data.snapshots[c.ticker], up = s && upsidePct(s);
-			return s && up !== null && s.marketCapUsdBn && s.pipelineGw !== null ? [{ key: c.ticker, name: c.name, x: s.pipelineGw, y: up, size: s.marketCapUsdBn, color: GROUP_COLORS[c.group], href: href(c.ticker) }] : [];
+			// A pipeline of 0 means the figure does not apply (a storage or grid maker), null that none is sourced.
+			return s && up !== null && s.marketCapUsdBn && s.pipelineGw ? [{ key: c.ticker, name: c.name, tag: data.shortNames[c.ticker] ?? c.name, x: s.pipelineGw, y: up, size: s.marketCapUsdBn, color: GROUP_COLORS[c.group], href: href(c.ticker) }] : [];
 		})
 	);
+	const listed = $derived(data.companies.filter((c) => c.group !== 'fund').length);
 	const groups = $derived([...new Set(data.companies.filter((c) => c.group !== 'fund').map((c) => c.group))]);
 	const countryName = $derived(data.countries.find((c) => c.iso === data.country)?.name);
+	let countrySelect = $state<HTMLSelectElement>();
+	// The link goes away once the filter is cleared, so focus moves to the select it cleared.
+	async function showAll(e: MouseEvent) {
+		if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
+		await goto(resolve('/companies'), { replace: true, reset: false });
+		countrySelect?.focus();
+	}
 	const companySource = $derived([...new Set(data.companies.flatMap((c) => [c.sourceId, ...(data.snapshots[c.ticker]?.capacitySourceIds ?? [])]))]);
 </script>
 
@@ -39,16 +50,18 @@
 		</div>
 		<MockBanner market={data.marketInfo} />
 
-		<form method="get" class="filter field" data-sveltekit-keepfocus data-sveltekit-noscroll>
+		<form method="get" class="filter field" data-sveltekit-reset="false" data-sveltekit-replacestate>
 			<label for="country">Country where companies are active</label>
 			<div class="row">
 				<select
+					bind:this={countrySelect}
 					id="country"
 					name="country"
 					value={data.country ?? ''}
 					onchange={(e) => {
 						const v = e.currentTarget.value;
-						goto(v ? resolve(`/companies?country=${v}`) : resolve('/companies'), { reset: false });
+						// Each change replaces the entry, so Back leaves the page instead of stepping through countries.
+						goto(v ? resolve(`/companies?country=${v}`) : resolve('/companies'), { replace: true, reset: false });
 					}}
 				>
 					<option value="">All countries</option>
@@ -58,17 +71,20 @@
 				</select>
 				<noscript><button class="btn" type="submit">Filter</button></noscript>
 			</div>
-			{#if countryName}
-				<p class="meta" data-testid="filter-note">
-					Showing {data.companies.length} active in {countryName}.
-					<a href={resolve('/companies')}>Show all</a>
-				</p>
-			{/if}
+			<!-- A status region, so a screen reader hears the new count after each change of the filter. -->
+			<p class="meta" data-testid="filter-note">
+				<span role="status" class:visually-hidden={!countryName}>{countryName ? `Showing ${data.companies.length} active in ${countryName}.` : `Showing all ${data.companies.length} companies and funds.`}</span>
+				{#if countryName}<a href={resolve('/companies')} onclick={showAll}>Show all</a>{/if}
+			</p>
 		</form>
 
 		<div class="grid">
 			<div class="scatter">
+				<h2 class="kicker">Pipeline against analyst targets</h2>
 				{#if dots.length}
+					<p class="meta" data-testid="scatter-count">
+						Shows {dots.length} of {listed} companies{dots.length < listed ? ': the rest have no analyst target or market value, no sourced pipeline, or build no pipeline of their own' : ''}.
+					</p>
 					<Scatter {dots} />
 					<div class="swatches">
 						{#each groups as g (g)}
@@ -83,7 +99,7 @@
 			</div>
 
 			<div class="watch">
-				<p class="kicker">Watchlist</p>
+				<h2 class="kicker">Watchlist</h2>
 				<p class="fine" data-testid="horizon-definition">{horizonDefinition(data.marketInfo.projection2030)}</p>
 				<ul data-testid="watchlist">
 					{#each data.companies as c (c.ticker)}

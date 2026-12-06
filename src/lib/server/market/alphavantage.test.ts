@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Company } from '#lib/data.ts';
-import { AlphaVantageProvider, parseOverview, parseWeekly, symbolFor, toConsensus } from './alphavantage.ts';
+import { AlphaVantageProvider, type CacheFile, parseOverview, parseWeekly, symbolFor, toConsensus } from './alphavantage.ts';
 
 const co = (ticker: string, exchange: string, over: Partial<Company> = {}): Company => ({ ticker, name: ticker, exchange, currency: 'USD', group: 'sol', role: '', countries: ['840'], sourceId: 's', ...over });
 
@@ -64,12 +64,19 @@ describe('AlphaVantageProvider', () => {
 			fetch: (async (input: string | URL | Request) => {
 				const url = new URL(String(input));
 				calls.push(`${url.searchParams.get('function')} ${url.searchParams.get('symbol')}`);
-				return new Response(JSON.stringify(respond(url)));
+				const body = respond(url);
+				return body instanceof Response ? body : new Response(JSON.stringify(body));
 			}) as typeof fetch
 		};
 		const p = new AlphaVantageProvider(companies, opts);
-		return { p, calls, cacheFile, opts, advance: (h: number) => (now = new Date(now.getTime() + h * 3_600_000)) };
+		const cache = () => JSON.parse(readFileSync(cacheFile, 'utf8')) as CacheFile;
+		return { p, calls, cacheFile, cache, opts, advance: (h: number) => (now = new Date(now.getTime() + h * 3_600_000)) };
 	}
+
+	it('covers the listings it has a symbol for', () => {
+		const { p } = setup(() => ({}));
+		expect(companies.map((c) => p.covers(c))).toEqual([true, true, false]);
+	});
 
 	const closes = { '2025-11-28': 100, '2025-12-05': 110, '2026-11-27': 120, '2026-12-03': 150 };
 	const respond = (url: URL) => (url.searchParams.get('function') === 'OVERVIEW' ? (url.searchParams.get('symbol') === 'FSLR' ? overviewJson : {}) : weeklyJson(closes));
@@ -107,10 +114,88 @@ describe('AlphaVantageProvider', () => {
 		expect(await again.snapshot(companies[0])).toEqual(s);
 	});
 
+	it('converts the market value to dollars, and leaves it out without an exchange rate', async () => {
+		const cap = async (currency: string) => {
+			const { p } = setup((url) => (url.searchParams.get('function') === 'OVERVIEW' ? { ...overviewJson, Currency: currency } : weeklyJson(closes)));
+			while (await p.refreshOne());
+			return (await p.snapshot(companies[0]))?.marketCapUsdBn;
+		};
+		expect(await cap('EUR')).toBe(22);
+		expect(await cap('XYZ')).toBeNull();
+	});
+
 	it('stops for the day when the API reports its limit', async () => {
 		const { p, calls } = setup(() => ({ Information: 'Our standard API rate limit is 25 requests per day.' }));
 		while (await p.refreshOne());
 		expect(calls).toHaveLength(1);
 		expect(await p.snapshot(companies[0])).toBeNull();
+	});
+
+	it('backs off a failing symbol so it cannot use up the budget of the others', async () => {
+		const { p, calls, cache, advance } = setup((url) =>
+			url.searchParams.get('symbol') === 'FSLR' ? new Response('<html>Bad gateway</html>', { status: 502 }) : respond(url)
+		);
+		while (await p.refreshOne());
+		// FSLR failed once and waits; the budget went to ENR.DEX.
+		expect(calls).toEqual(['TIME_SERIES_WEEKLY FSLR', 'TIME_SERIES_WEEKLY ENR.DEX', 'OVERVIEW FSLR']);
+		expect(await p.snapshot(companies[1])).not.toBeNull();
+		expect(cache().failed).toMatchObject({ 'weekly FSLR': { count: 1 }, 'overview FSLR': { count: 1 } });
+		// A day later (budget reset), FSLR is retried once per job; the waits then double.
+		advance(24);
+		while (await p.refreshOne());
+		expect(calls.slice(3)).toEqual(['TIME_SERIES_WEEKLY FSLR', 'OVERVIEW FSLR', 'OVERVIEW ENR.DEX']);
+		expect(cache().failed?.['weekly FSLR']?.count).toBe(2);
+	});
+
+	it('clears the failure once the symbol answers again, and does not count network errors as calls', async () => {
+		let down = true;
+		const { p, calls, cache, advance } = setup((url) => {
+			if (down) throw new TypeError('fetch failed');
+			return respond(url);
+		});
+		expect(await p.refreshOne()).toBe(true);
+		expect(cache()).toMatchObject({ calls: 0, failed: { 'weekly FSLR': { count: 1 } } });
+		down = false;
+		advance(1);
+		while (await p.refreshOne());
+		expect(calls.filter((c) => c === 'TIME_SERIES_WEEKLY FSLR')).toHaveLength(2);
+		expect(cache().failed?.['weekly FSLR']).toBeUndefined();
+		expect(await p.snapshot(companies[0])).not.toBeNull();
+	});
+
+	it('spreads a free key over 27 symbols: prices refreshed about every 30 hours, overviews about every 10 days', async () => {
+		const many = Array.from({ length: 27 }, (_, i) => co(`S${i}`, 'NYSE'));
+		let now = new Date('2026-12-04T00:00:00Z');
+		const cacheFile = join(mkdtempSync(join(tmpdir(), 'leyden-av-')), 'market.json');
+		const perDay: Record<string, number> = {};
+		const p = new AlphaVantageProvider(many, {
+			apiKey: 'KEY',
+			cacheFile,
+			perEur,
+			dailyCalls: 25,
+			capacity: () => ({ builtGw: null, pipelineGw: null, storageGwhPerYear: null, plan: null, fund: null, capacitySourceIds: [] }),
+			now: () => now,
+			log: () => {},
+			fetch: (async (input: string | URL | Request) => {
+				const day = now.toISOString().slice(0, 10);
+				perDay[day] = (perDay[day] ?? 0) + 1;
+				return new Response(JSON.stringify(new URL(String(input)).searchParams.get('function') === 'OVERVIEW' ? overviewJson : weeklyJson(closes)));
+			}) as typeof fetch
+		});
+		const oldest = { weekly: 0, overview: 0 };
+		const HOUR = 3_600_000;
+		// 40 days, one tick a minute; ages are measured hourly over the last 10, once the first fetches have spread out
+		// (in the first weeks of a fresh cache they reach about 37 hours and 13 days).
+		for (let minute = 0; minute < 60 * 24 * 40; minute++) {
+			await p.refreshOne();
+			now = new Date(now.getTime() + 60_000);
+			if (minute < 60 * 24 * 30 || minute % 60) continue;
+			const c = JSON.parse(readFileSync(cacheFile, 'utf8')) as CacheFile;
+			for (const kind of ['weekly', 'overview'] as const)
+				for (const e of Object.values(c[kind])) oldest[kind] = Math.max(oldest[kind], now.getTime() - Date.parse(e.at));
+		}
+		expect(Math.max(...Object.values(perDay))).toBe(25);
+		expect(oldest.weekly).toBeLessThanOrEqual(32 * HOUR);
+		expect(oldest.overview).toBeLessThanOrEqual(11 * 24 * HOUR);
 	});
 });

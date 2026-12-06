@@ -1,10 +1,41 @@
 import { describe, expect, it } from 'vitest';
 import type { CapacityFigure, Company, CountryFigure } from '../data.ts';
-import { activeInCountry, countrySplits } from './countrysplit.ts';
+import { activeInCountry, countrySplits, regionShares } from './countrysplit.ts';
 
-const fig = (value: number): CapacityFigure => ({ value, asOf: '2025-12-31', sourceId: 's', note: '' });
+const fig = (value: number, basis: CapacityFigure['basis'] = null): CapacityFigure => ({ value, asOf: '2025-12-31', sourceId: 's', basis, note: '' });
 const cf = (iso: string, metric: CountryFigure['metric'], value: number): CountryFigure => ({ iso, metric, value, asOf: '2025-12-31', sourceId: 's', note: '' });
 const co = (ticker: string, group: Company['group'], countries: string[]): Company => ({ ticker, name: ticker, exchange: 'X', currency: 'EUR', group, role: '', countries, sourceId: 's' });
+
+describe('regionShares', () => {
+	it('splits the headline figure into regions and leaves the unassigned part out', () => {
+		const rows = [cf('276', 'owned_gw', 2), cf('208', 'owned_gw', 3), cf('840', 'owned_gw', 4), cf('826', 'pipeline_gw', 9)];
+		const r = regionShares('own', rows, { owned_gw: fig(10) })!;
+		expect(r.EU).toBeCloseTo(0.5);
+		expect(r['840']).toBeCloseTo(0.4);
+		expect(r.R).toBeUndefined();
+	});
+	it('splits a consolidated owned figure by country like any other', () => {
+		const rows = [cf('276', 'owned_gw', 2), cf('840', 'owned_gw', 4)];
+		expect(regionShares('own', rows, { owned_gw: fig(10, 'consolidated') })).toEqual({ EU: 0.2, '840': 0.4 });
+		expect(regionShares('own', rows, { owned_gw: fig(10, 'pro_rata') })).toEqual({ EU: 0.2, '840': 0.4 });
+	});
+
+	it('uses the figure look-through uses for the group, not another one', () => {
+		// A wind maker reports owned capacity by country too; its headline figure is shipments.
+		expect(regionShares('win', [cf('156', 'owned_gw', 1)], { owned_gw: fig(1), shipped_gw_per_year: fig(5) })).toBeNull();
+		expect(regionShares('win', [cf('156', 'shipped_gw_per_year', 5)], { shipped_gw_per_year: fig(5) })).toEqual({ '156': 1 });
+		expect(regionShares('sto', [cf('840', 'storage_gwh_per_year', 1)], { storage_gwh_per_year: fig(4) })).toEqual({ '840': 0.25 });
+	});
+	it('is null without a split, a total or a group figure', () => {
+		expect(regionShares('own', [], { owned_gw: fig(1) })).toBeNull();
+		expect(regionShares('own', [cf('840', 'owned_gw', 1)], {})).toBeNull();
+		expect(regionShares('grid', [cf('840', 'owned_gw', 1)], { owned_gw: fig(1) })).toBeNull();
+	});
+	it('never adds up to more than 1, even with rounding in the report', () => {
+		const r = regionShares('own', [cf('276', 'owned_gw', 5.004), cf('840', 'owned_gw', 5)], { owned_gw: fig(10) })!;
+		expect(r.EU! + r['840']!).toBeCloseTo(1, 10);
+	});
+});
 
 describe('countrySplits', () => {
 	it('sorts countries and keeps the part not split out', () => {

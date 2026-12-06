@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Company } from '../data.ts';
 import type { CompanySnapshot } from '../market.ts';
-import { activeIn, changePct, consensusLabel, lastDays, upsidePct, yearChangePct } from './companies.ts';
+import { activeIn, changePct, lastDays, ratingCounts, shortName, yearChangePct } from './companies.ts';
+import { upsidePct } from './horizon.ts';
 
 const snap = (over: Partial<CompanySnapshot> = {}): CompanySnapshot => ({
 	ticker: 'A', currency: 'USD', price: 100, priceYearAgo: 80, asOf: '2026-12-03', marketCapUsdBn: 10, builtGw: 20, pipelineGw: 40, storageGwhPerYear: 0, plan: null,
@@ -33,14 +34,13 @@ describe('company figures', () => {
 	});
 });
 
-describe('consensusLabel', () => {
+describe('ratingCounts', () => {
 	const c = (buy: number, hold: number, sell: number) => ({ analysts: buy + hold + sell, buy, hold, sell, targetLow: 1, targetMean: 2, targetHigh: 3 });
-	it('words the split of ratings', () => {
-		expect(consensusLabel(c(7, 3, 0))).toBe('Buy');
-		expect(consensusLabel(c(5, 5, 0))).toBe('Moderate buy');
-		expect(consensusLabel(c(3, 6, 1))).toBe('Hold');
-		expect(consensusLabel(c(2, 5, 3))).toBe('Moderate sell');
-		expect(consensusLabel(c(1, 2, 7))).toBe('Sell');
+	it('reports the counts, with no verdict', () => {
+		expect(ratingCounts(c(20, 6, 2))).toBe('20 of 28 analysts rate it buy, 6 hold, 2 sell.');
+		expect(ratingCounts(c(0, 3, 1))).toBe('0 of 4 analysts rate it buy, 3 hold, 1 sell.');
+		expect(ratingCounts(c(1, 0, 0))).toBe('1 of 1 analyst rates it buy, 0 hold, 0 sell.');
+		for (const t of [ratingCounts(c(9, 1, 0)), ratingCounts(c(0, 1, 9))]) expect(t).not.toMatch(/consensus|moderate|strong/i);
 	});
 });
 
@@ -49,5 +49,18 @@ describe('activeIn', () => {
 		const list = [co('A', ['156']), co('B', ['840', '156']), co('C', ['840'])];
 		expect(activeIn(list, '840').map((c) => c.ticker)).toEqual(['B', 'C']);
 		expect(activeIn(list, null)).toHaveLength(3);
+	});
+});
+
+describe('shortName', () => {
+	const countries = ['China', 'India', 'United States'];
+	it('keeps a short name whole and cuts a long one to its first word', () => {
+		expect(shortName('First Solar', countries)).toBe('First Solar');
+		expect(shortName('Adani Green Energy', countries)).toBe('Adani');
+		expect(shortName('LG Energy Solution', countries)).toBe('LG');
+	});
+	it('skips a first word that names a country, so the label does not read as the country', () => {
+		expect(shortName('China Three Gorges Renewables', countries)).toBe('Three Gorges');
+		expect(shortName('Canadian Solar Inc.', countries)).toBe('Canadian');
 	});
 });

@@ -11,6 +11,13 @@ describe('parseCsv', () => {
 	it('returns nothing for empty input', () => {
 		expect(parseCsv('')).toEqual([]);
 	});
+	it('handles CRLF and a missing final newline', () => {
+		expect(parseCsv('a,b\r\n1,2')).toEqual([['a', 'b'], ['1', '2']]);
+	});
+	it('round-trips quoted fields through toCsv', () => {
+		const rows = [['a', 'b,c', 'say "hi"', 'x\ny']];
+		expect(parseCsv(toCsv(['h1', 'h2', 'h3', 'h4'], rows)).slice(1)).toEqual(rows);
+	});
 });
 
 describe('parseCsvObjects', () => {

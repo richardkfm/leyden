@@ -2,6 +2,7 @@
 // Pages edit the portfolio only through PortfolioStore and never touch storage themselves, so a
 // server-synced backend for signed-in users can replace localBackend without changing any page.
 // Signed-out portfolios stay in this browser: localBackend makes no network requests.
+import { nHoldings } from './format.ts';
 import { BACKUP_KEY, emptyPortfolio, parsePortfolio, salvagePortfolio, STORAGE_KEY, type Portfolio } from './portfolio.ts';
 
 export interface Loaded {
@@ -96,8 +97,6 @@ export function localBackend(storage: () => Storage = () => localStorage, events
 	};
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 export function createPortfolioStore(backend: PortfolioBackend = localBackend()): PortfolioStore {
 	let portfolio = $state<Portfolio>(emptyPortfolio());
 	let ready = $state(false);
@@ -116,7 +115,7 @@ export function createPortfolioStore(backend: PortfolioBackend = localBackend())
 	}
 	function noticeFor(r: Loaded): string | null {
 		if (r.unreadable) return 'Your saved portfolio could not be read, so this one starts empty. A copy of the old data was kept in this browser.';
-		if (r.dropped) return `${plural(r.dropped, 'holding', 'holdings')} could not be read and ${r.dropped === 1 ? 'was' : 'were'} left out.`;
+		if (r.dropped) return `${nHoldings(r.dropped)} could not be read and ${r.dropped === 1 ? 'was' : 'were'} left out.`;
 		return null;
 	}
 	// Counts update() calls, so a reload that finishes after an edit does not put back the copy without it.

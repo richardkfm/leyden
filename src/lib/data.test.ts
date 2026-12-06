@@ -1,22 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buildDataset } from './data.ts';
-import { parseCsv, toCsv } from './domain/csv.ts';
 
 const read = (f: string) => readFileSync(new URL(`../../data/${f}`, import.meta.url), 'utf8');
 const files = { sources: read('sources.csv'), countries: read('countries.csv'), world: read('world.csv'), fx: read('fx.csv'), companies: read('companies.csv'), capacity: read('company-capacity.csv'), companyCountries: read('company-countries.csv'), fundHoldings: read('fund-holdings.csv'), fundCountries: read('fund-countries.csv') };
 /** For fixtures with a few countries only: country splits name countries the fixture lacks. */
 const NO_SPLITS = files.companyCountries.split('\n')[0] + '\n';
-
-describe('csv', () => {
-	it('round-trips quoted fields', () => {
-		const rows = [['a', 'b,c', 'say "hi"', 'x\ny']];
-		expect(parseCsv(toCsv(['h1', 'h2', 'h3', 'h4'], rows)).slice(1)).toEqual(rows);
-	});
-	it('handles CRLF and a missing final newline', () => {
-		expect(parseCsv('a,b\r\n1,2')).toEqual([['a', 'b'], ['1', '2']]);
-	});
-});
 
 describe('committed data', () => {
 	const ds = buildDataset(files);
@@ -144,22 +133,35 @@ describe('world series, fx and companies', () => {
 
 describe('company capacity and fund holdings', () => {
 	const ds = buildDataset(files);
-	const capHead = 'ticker,metric,value,unit,as_of,source_id,note\n';
+	const capHead = 'ticker,metric,value,unit,as_of,source_id,basis,note\n';
 	const cap = (row: string) => buildDataset({ ...files, capacity: capHead + row + '\n' });
 	it('loads the committed figures with known sources', () => {
 		const ids = new Set(ds.sources.map((s) => s.id));
 		for (const figs of Object.values(ds.capacity)) for (const f of Object.values(figs)) expect(ids.has(f!.sourceId)).toBe(true);
 		expect(ds.capacity.FSLR?.shipped_gw_per_year?.value).toBe(17.5);
 	});
+	it('reads the basis each figure states', () => {
+		expect(ds.capacity.BEP?.owned_gw?.basis).toBe('consolidated');
+		expect(ds.capacity.RWE?.owned_gw?.basis).toBe('pro_rata');
+		expect(ds.capacity['1211']?.storage_gwh_per_year?.basis).toBe('lower_bound');
+		expect(ds.capacity.FSLR?.shipped_gw_per_year?.basis).toBeNull();
+		expect(() => cap('FSLR,shipped_gw_per_year,1,GW,2025-12-31,fslr-10k-2025,gross,x')).toThrow(/basis/);
+	});
+	it('tags a figure only where its note says so', () => {
+		const said: Record<string, RegExp> = { consolidated: /consolidated|controlled|at 100%/, pro_rata: /pro rata|net ownership|attributable/, lower_bound: /lower bound/ };
+		for (const figs of Object.values(ds.capacity))
+			for (const f of Object.values(figs)) if (f!.basis) expect(f!.note).toMatch(said[f!.basis]);
+	});
+
 	it('rejects unsourced, unknown or malformed capacity rows', () => {
-		expect(() => cap('FSLR,shipped_gw_per_year,1,GW,2025-12-31,nowhere,x')).toThrow(/unknown source_id/);
-		expect(() => cap('NOPE,shipped_gw_per_year,1,GW,2025-12-31,fslr-10k-2025,x')).toThrow(/not a listed company/);
-		expect(() => cap('ICLN,owned_gw,1,GW,2025-12-31,fslr-10k-2025,x')).toThrow(/not a listed company/);
-		expect(() => cap('FSLR,made_up,1,GW,2025-12-31,fslr-10k-2025,x')).toThrow(/unknown metric/);
-		expect(() => cap('FSLR,storage_gwh_per_year,1,GW,2025-12-31,fslr-10k-2025,x')).toThrow(/unit/);
-		expect(() => cap('FSLR,owned_gw,-1,GW,2025-12-31,fslr-10k-2025,x')).toThrow(/value/);
-		expect(() => cap('FSLR,owned_gw,1,GW,2025-13-45,fslr-10k-2025,x')).toThrow(/as_of/);
-		expect(() => cap('FSLR,owned_gw,1,GW,2025-12-31,fslr-10k-2025,x\nFSLR,owned_gw,2,GW,2025-12-31,fslr-10k-2025,x')).toThrow(/duplicate/);
+		expect(() => cap('FSLR,shipped_gw_per_year,1,GW,2025-12-31,nowhere,,x')).toThrow(/unknown source_id/);
+		expect(() => cap('NOPE,shipped_gw_per_year,1,GW,2025-12-31,fslr-10k-2025,,x')).toThrow(/not a listed company/);
+		expect(() => cap('ICLN,owned_gw,1,GW,2025-12-31,fslr-10k-2025,,x')).toThrow(/not a listed company/);
+		expect(() => cap('FSLR,made_up,1,GW,2025-12-31,fslr-10k-2025,,x')).toThrow(/unknown metric/);
+		expect(() => cap('FSLR,storage_gwh_per_year,1,GW,2025-12-31,fslr-10k-2025,,x')).toThrow(/unit/);
+		expect(() => cap('FSLR,owned_gw,-1,GW,2025-12-31,fslr-10k-2025,,x')).toThrow(/value/);
+		expect(() => cap('FSLR,owned_gw,1,GW,2025-13-45,fslr-10k-2025,,x')).toThrow(/as_of/);
+		expect(() => cap('FSLR,owned_gw,1,GW,2025-12-31,fslr-10k-2025,,x\nFSLR,owned_gw,2,GW,2025-12-31,fslr-10k-2025,,x')).toThrow(/duplicate/);
 	});
 	it('loads company figures by country and checks them against the totals', () => {
 		const head = 'ticker,iso_num,metric,value,unit,as_of,source_id,note\n';

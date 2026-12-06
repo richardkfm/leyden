@@ -33,15 +33,17 @@ describe('domain', () => {
 	});
 });
 
+const nb = (s: string) => s.replace(/\u00a0/g, ' ');
+
 describe('formatValue and mix', () => {
 	it('formats GW by size', () => {
-		expect(formatValue(2258.016, 'GW')).toBe('2,258 GW');
-		expect(formatValue(21.47, 'GW')).toBe('21.5 GW');
-		expect(formatValue(-0.25, 'GW')).toBe('-0.250 GW');
+		expect(nb(formatValue(2258.016, 'GW'))).toBe('2,258 GW');
+		expect(nb(formatValue(21.47, 'GW'))).toBe('21.5 GW');
+		expect(nb(formatValue(-0.25, 'GW'))).toBe('-250 MW');
 	});
 	it('signs growth', () => {
-		expect(formatValue(4.78, '% a year')).toBe('+4.8% a year');
-		expect(formatValue(-0.3, '% a year')).toBe('-0.3% a year');
+		expect(nb(formatValue(4.78, '% a year'))).toBe('+4.8% a year');
+		expect(nb(formatValue(-0.3, '% a year'))).toBe('-0.3% a year');
 	});
 	it('interpolates colours', () => {
 		expect(mix([0, 0, 0], [100, 200, 255], 0.5)).toBe('rgb(50,100,128)');
@@ -78,23 +80,25 @@ describe('domain edges', () => {
 });
 
 describe('formatValue edges', () => {
-	it('switches GW precision at 1, 10 and 100', () => {
-		expect(formatValue(0.999, 'GW')).toBe('0.999 GW');
-		expect(formatValue(1, 'GW')).toBe('1.00 GW');
-		expect(formatValue(10, 'GW')).toBe('10.0 GW');
-		expect(formatValue(100, 'GW')).toBe('100 GW');
-		expect(formatValue(-150.4, 'GW')).toBe('-150 GW');
+	it('switches to MW below 1 GW, as capacity() does, and GW precision at 10 and 100', () => {
+		expect(nb(formatValue(0.999, 'GW'))).toBe('999 MW');
+		expect(nb(formatValue(0.099, 'GW'))).toBe('99 MW');
+		expect(nb(formatValue(0, 'GW'))).toBe('0 GW');
+		expect(nb(formatValue(1, 'GW'))).toBe('1.00 GW');
+		expect(nb(formatValue(10, 'GW'))).toBe('10.0 GW');
+		expect(nb(formatValue(100, 'GW'))).toBe('100 GW');
+		expect(nb(formatValue(-150.4, 'GW'))).toBe('-150 GW');
 	});
 	it('formats percentages without a sign', () => {
-		expect(formatValue(42.6, '%')).toBe('43%');
-		expect(formatValue(0, '% a year')).toBe('0.00% a year');
+		expect(nb(formatValue(42.6, '%'))).toBe('43%');
+		expect(nb(formatValue(0, '% a year'))).toBe('0.00% a year');
 	});
 	it('shows small growth with two decimals instead of -0.0', () => {
 		// Committed data: Cyprus demand -0.03, South Korea 0.01.
-		expect(formatValue(-0.03, '% a year')).toBe('-0.03% a year');
-		expect(formatValue(0.01, '% a year')).toBe('+0.01% a year');
-		expect(formatValue(-0.001, 'GW')).toBe('-0.001 GW');
-		expect(formatValue(-0.0001, 'GW')).toBe('0.000 GW');
+		expect(nb(formatValue(-0.03, '% a year'))).toBe('-0.03% a year');
+		expect(nb(formatValue(0.01, '% a year'))).toBe('+0.01% a year');
+		expect(nb(formatValue(-0.001, 'GW'))).toBe('-1 MW');
+		expect(nb(formatValue(-0.0001, 'GW'))).toBe('< 1 MW');
 	});
 });
 
@@ -120,8 +124,14 @@ describe('legend text', () => {
 	it('drops the year when a layer has no data', () => {
 		expect(describeLens(LENSES[3], undefined)).toBe('Battery storage installed, GW');
 	});
-	it('marks clipped ends on linear lenses only', () => {
-		expect(legendEnds([-6, 12.8], demand)).toEqual(['≤ -6.0% a year', '≥ +12.8% a year']);
-		expect(legendEnds([0, 2258], built)).toEqual(['0 GW', '2,258 GW']);
+	it('marks clipped ends on linear lenses', () => {
+		expect(legendEnds([-6, 12.8], demand).map(nb)).toEqual(['≤ -6.0% a year', '≥ +12.8% a year']);
+	});
+	it('labels the low end of a log lens with its floor when the minimum is below it', () => {
+		expect(legendEnds([0, 2258], built).map(nb)).toEqual(['≤ 100 MW', '2,258 GW']);
+		expect(legendEnds([-0.042, 440], LENSES[1]).map(nb)).toEqual(['≤ 100 MW', '440 GW']);
+		expect(scale(-0.042, -0.042, 440, true)).toBe(scale(0.1, -0.042, 440, true));
+		expect(legendEnds([0.1, 300], built).map(nb)).toEqual(['100 MW', '300 GW']);
+		expect(legendEnds([1.5, 300], built).map(nb)).toEqual(['1.50 GW', '300 GW']);
 	});
 });

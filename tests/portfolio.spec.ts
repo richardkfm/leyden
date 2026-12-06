@@ -26,23 +26,39 @@ test('first visit starts empty with mock label, disclaimer and a demo button', a
 	await expect(page.getByTestId('disclaimer')).toBeVisible();
 	await expect(page.getByTestId('empty')).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Load demo portfolio' })).toBeVisible();
-	await expect(total(page)).toHaveText('€0');
-	await expect(page.getByTestId('built-w')).toHaveText('0 W');
-	await expect(page.getByTestId('benchmark-note')).toContainText(/11\.2 TW\[\d+\] shared by 8\.\d billion people\[\d+\] is about 1\.\d\d kW each/);
+	// An empty state in place of the zero figures, and no empty projections bar.
+	await expect(page.getByTestId('lookthrough-empty')).toContainText('Add a holding or load the demo portfolio');
+	await expect(page.getByTestId('owned-w')).toHaveCount(0);
+	await expect(total(page)).toHaveCount(0);
+	await expect(page.getByTestId('horizon')).toHaveCount(0);
+	await loadDemo(page);
+	await expect(page.getByTestId('benchmark-note')).toContainText(/11\.2 TW\[\d+\] shared by 8\.\d billion people\[\d+\] is about 1\.\d\d\skW each/);
 });
 
 test('demo portfolio fills the look-through panels', async ({ page }) => {
 	await loadDemo(page);
 	await expect(total(page)).toHaveText('€15,300');
 	await expect(page.getByTestId('transition-share')).toHaveText('61%');
-	await expect(page.getByTestId('built-w')).toHaveText(/^\d[\d.]* (W|kW|MW)$/);
-	await expect(page.getByTestId('pipeline-w')).toHaveText(/^\d[\d.]* (W|kW|MW)$/);
-	await expect(page.getByTestId('storage-wh')).toHaveText(/^\d[\d.]* (Wh|kWh|MWh)$/);
-	await expect(page.getByTestId('benchmark-pct')).toHaveText(/^\d+% of 1\.\d\d kW$/);
-	await expect(page.getByTestId('horizon').getByRole('img')).toHaveAttribute('aria-label', /Not in Leyden’s list 39%/);
-	await expect(page.getByTestId('regions').getByRole('listitem')).toHaveCount(5);
+	await expect(page.getByTestId('owned-w')).toHaveText(/^\d[\d.]*\s(W|kW|MW)$/);
+	await expect(page.getByTestId('shipped-w')).toHaveText(/^\d[\d.]*\s(W|kW|MW) a year$/);
+	await expect(page.getByTestId('pipeline-w')).toHaveText(/^\d[\d.]*\s(W|kW|MW)$/);
+	await expect(page.getByTestId('storage-wh')).toHaveText(/^\d[\d.]*\s(Wh|kWh|MWh)$/);
+	await expect(page.getByTestId('benchmark-pct')).toHaveText(/^\d+% of 1\.\d\d\skW$/);
+	await expect(page.getByTestId('horizon').getByRole('img')).toHaveAttribute('aria-label', /Not in Leyden's list 39%/);
+	await expect(page.getByTestId('regions').getByRole('listitem')).toHaveCount(6);
+	await expect(page.getByTestId('region-unsplit')).toContainText('Not split by country');
+	await expect(page.getByTestId('regions-method')).toContainText('split by the countries the report names');
 	await expect(rows(page).last()).toContainText('World equity ETF');
 	await expect(rows(page).last()).toContainText(/Not in Leyden's list: counted as 0 W|Not in list: 0 W/);
+});
+
+test('each holding says what it adds, owned and shipped apart, or why it adds nothing', async ({ page }) => {
+	await loadDemo(page);
+	const watts = (name: string) => rows(page).filter({ hasText: name }).getByTestId('holding-watts');
+	await expect(watts('NextEra Energy')).toHaveText(/^\d[\d.]*\s(W|kW) owned/);
+	await expect(watts('LONGi')).toHaveText(/^\d[\d.]*\s(W|kW) shipped a year/);
+	await expect(watts('World equity ETF')).toHaveCount(0);
+	await expect(rows(page).filter({ hasText: 'World equity ETF' })).toContainText(/Not in Leyden's list: counted as 0 W|Not in list: 0 W/);
 });
 
 test('add, edit and remove holdings', async ({ page }) => {
@@ -52,11 +68,13 @@ test('add, edit and remove holdings', async ({ page }) => {
 	await expect(rows(page)).toHaveCount(1);
 	await expect(rows(page).first()).toContainText('Fluence Energy');
 	await expect(total(page)).toHaveText('€500');
+	await expect(page.getByTestId('add-done')).toHaveText('Added Fluence Energy, €500.');
 
-	// Adding the same company again adds to it.
-	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	// Adding the same company again adds to it, and says so; Enter in the amount field submits.
+	await page.getByLabel('Amount, €').press('Enter');
 	await expect(rows(page)).toHaveCount(1);
 	await expect(total(page)).toHaveText('€1,000');
+	await expect(page.getByTestId('add-done')).toHaveText('Added €500 to Fluence Energy (now €1,000).');
 
 	await page.getByLabel('Add a stock or fund').selectOption('OTHER');
 	await page.getByLabel('Name (optional)').fill('Savings account');
@@ -74,6 +92,9 @@ test('add, edit and remove holdings', async ({ page }) => {
 	await page.getByRole('button', { name: 'Remove Savings account' }).click();
 	await expect(rows(page)).toHaveCount(1);
 	await expect(total(page)).toHaveText('€3,000');
+	await expect(page.getByTestId('undo-status')).toContainText('Removed Savings account (€1,000).');
+	// The message about the last add no longer applies once the list changed.
+	await expect(page.getByTestId('add-done')).toHaveText('');
 
 	await page.getByLabel('Amount, €').fill('0');
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
@@ -124,6 +145,65 @@ test('broker CSV import: unknown names become holdings outside the transition', 
 	await expect(page.getByTestId('transition-share')).toHaveText('52%');
 });
 
+test('the add form starts on no company, lists names in order and needs a choice', async ({ page }) => {
+	const select = page.getByLabel('Add a stock or fund');
+	await expect(select).toHaveValue('');
+	const names = await page.locator('optgroup[label="Companies"] option').allTextContents();
+	expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'en')));
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await expect(page.getByTestId('add-msg')).toHaveText('Choose a stock or fund first. Nothing was added.');
+	await expect(page.getByTestId('empty')).toBeVisible();
+});
+
+test('removing has an undo and keeps focus on the list', async ({ page }) => {
+	await loadDemo(page);
+	await page.getByRole('button', { name: 'Remove Vestas' }).click();
+	await expect(rows(page)).toHaveCount(6);
+	// Focus moves to the next holding's remove button, not the one that now names another holding.
+	await expect(page.getByRole('button', { name: 'Remove Ørsted' })).toBeFocused();
+	await page.getByTestId('undo-status').getByRole('button', { name: 'Undo' }).click();
+	await expect(rows(page)).toHaveCount(7);
+	await expect(page.getByRole('button', { name: 'Remove Vestas' })).toBeVisible();
+});
+
+test('removing the last holding moves focus to the add form', async ({ page }) => {
+	await page.getByLabel('Add a stock or fund').selectOption('FLNC');
+	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	await page.getByRole('button', { name: 'Remove Fluence Energy' }).click();
+	await expect(page.getByLabel('Add a stock or fund')).toBeFocused();
+});
+
+test('importing onto a list asks to replace or add, and can be undone', async ({ page }) => {
+	await loadDemo(page);
+	const file = csv('broker.csv', 'Ticker;Amount\nFLNC;100\nNEE;50\n');
+	await importInput(page).setInputFiles(file);
+	const choice = page.getByTestId('import-choice');
+	await expect(choice).toContainText('Replace your 7 holdings with the 2 holdings in this file');
+	// Focus goes to the question, so Enter does not replace the list; Replace is not styled as the default.
+	await expect(choice.getByText(/^Replace your 7 holdings/)).toBeFocused();
+	await expect(choice.getByRole('button', { name: 'Replace' })).not.toHaveClass(/dark/);
+	await expect(rows(page)).toHaveCount(7);
+	await choice.getByRole('button', { name: 'Cancel' }).click();
+	await expect(page.getByTestId('import-msg')).toHaveText('Import cancelled. Your list was not changed.');
+	await expect(page.getByTestId('import-msg')).toBeFocused();
+	await expect(rows(page)).toHaveCount(7);
+
+	await importInput(page).setInputFiles(file);
+	await page.getByTestId('import-choice').getByRole('button', { name: 'Add to them' }).click();
+	await expect(rows(page)).toHaveCount(8);
+	await expect(total(page)).toHaveText('€15,450');
+	await page.getByTestId('undo-status').getByRole('button', { name: 'Undo' }).click();
+	await expect(total(page)).toHaveText('€15,300');
+
+	await importInput(page).setInputFiles(file);
+	await page.getByTestId('import-choice').getByRole('button', { name: 'Replace' }).click();
+	await expect(rows(page)).toHaveCount(2);
+	await expect(page.getByTestId('undo-status')).toContainText('Replaced your 7 holdings with the 2 holdings from the file.');
+	await page.getByTestId('undo-status').getByRole('button', { name: 'Undo' }).click();
+	await expect(rows(page)).toHaveCount(7);
+	await expect(page.getByTestId('undo-status').getByText('Undone: your list is back as it was.')).toBeFocused();
+});
+
 test('broker CSV import: a garbage file changes nothing', async ({ page }) => {
 	await loadDemo(page);
 	await importInput(page).setInputFiles({ name: 'photo.csv', mimeType: 'text/csv', buffer: Buffer.from([0, 1, 2, 255, 254, 10, 104, 105]) });
@@ -131,21 +211,31 @@ test('broker CSV import: a garbage file changes nothing', async ({ page }) => {
 	await expect(rows(page)).toHaveCount(7);
 });
 
+test('the target mix starts on neutral values with no gap to them', async ({ page }) => {
+	await loadDemo(page);
+	const mix = page.getByTestId('targetmix');
+	await expect(page.getByTestId('target-sum')).toHaveText('Starting values, not a recommendation');
+	await expect(page.getByTestId('target-sol')).toContainText('20%');
+	await expect(mix).not.toContainText(/percentage points|above your own target|below your own target|€/);
+});
+
 test('target steppers move in steps of 5 and check the sum', async ({ page }) => {
 	const sum = page.getByTestId('target-sum');
-	await expect(sum).toHaveText('Targets add up to 100%');
 	await page.getByRole('button', { name: 'Raise Solar target' }).click();
-	await expect(page.getByTestId('target-sol')).toContainText('30%');
+	await expect(page.getByTestId('target-sol')).toContainText('25%');
 	await expect(sum).toHaveText('Targets add up to 105%. Adjust to 100%');
 	await page.getByRole('button', { name: 'Lower Wind target' }).click();
 	await expect(page.getByTestId('target-win')).toContainText('15%');
 	await expect(sum).toHaveText('Targets add up to 100%');
 
 	await loadDemo(page);
-	// Amounts are by area, never by stock.
-	await expect(page.getByTestId('target-grid')).toContainText(/pts under, €[\d,]+ below your own target/);
+	// Once the user has set targets, amounts compare with them: by area, never by stock.
+	await expect(page.getByTestId('target-grid')).toContainText(/percentage points under, €[\d,]+ below your own target/);
 	await expect(page.getByTestId('targetmix')).not.toContainText(/ short|more than target/);
 	await expect(page.getByTestId('by-area')).toBeVisible();
+	await page.getByTestId('targets-reset').click();
+	await expect(sum).toHaveText('Starting values, not a recommendation');
+	await expect(page.getByTestId('target-grid')).not.toContainText('below');
 });
 
 test('portfolio and targets survive a reload', async ({ page }) => {
@@ -157,7 +247,7 @@ test('portfolio and targets survive a reload', async ({ page }) => {
 	await page.reload();
 	await expect(rows(page)).toHaveCount(6);
 	await expect(page.getByRole('button', { name: 'USD' })).toHaveAttribute('aria-pressed', 'true');
-	await expect(page.getByTestId('target-grid')).toContainText('20%');
+	await expect(page.getByTestId('target-grid')).toContainText('25%');
 	await expect(page.getByRole('button', { name: 'Remove Vestas' })).toHaveCount(0);
 });
 
@@ -174,6 +264,7 @@ test('no request carries portfolio data', async ({ page }) => {
 	await page.getByRole('button', { name: 'USD' }).click();
 	await page.getByRole('button', { name: 'Raise Solar target' }).click();
 	await importInput(page).setInputFiles(csv('broker.csv', 'SecretCo;9876\nVWS;1234'));
+	await page.getByTestId('import-choice').getByRole('button', { name: 'Replace' }).click();
 	await expect(rows(page)).toHaveCount(2);
 	await page.reload();
 	await expect(rows(page)).toHaveCount(2);
@@ -188,6 +279,31 @@ test('no request carries portfolio data', async ({ page }) => {
 		const headers = await r.allHeaders();
 		for (const s of ['4321', '9876', 'SecretCo']) expect(JSON.stringify(headers)).not.toContain(s);
 	}
+});
+
+test('the currency switch says it converts, at which rate', async ({ page }) => {
+	await expect(page.getByTestId('currency-note')).toContainText(`Switching converts your amounts at the ECB reference rate (1 € = $${USD_PER_EUR})`);
+	await expect(page.getByTestId('currency-note').getByRole('link')).toHaveAttribute('href', /\/sources#src-\d+$/);
+});
+
+test('on phones the holdings come first, with the add form and the demo on the first screen and a result line above the list', async ({ page }) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect(page.getByLabel('Add a stock or fund')).toBeInViewport();
+	await expect(page.getByRole('button', { name: 'Load demo portfolio' })).toBeInViewport();
+	// The only dark button on the empty page is Add: the demo is a plain button.
+	await expect(page.getByRole('button', { name: 'Load demo portfolio' })).not.toHaveClass(/dark/);
+	await loadDemo(page);
+	const list = (await page.getByTestId('holdings').boundingBox())!;
+	const results = (await page.getByTestId('lookthrough').boundingBox())!;
+	expect(list.y).toBeLessThan(results.y);
+	await expect(page.getByTestId('holdings-summary')).toHaveText(/owned · .* shipped a year · 61% in the transition$/);
+	const summary = (await page.getByTestId('holdings-summary').boundingBox())!;
+	expect(summary.y).toBeLessThan((await rows(page).first().boundingBox())!.y);
+	// The summary's figures are mock data here, and the full banner is far below: one line says so next to them (D3-4).
+	await expect(page.getByTestId('mock-note')).toHaveText('Demo market data: these watts are generated, not real.');
+	await expect(page.getByTestId('mock-note')).toBeInViewport();
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await expect(page.getByTestId('mock-note')).toBeHidden();
 });
 
 test('no horizontal overflow at 390 px', async ({ page }) => {
@@ -205,4 +321,14 @@ test('the add message in the old currency is cleared by a currency switch', asyn
 	await expect(page.getByTestId('add-msg')).toContainText('capped at €1,000,000,000');
 	await page.getByRole('group', { name: 'Currency' }).getByRole('button', { name: 'USD' }).click();
 	await expect(page.getByTestId('add-msg')).toHaveCount(0);
+});
+
+test('loading the demo from the keyboard moves focus to the list that replaces the button (U3-2)', async ({ page }) => {
+	const demo = page.getByRole('button', { name: 'Load demo portfolio' });
+	await expect(async () => {
+		await demo.focus({ timeout: 1000 });
+		await page.keyboard.press('Enter');
+		await expect(rows(page)).toHaveCount(7, { timeout: 1000 });
+	}).toPass();
+	await expect(page.getByRole('list', { name: 'Your holdings' })).toBeFocused();
 });

@@ -1,16 +1,16 @@
 // The user's mix across the five transition areas against the target mix they set.
 // Amounts are by area, never by stock: this is a calculator for the user's own targets, not advice.
-import { AREAS, type Area } from './lookthrough.ts';
+import { AREAS, type Area } from './areas.ts';
 
 export const TARGET_STEP = 5;
 
-export const AREA_LABELS: Record<Area, string> = {
-	sol: 'Solar',
-	win: 'Wind',
-	sto: 'Batteries and storage',
-	grid: 'Grid',
-	own: 'Builders and owners'
-};
+/** Equal shares, shown until the user sets targets of their own. Neutral by design: not a recommendation. */
+export const STARTING_TARGETS: Record<Area, number> = { sol: 20, win: 20, sto: 20, grid: 20, own: 20 };
+
+/** The targets to show: the user's own, or the starting values when they have set none. */
+export function shownTargets(targets: Record<Area, number> | null): Record<Area, number> {
+	return targets ?? { ...STARTING_TARGETS };
+}
 
 export type MixStatus = 'on' | 'over' | 'under';
 
@@ -33,8 +33,12 @@ export function targetSum(targets: Record<Area, number>): number {
 	return AREAS.reduce((s, a) => s + targets[a], 0);
 }
 
-/** Moves one target a step up or down, to the next multiple of the step, within 0..100. */
-export function stepTarget(targets: Record<Area, number>, area: Area, dir: 1 | -1): Record<Area, number> {
+/**
+ * Moves one target a step up or down, to the next multiple of the step, within 0..100. Starting from no targets of
+ * the user's own, the step applies to the starting values, which then become the user's own.
+ */
+export function stepTarget(current: Record<Area, number> | null, area: Area, dir: 1 | -1): Record<Area, number> {
+	const targets = shownTargets(current);
 	const v = targets[area];
 	const next = dir > 0 ? Math.floor(v / TARGET_STEP) * TARGET_STEP + TARGET_STEP : Math.ceil(v / TARGET_STEP) * TARGET_STEP - TARGET_STEP;
 	return { ...targets, [area]: Math.max(0, Math.min(100, next)) };

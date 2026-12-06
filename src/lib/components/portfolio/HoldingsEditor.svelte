@@ -1,23 +1,37 @@
 <script lang="ts" module>
 	export interface HoldingRow {
+		/** Stable per holding (the ticker; numbered for holdings outside the list), so focus follows the holding. */
+		key: string;
+		/** The ticker; OTHER for a holding outside the list. */
+		ticker: string;
 		name: string;
 		badge: string;
 		/** The badge on phones. */
 		badgeShort: string;
 		badgeCol: string;
 		share: string;
+		/** What the holding adds in look-through, or why it adds nothing; empty when the badge already says. */
+		watts: string;
+		/** True when it adds nothing. */
+		zero: boolean;
 		amount: number;
 	}
 </script>
 
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
+	import AddHoldingForm from '#lib/components/portfolio/AddHoldingForm.svelte';
+	import ImportBox from '#lib/components/portfolio/ImportBox.svelte';
+	import MockBanner from '#lib/components/MockBanner.svelte';
+	import Ref from '#lib/components/Ref.svelte';
 	import { parseMoneyInput } from '#lib/domain/brokercsv.ts';
-	import { horizonDefinition } from '#lib/domain/companies.ts';
-	import { amountText, checkAmount, type AmountCheck } from '#lib/domain/holdings.ts';
-	import { OTHER, type Currency } from '#lib/domain/lookthrough.ts';
-	import { formatMoney } from '#lib/domain/units.ts';
+	import { horizonDefinition } from '#lib/domain/horizon.ts';
+	import { amountProblem, amountText, checkAmount } from '#lib/domain/holdings.ts';
+	import type { Currency } from '#lib/domain/lookthrough.ts';
+	import type { MarketInfo } from '#lib/market.ts';
+	import { money } from '#lib/format.ts';
 	import { MAX_AMOUNT } from '#lib/portfolio.ts';
+	import type { PortfolioEdits } from '#lib/portfolio-edits.svelte.ts';
 
 	interface Option {
 		ticker: string;
@@ -28,106 +42,117 @@
 		currency: Currency;
 		companies: Option[];
 		funds: Option[];
-		importMsg: string;
-		/** Returns true when the amount was added to an existing holding and the sum was capped. */
-		onadd: (ticker: string, amount: number, label?: string) => boolean;
-		onamount: (index: number, amount: number) => void;
-		onremove: (index: number) => void;
-		oncurrency: (c: Currency) => void;
-		ondemo: () => void;
-		onimport: (file: File) => void;
+		/** Every change to the list goes through it. */
+		edits: PortfolioEdits;
 		/** The market data provider gives 2030 projections. */
 		with2030: boolean;
+		/** The rate switching currency converts at, e.g. "1 € = $1.17", and its source number. */
+		rate: { text: string; ref: number | undefined } | null;
+		/** One line of results above the list, for phones, where the results come after it. */
+		summary: string;
+		/** Under the summary, a one-line note when its figures are mock data. */
+		market: MarketInfo;
 	}
-	let { rows, currency, companies, funds, importMsg, onadd, onamount, onremove, oncurrency, ondemo, onimport, with2030 }: Props = $props();
+	let { rows, currency, companies, funds, edits, with2030, rate, summary, market }: Props = $props();
 
-	let addTicker = $state(untrack(() => companies[0]?.ticker ?? OTHER));
-	let addAmount = $state('1000');
-	let addLabel = $state('');
-	let addMsg = $state('');
-	let rowMsg = $state<{ index: number; text: string } | null>(null);
-	// These messages name amounts in the old currency; they no longer apply after a switch.
+	let rowMsg = $state<{ key: string; text: string } | null>(null);
+	let list: HTMLUListElement | undefined = $state();
+	let form: AddHoldingForm | undefined = $state();
+	let undoLine: HTMLParagraphElement | undefined = $state();
+	// Row messages name amounts in the old currency; they no longer apply after a switch.
 	let shownCurrency = untrack(() => currency);
 	$effect(() => {
 		if (currency === shownCurrency) return;
 		shownCurrency = currency;
-		untrack(() => {
-			rowMsg = null;
-			addMsg = '';
-		});
+		untrack(() => (rowMsg = null));
 	});
 
-	const symbol = $derived(currency === 'EUR' ? '€' : '$');
 	const unitWord = $derived(currency === 'EUR' ? 'euros' : 'dollars');
-	const cap = $derived(formatMoney(MAX_AMOUNT, currency));
+	const cap = $derived(money(MAX_AMOUNT, currency, true));
+	const undo = $derived(edits.undo);
 
-	function problem(c: AmountCheck & { ok: false }): string {
-		if (c.reason === 'invalid') return 'Enter the amount as a number, for example 1500, 12,5 or 1.234,56.';
-		if (c.reason === 'negative') return 'Amounts cannot be negative.';
-		return `The smallest amount is ${symbol}0.01.`;
-	}
-
-	function add() {
-		const c = checkAmount(parseMoneyInput(addAmount));
-		if (!c.ok) {
-			addMsg = problem(c) + ' Nothing was added.';
-			return;
-		}
-		addAmount = amountText(c.amount);
-		const label = addTicker === OTHER ? addLabel.trim().slice(0, 60) || 'Other holding' : undefined;
-		// True when the holding already existed and the sum reached the cap: then less than the amount was added.
-		const totalCapped = onadd(addTicker, c.amount, label);
-		addMsg = totalCapped
-			? `Added to the holding you already had, which is now capped at ${cap}.`
-			: c.capped
-				? `Amounts are capped at ${cap} per holding, so ${cap} was added.`
-				: '';
-		addLabel = '';
-	}
-
-	function edit(index: number, e: Event & { currentTarget: HTMLInputElement }) {
+	function edit(index: number, key: string, e: Event & { currentTarget: HTMLInputElement }) {
 		const c = checkAmount(parseMoneyInput(e.currentTarget.value), true);
 		if (!c.ok) {
-			rowMsg = { index, text: problem(c) + ' The amount was not changed.' };
+			rowMsg = { key, text: amountProblem(c, currency) + ' The amount was not changed.' };
 			e.currentTarget.value = amountText(rows[index].amount);
 			return;
 		}
-		rowMsg = c.capped ? { index, text: `Amounts are capped at ${cap} per holding.` } : null;
-		onamount(index, c.amount);
+		rowMsg = c.capped ? { key, text: `Amounts are capped at ${cap} per holding.` } : null;
+		edits.setAmount(index, c.amount);
 		// Show the amount as saved, also when the list itself did not change.
 		e.currentTarget.value = amountText(c.amount);
 	}
 
-	function pick(e: Event & { currentTarget: HTMLInputElement }) {
-		const f = e.currentTarget.files?.[0];
-		if (f) onimport(f);
-		// Clear, so choosing the same file again imports it again.
-		e.currentTarget.value = '';
+	async function remove(index: number) {
+		// Focus goes to the next holding's remove button, else the previous one, else the add form.
+		const next = rows[index + 1]?.key ?? rows[index - 1]?.key ?? null;
+		rowMsg = null;
+		edits.remove(index);
+		await tick();
+		const target = next ? list?.querySelector<HTMLElement>(`li[data-key="${CSS.escape(next)}"] .x`) : null;
+		if (target) target.focus();
+		else form?.focus();
+	}
+
+	// The empty box and its button go away, so focus moves to the list that replaces them.
+	async function loadDemo() {
+		edits.loadDemo();
+		await tick();
+		list?.focus();
+	}
+
+	// The Undo button goes away, so focus moves to the line that says what happened.
+	async function restore() {
+		edits.restore();
+		await tick();
+		undoLine?.focus();
 	}
 </script>
 
 <div class="panel" data-testid="holdings">
 	<div class="head">
 		<h2 class="kicker">Holdings</h2>
-		<div class="cur seg" role="group" aria-label="Currency">
-			{#each ['EUR', 'USD'] as const as c (c)}
-				<button type="button" class="btn" aria-pressed={currency === c} onclick={() => oncurrency(c)}>{c}</button>
-			{/each}
+		<div class="cur">
+			<div class="seg" role="group" aria-label="Currency" aria-describedby="cur-note">
+				{#each ['EUR', 'USD'] as const as c (c)}
+					<button type="button" class="btn" aria-pressed={currency === c} onclick={() => edits.setCurrency(c)}>{c}</button>
+				{/each}
+			</div>
 		</div>
+	</div>
+	<p class="fine cur-note" id="cur-note" data-testid="currency-note">
+		{#if rate}Switching converts your amounts at the ECB reference rate ({rate.text})<Ref n={[rate.ref]} />.{:else}Switching converts your amounts.{/if}
+	</p>
+
+	<!-- Always in the page, so screen readers announce the text when it is set. -->
+	<div class="status" role="status" data-testid="undo-status">
+		{#if undo}<p class="meta" tabindex="-1" bind:this={undoLine}>
+				{undo.text}
+				{#if undo.canUndo}<button type="button" class="link" onclick={restore}>Undo</button>{/if}
+			</p>{/if}
 	</div>
 
 	{#if rows.length === 0}
 		<div class="empty hair" data-testid="empty">
-			<p>No holdings yet. Add one below, import a broker file, or start with a made-up demo portfolio.</p>
-			<button type="button" class="btn dark" onclick={ondemo}>Load demo portfolio</button>
+			<p>No holdings yet. Add one below, import a broker file or try the demo portfolio.</p>
+			<button type="button" class="btn" onclick={loadDemo}>Load demo portfolio</button>
 		</div>
 	{:else}
-		<ul aria-label="Your holdings">
-			{#each rows as h, i (i)}
-				<li class="row">
+		{#if summary}
+			<div class="summary">
+				<p data-testid="holdings-summary">{summary}</p>
+				<MockBanner {market} short />
+			</div>
+		{/if}
+		<ul aria-label="Your holdings" tabindex="-1" bind:this={list}>
+			{#each rows as h, i (h.key)}
+				<li class="row" data-key={h.key}>
 					<span class="who">
 						<span class="serif name">{h.name}</span>
-						<span class="badge" style:color={h.badgeCol}><span class="label-long">{h.badge}</span><span class="label-short">{h.badgeShort}</span></span>{#if h.share}<span class="fine share">{h.share}</span>{/if}
+						{#if h.watts}<span class="watts" class:zero={h.zero} data-testid="holding-watts">{h.watts}</span>{/if}
+						{#if h.share}<span class="fine share">{h.share}</span>{/if}
+						<span class="fine badge" style:color={h.badgeCol} data-testid="holding-badge"><span class="label-long">{h.badge}</span><span class="label-short">{h.badgeShort}</span></span>
 					</span>
 					<input
 						type="text"
@@ -135,14 +160,14 @@
 						autocomplete="off"
 						value={amountText(h.amount)}
 						aria-label="Amount in {unitWord} for {h.name}"
-						aria-invalid={rowMsg?.index === i}
-						aria-describedby={rowMsg?.index === i ? 'row-msg-' + i : undefined}
-						onchange={(e) => edit(i, e)}
+						aria-invalid={rowMsg?.key === h.key}
+						aria-describedby={rowMsg?.key === h.key ? 'row-msg-' + i : undefined}
+						onchange={(e) => edit(i, h.key, e)}
 					/>
-					<button type="button" class="x" aria-label="Remove {h.name}" onclick={() => ((rowMsg = null), onremove(i))}>
+					<button type="button" class="x" aria-label="Remove {h.name}" onclick={() => remove(i)}>
 						<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 3 L13 13 M13 3 L3 13" /></svg>
 					</button>
-					{#if rowMsg?.index === i}<p class="meta warn rowmsg" id="row-msg-{i}" role="alert">{rowMsg.text}</p>{/if}
+					{#if rowMsg?.key === h.key}<p class="meta warn rowmsg" id="row-msg-{i}" role="alert">{rowMsg.text}</p>{/if}
 				</li>
 			{/each}
 		</ul>
@@ -152,49 +177,8 @@
 		<p class="fine notes" data-testid="horizon-definition">{horizonDefinition(with2030)}</p>
 	{/if}
 
-	<div class="add rule" role="group" aria-label="Add a holding">
-		<label class="grow2">
-			Add a stock or fund
-			<select bind:value={addTicker}>
-				<optgroup label="Companies">
-					{#each companies as c (c.ticker)}<option value={c.ticker}>{c.name} ({c.ticker})</option>{/each}
-				</optgroup>
-				<optgroup label="Funds">
-					{#each funds as c (c.ticker)}<option value={c.ticker}>{c.name} ({c.ticker})</option>{/each}
-				</optgroup>
-				<option value={OTHER}>Other holding, counted as 0 W</option>
-			</select>
-		</label>
-		{#if addTicker === OTHER}
-			<label class="grow2">
-				Name (optional)
-				<input type="text" maxlength="60" bind:value={addLabel} placeholder="e.g. World equity ETF" autocomplete="off" />
-			</label>
-		{/if}
-		<label class="grow1">
-			Amount, {symbol}
-			<input type="text" inputmode="decimal" autocomplete="off" bind:value={addAmount} aria-invalid={!!addMsg && addMsg.endsWith('Nothing was added.')} aria-describedby={addMsg ? 'add-msg' : undefined} />
-		</label>
-		<button type="button" class="btn dark" onclick={add}>Add</button>
-	</div>
-	{#if addMsg}<p class="meta warn" id="add-msg" role="alert" data-testid="add-msg">{addMsg}</p>{/if}
-
-	<div class="import">
-		<p class="import-help" id="import-help">Import a broker CSV (ticker or name, amount in {unitWord}; amounts marked in another currency are converted). Replaces the list above.</p>
-		<!-- The native input is hidden but still focusable; the label is the visible 44px button. -->
-		<label class="btn file">
-			Choose a CSV file
-			<input
-				type="file"
-				class="visually-hidden"
-				aria-label="Import a broker CSV file"
-				aria-describedby="import-help"
-				accept=".csv,.txt,text/csv,text/plain,text/tab-separated-values"
-				onchange={pick}
-			/>
-		</label>
-		<p class="meta" role="status" data-testid="import-msg">{importMsg}</p>
-	</div>
+	<AddHoldingForm bind:this={form} {currency} {companies} {funds} held={rows.map((r) => r.ticker)} onadd={edits.add} edits={edits.edits} />
+	<ImportBox {edits} {unitWord} hasRows={rows.length > 0} />
 </div>
 
 <style>
@@ -208,18 +192,34 @@
 		/* Kicker at the top, level with the kickers of the neighbouring columns, not centred on the 44px toggle. */
 		align-items: flex-start;
 		gap: 8px;
-		padding-bottom: 8px;
 	}
 	.cur .btn {
 		min-width: 52px;
 	}
+	.cur-note {
+		text-align: right;
+		padding: 4px 0 8px;
+	}
+	.status p {
+		padding-bottom: 8px;
+	}
+	.link {
+		min-height: 44px;
+		padding: 0 8px;
+		border: 0;
+		background: transparent;
+		color: var(--navy);
+		font: 600 var(--t-sm) / 1 var(--sans);
+		text-decoration: underline;
+		cursor: pointer;
+	}
 	.empty {
 		padding: 16px 0;
+		font-size: var(--t-sm);
 		display: flex;
 		flex-direction: column;
 		align-items: flex-start;
 		gap: 12px;
-		font-size: var(--t-sm);
 	}
 	ul {
 		list-style: none;
@@ -244,21 +244,37 @@
 		line-height: 1.25;
 		overflow-wrap: anywhere;
 	}
-	.badge {
+	/* What the holding adds comes first and carries the weight; the projection label is a footnote to it. */
+	.watts {
+		display: block;
 		font-size: var(--t-xs);
 		font-weight: 600;
+		color: var(--ink);
+	}
+	.watts.zero {
+		color: var(--muted);
+	}
+	.share,
+	.badge {
+		display: block;
+	}
+	.summary {
+		display: none;
+		padding: 0 0 8px;
+	}
+	.summary > p:first-child {
+		font-size: var(--t-sm);
+		font-weight: 600;
+		padding-bottom: 8px;
 	}
 	.notes {
 		padding: 8px 0 4px;
 	}
-	input,
-	select {
-		width: 100%;
-	}
 	.row input {
+		width: 100%;
 		padding: 0 8px;
 		font-weight: 600;
-		border-color: #c9c5bb;
+		border-color: var(--stone);
 		text-align: right;
 	}
 	.x {
@@ -279,29 +295,6 @@
 		stroke-width: 1.5;
 		fill: none;
 	}
-	.add {
-		padding-top: 12px;
-		display: flex;
-		flex-wrap: wrap;
-		gap: 8px;
-		align-items: flex-end;
-	}
-	label {
-		font-size: var(--t-sm);
-		font-weight: 600;
-		min-width: 0;
-	}
-	label > input,
-	label > select {
-		display: block;
-		margin-top: 4px;
-	}
-	.grow2 {
-		flex: 2 1 180px;
-	}
-	.grow1 {
-		flex: 1 1 100px;
-	}
 	.warn {
 		color: var(--rust);
 		padding-top: 8px;
@@ -310,39 +303,15 @@
 		grid-column: 1 / -1;
 		padding-top: 0;
 	}
-	.import {
-		padding-top: 16px;
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		gap: 8px;
+	/* Phones and narrow tablets: the results come after the list, so a summary line leads it. */
+	@media (max-width: 760px) {
+		.summary {
+			display: block;
+		}
 	}
-	.import-help {
-		font-size: var(--t-sm);
-	}
-	/* Undo the field styles, which outrank .visually-hidden. */
-	.btn.file {
-		position: relative;
-	}
-	.btn.file input {
-		width: 1px;
-		min-height: 0;
-		height: 1px;
-		padding: 0;
-		border: 0;
-		margin: 0;
-	}
-	.btn.file:focus-within {
-		outline: 2px solid var(--focus);
-		outline-offset: 2px;
-	}
-	.share {
-		display: block;
-	}
-	/* Phones: the stock or fund select takes a row of its own so names are not cut off. */
 	@media (max-width: 480px) {
-		.grow2 {
-			flex-basis: 100%;
+		.cur-note {
+			text-align: left;
 		}
 	}
 </style>

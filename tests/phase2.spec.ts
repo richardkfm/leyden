@@ -94,7 +94,10 @@ test.describe('home page sections', () => {
 	test('market data is the last numbered entry in the sources', async ({ page }) => {
 		await page.goto('/sources');
 		const last = page.locator('#sources ol > li').last();
-		await expect(last).toContainText('Market data');
+		// The entry sits under its own "Market data" heading and names the provider.
+		await expect(page.locator('#sources h2', { hasText: 'Market data' })).toHaveCount(1);
+		await expect(last).toHaveAttribute('data-testid', 'src-market');
+		await expect(last).toContainText('Mock data');
 		const id = await last.getAttribute('id');
 		expect(id).toBe(`src-${await page.locator('#sources ol > li').count()}`);
 		await noOverflow(page);
@@ -126,6 +129,20 @@ test.describe('companies list', () => {
 
 		await page.getByLabel('Country where companies are active').selectOption({ label: 'All countries' });
 		await expect(page.getByTestId('watchlist').getByRole('link')).toHaveCount(COMPANIES.length);
+	});
+
+	test('"Show all" clears the filter and leaves keyboard focus on the select (U3-3)', async ({ page }) => {
+		const select = page.getByLabel('Country where companies are active');
+		// Before hydration the link is a plain page load; retry until the app handles it.
+		await expect(async () => {
+			await page.goto('/companies?country=056');
+			await page.getByTestId('filter-note').getByRole('link', { name: 'Show all' }).focus();
+			await page.keyboard.press('Enter');
+			await expect(select).toBeFocused({ timeout: 1000 });
+		}).toPass();
+		await expect(page).toHaveURL(/\/companies$/);
+		await expect(page.getByTestId('watchlist').getByRole('link')).toHaveCount(COMPANIES.length);
+		await expect(select).toHaveValue('');
 	});
 });
 
@@ -177,6 +194,14 @@ test.describe('company pages', () => {
 		await expect(split.getByTestId('source-note')).toContainText('Ørsted');
 		await expect(split).not.toContainText('Not split by country');
 		await noOverflow(page);
+	});
+
+	test('a split is drawn only for a figure the key figures show', async ({ page }) => {
+		// Goldwind's report splits its own wind farms by country, but a wind maker counts by the turbines it ships.
+		await page.goto('/companies/2208');
+		await expect(page.getByTestId('split-owned_gw')).toHaveCount(0);
+		await expect(page.locator('.facts')).not.toContainText('Clean capacity owned');
+		await expect(page.getByTestId('countries').getByRole('link', { name: 'China' })).toBeVisible();
 	});
 
 	test('a long split keeps the largest countries and sums the rest', async ({ page }) => {

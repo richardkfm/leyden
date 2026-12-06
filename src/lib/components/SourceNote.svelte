@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
-	import { marketSourceNumber, type Source } from '#lib/data.ts';
+	import type { Source } from '#lib/data.ts';
+	import { marketSourceNumber, sourceById, sourceHref as href } from '#lib/sources.ts';
 	import type { MarketInfo } from '#lib/market.ts';
 
 	interface Props {
@@ -14,16 +14,20 @@
 	}
 	let { sources, ids, market, lead = '' }: Props = $props();
 
-	const used = $derived([...new Set(ids)].flatMap((id) => sources.find((s) => s.id === id) ?? []));
-	const href = (n: number) => `${resolve('/sources')}#src-${n}`;
+	const used = $derived([...new Set(ids)].flatMap((id) => sourceById(sources, id) ?? []));
 </script>
 
-<!-- eslint-disable svelte/no-navigation-without-resolve -- hrefs are resolved in href() -->
-<p class="fine source-note" data-testid="source-note">
-	{lead}
-	{used.length + (market ? 1 : 0) > 1 ? 'Sources' : 'Source'}:
-	{#each used as s, i (s.id)}{i ? ', ' : ''}<a href={href(s.n)}>{s.publisher} [{s.n}]</a>{/each}{#if market}{used.length ? '; ' : ''}<a href={href(marketSourceNumber(sources))}>{market.mock ? 'generated mock market data, not real' : 'market data from ' + market.provider} [{marketSourceNumber(sources)}]</a>{/if}.
-</p>
+<!-- eslint-disable svelte/no-navigation-without-resolve -- sourceHref() resolves -->
+<!-- Without a source there is nothing to cite: only the lead is shown, never an empty "Source: ." -->
+{#if used.length || market}
+	<p class="fine source-note" data-testid="source-note">
+		{lead}
+		{used.length + (market ? 1 : 0) > 1 ? 'Sources' : 'Source'}:
+		{#each used as s, i (s.id)}{i ? ', ' : ''}<a href={href(s.n)}>{s.publisher} [{s.n}]</a>{/each}{#if market}{used.length ? '; ' : ''}<a href={href(marketSourceNumber(sources))}>{market.mock ? 'generated mock market data, not real' : 'market data from ' + market.provider} [{marketSourceNumber(sources)}]</a>{/if}.
+	</p>
+{:else if lead}
+	<p class="fine source-note" data-testid="source-note">{lead}</p>
+{/if}
 <!-- eslint-enable svelte/no-navigation-without-resolve -->
 
 <style>

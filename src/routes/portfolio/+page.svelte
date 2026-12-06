@@ -1,21 +1,22 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
+	import AccountNotice from '#lib/components/AccountNotice.svelte';
 	import Disclaimer from '#lib/components/Disclaimer.svelte';
+	import { C } from '#lib/components/palette.ts';
 	import HoldingsEditor, { type HoldingRow } from '#lib/components/portfolio/HoldingsEditor.svelte';
 	import HorizonSplit from '#lib/components/portfolio/HorizonSplit.svelte';
 	import LookThroughPanel from '#lib/components/portfolio/LookThroughPanel.svelte';
 	import RegionBars from '#lib/components/portfolio/RegionBars.svelte';
 	import Ref from '#lib/components/Ref.svelte';
 	import TargetMixPanel from '#lib/components/portfolio/TargetMixPanel.svelte';
-	import { DEMO_CURRENCY, DEMO_HOLDINGS } from '#lib/demo.ts';
-	import { decodeFile, importSummary, NOT_IN_LIST, otherLabel, parseBrokerCsv } from '#lib/domain/brokercsv.ts';
-	import { addHolding, convertHoldings, removeHolding, setAmount } from '#lib/domain/holdings.ts';
-	import { horizon, lookThrough, perPersonW, type Area, type Currency, type Horizon } from '#lib/domain/lookthrough.ts';
-	import { compareMix, stepTarget, targetSum } from '#lib/domain/targetmix.ts';
-	import { HORIZON_LABELS, HORIZON_SHORT } from '#lib/domain/companies.ts';
-	import { formatMoney, formatShare } from '#lib/domain/units.ts';
-	import { MAX_AMOUNT } from '#lib/portfolio.ts';
+	import { NOT_IN_LIST, otherLabel } from '#lib/domain/brokercsv.ts';
+	import { HORIZON_LABELS, HORIZON_SHORT, horizon, type Horizon } from '#lib/domain/horizon.ts';
+	import type { Area } from '#lib/domain/areas.ts';
+	import { holdingLine, lookThrough, OTHER, perPersonW } from '#lib/domain/lookthrough.ts';
+	import { compareMix, shownTargets, stepTarget, targetSum } from '#lib/domain/targetmix.ts';
+	import { power, share } from '#lib/format.ts';
 	import { own } from '#lib/own.ts';
+	import { createPortfolioEdits } from '#lib/portfolio-edits.svelte.ts';
 	import { createPortfolioStore, localBackend } from '#lib/portfolio-store.svelte.ts';
 	import { accountBackend, type AccountStatus } from '#lib/account-backend.ts';
 	import { resolve } from '$app/paths';
@@ -27,6 +28,7 @@
 	// Chosen once per page load; signing in or out reloads the page.
 	const account = untrack(() => data.user) ? accountBackend({ onStatus: (s) => (sync = s), fallback: localBackend(), events: () => globalThis.document }) : null;
 	const store = createPortfolioStore(account ?? localBackend());
+	const edits = createPortfolioEdits(store, { companies: () => data.companies, perEur: () => data.fx.perEur });
 	let mounted = $state(false);
 	onMount(() => {
 		mounted = true;
@@ -42,7 +44,6 @@
 
 	const SYNC_TEXT: Record<AccountStatus['kind'], string> = {
 		account: 'Changes are saved to your account.',
-		'from-browser': 'Your account has no portfolio yet. This is the one from this browser; your next change saves it to your account.',
 		saving: 'Saving to your account…',
 		saved: 'Saved to your account.',
 		conflict: 'Your portfolio was changed on another tab or device. Your last change was not saved; this is the newer version.',
@@ -60,9 +61,12 @@
 	const p = $derived(store.portfolio);
 	const perEur = $derived(data.fx.perEur);
 	const byTicker = $derived(Object.fromEntries(data.companies.map((c) => [c.ticker, c])));
-	const lt = $derived(lookThrough(p.holdings, p.currency, byTicker, data.snapshots, perEur));
-	const mixRows = $derived(compareMix(lt.byArea, lt.transition, p.targets));
-	const sum = $derived(targetSum(p.targets));
+	const lt = $derived(lookThrough(p.holdings, p.currency, byTicker, data.snapshots, perEur, { regionShares: data.regionShares, uncovered: data.uncovered, basis: data.basis }));
+	const targets = $derived(shownTargets(p.targets));
+	const mixRows = $derived(compareMix(lt.byArea, lt.transition, targets));
+	const sum = $derived(targetSum(targets));
+	// Sources of the regions shown: each held company's split by country, or a held fund's country weights.
+	const regionRefs = $derived([...new Set(p.holdings.flatMap((h) => own(data.regionRefs, h.ticker) ?? []))].sort((a, b) => a - b));
 
 
 	const benchmark = $derived(
@@ -79,62 +83,41 @@
 	);
 
 	// Neutral text colours: the labels describe projections and must not read as signals.
-	const BADGES: Record<Horizon | 'other', [string, string, string]> = {
-		quick: [HORIZON_LABELS.quick, HORIZON_SHORT.quick, '#12324F'],
-		long: [HORIZON_LABELS.long, HORIZON_SHORT.long, '#12324F'],
-		steady: [HORIZON_LABELS.steady, HORIZON_SHORT.steady, '#5A5A5A'],
-		other: [...NOT_IN_LIST, '#5A5A5A']
+	const BADGES: Record<Horizon | 'other' | 'nodata', [string, string, string]> = {
+		quick: [HORIZON_LABELS.quick, HORIZON_SHORT.quick, C.navy],
+		long: [HORIZON_LABELS.long, HORIZON_SHORT.long, C.navy],
+		steady: [HORIZON_LABELS.steady, HORIZON_SHORT.steady, C.muted],
+		// In the list, but the market data provider has nothing for it: not the same as not being in the list.
+		nodata: ["In Leyden's list, no market data", 'No market data', C.muted],
+		other: [...NOT_IN_LIST, C.muted]
 	};
-	const rows: HoldingRow[] = $derived(
-		p.holdings.map((h) => {
+	const rows: HoldingRow[] = $derived.by(() => {
+		let others = 0;
+		return p.holdings.map((h, i) => {
 			const c = own(byTicker, h.ticker), s = own(data.snapshots, h.ticker);
-			const [badge, badgeShort, badgeCol] = BADGES[c && s ? horizon(s) : 'other'];
+			const [badge, badgeShort, badgeCol] = BADGES[!c ? 'other' : s ? horizon(s) : 'nodata'];
+			const look = lt.perHolding[i];
 			return {
+				key: h.ticker === OTHER ? `${OTHER}-${++others}` : h.ticker,
+				ticker: h.ticker,
 				name: c ? c.name : otherLabel(h.label),
 				badge,
 				badgeShort,
 				badgeCol,
-				share: lt.total ? formatShare(h.amount / lt.total) + ' of portfolio' : '',
+				share: lt.total ? share(h.amount / lt.total) + ' of portfolio' : '',
+				// The badge already says a holding outside the list adds 0 W.
+				watts: c ? holdingLine(look, c.exchange) : '',
+				zero: look.reason !== null,
 				amount: h.amount
 			};
-		})
+		});
+	});
+	const summary = $derived(
+		`${power(lt.ownedW)} owned · ${power(lt.shippedWPerYear)} shipped a year · ${lt.total ? share(lt.transition / lt.total) : '0%'} in the transition`
 	);
+	const rate = $derived(data.fx.perEur.USD ? { text: `1 € = $${data.fx.perEur.USD}`, ref: data.sources.fx?.n } : null);
 	const companies = $derived(data.companies.filter((c) => c.group !== 'fund'));
 	const funds = $derived(data.companies.filter((c) => c.group === 'fund'));
-
-	let importMsg = $state('Example line: VWS;1500 or "Vestas Wind Systems",1500');
-	const MAX_FILE_BYTES = 1_000_000;
-
-	async function importFile(file: File) {
-		if (file.size > MAX_FILE_BYTES) {
-			importMsg = 'That file is larger than 1 MB. Export only your holdings and try again.';
-			return;
-		}
-		// Read and parsed here in the browser; the file is never uploaded.
-		const r = parseBrokerCsv(decodeFile(new Uint8Array(await file.arrayBuffer())), data.companies, { currency: p.currency, perEur });
-		if (r.holdings.length) store.update((x) => ({ ...x, holdings: r.holdings }));
-		importMsg = importSummary(r, formatMoney(MAX_AMOUNT, p.currency));
-	}
-
-	function add(ticker: string, amount: number, label?: string): boolean {
-		let capped = false;
-		store.update((x) => {
-			const r = addHolding(x.holdings, label ? { ticker, amount, label } : { ticker, amount });
-			capped = r.capped;
-			return { ...x, holdings: r.list };
-		});
-		return capped;
-	}
-
-	function setCurrency(c: Currency) {
-		if (c === p.currency) return;
-		store.update((x) => ({ ...x, currency: c, holdings: convertHoldings(x.holdings, x.currency, c, perEur) }));
-	}
-
-	function loadDemo() {
-		store.update((x) => ({ ...x, holdings: convertHoldings([...DEMO_HOLDINGS], DEMO_CURRENCY, x.currency, perEur) }));
-		importMsg = 'Demo portfolio loaded. It is made up; replace it with your own holdings.';
-	}
 </script>
 
 <svelte:head>
@@ -154,6 +137,7 @@
 		</div>
 	</section>
 	<Disclaimer />
+	<AccountNotice backend={account} handle={data.user?.handle} unreachable={data.accountUnreachable} />
 
 	<noscript><p class="no-js">The portfolio runs in your browser and needs JavaScript. <a href={resolve('/sources')}>Sources and methods</a> work without it.</p></noscript>
 
@@ -161,23 +145,10 @@
 		{#if store.notice}<p class="meta warn" role="alert" data-testid="store-notice">{store.notice}</p>{/if}
 		<div class="cols">
 			<div class="col c1">
-				<LookThroughPanel {lt} currency={p.currency} {benchmark} market={data.market} />
+				<LookThroughPanel {lt} currency={p.currency} {benchmark} market={data.market} empty={rows.length === 0} />
 			</div>
 			<div class="col c2">
-				<HoldingsEditor
-					{rows}
-					currency={p.currency}
-					{companies}
-					{funds}
-					{importMsg}
-					onadd={add}
-					onamount={(i, amount) => store.update((x) => ({ ...x, holdings: setAmount(x.holdings, i, amount) }))}
-					onremove={(i) => store.update((x) => ({ ...x, holdings: removeHolding(x.holdings, i) }))}
-					oncurrency={setCurrency}
-					ondemo={loadDemo}
-					onimport={importFile}
-					with2030={data.market.projection2030}
-				/>
+				<HoldingsEditor {rows} currency={p.currency} {companies} {funds} {edits} with2030={data.market.projection2030} {rate} {summary} market={data.market} />
 				{#if data.user && sync}
 					<p class={['meta', (sync.kind === 'error' || sync.kind === 'conflict') && 'warn']} role="status" data-testid="sync-status">
 						{syncText(sync)} <a href={resolve('/account')}>Account</a>
@@ -185,22 +156,35 @@
 				{/if}
 				{#if !store.saved}<p class="meta warn" role="alert">This browser would not save your portfolio; it will be gone when you leave.</p>{/if}
 			</div>
-			<div class="col c3">
-				<HorizonSplit byHorizon={lt.byHorizon} total={lt.total} with2030={data.market.projection2030} />
-			</div>
+			{#if rows.length}
+				<div class="col c3">
+					<HorizonSplit byHorizon={lt.byHorizon} total={lt.total} with2030={data.market.projection2030} />
+				</div>
+			{/if}
 		</div>
 
 		<div class="cols rule lower">
 			<div class="col c4">
-				<TargetMixPanel rows={mixRows} {sum} currency={p.currency} empty={lt.transition === 0} onstep={(a: Area, d) => store.update((x) => ({ ...x, targets: stepTarget(x.targets, a, d) }))} />
+				<TargetMixPanel
+					rows={mixRows}
+					{sum}
+					currency={p.currency}
+					empty={lt.transition === 0}
+					own={p.targets !== null}
+					onstep={(a: Area, d) => store.update((x) => ({ ...x, targets: stepTarget(x.targets, a, d) }))}
+					onreset={() => store.update((x) => ({ ...x, targets: null }))}
+				/>
 			</div>
 			<div class="col c5">
 				<h2 class="serif">Where your money builds</h2>
-				<p class="meta">
-					Look-through by the countries each company and fund is active in.<Ref n={[data.sources.companies?.n]} />
+				<p class="meta" data-testid="regions-method">
+					Each company counts where its annual report puts its capacity: the same figure as the look-through (owned, shipped
+					or storage), split by the countries the report names<Ref n={regionRefs} />. What a report does not assign to a
+					country, and companies whose reports give no split, show as “Not split by country”. Funds use the issuer's country
+					weights.
 				</p>
 				{#if lt.transition > 0}
-					<RegionBars regions={lt.regions} />
+					<RegionBars regions={lt.regions} unsplit={lt.unsplit} />
 				{:else}
 					<p class="meta" data-testid="regions-empty">Shows once you hold listed companies or funds.</p>
 				{/if}
@@ -209,7 +193,7 @@
 					for the stake calculation. Market values and analyst figures come from the market data
 					provider<Ref n={[data.marketN]} />{#if data.market.mock}; here they are mock data{/if}. Company capacity comes from
 					the companies' annual reports and fund holdings from the issuers' holdings files{#if data.market.capacityMock}; here they are mock data{:else}, each cited on its company page{/if}.
-					This is a calculator for your own targets, not a recommendation to buy or sell.
+					This is informational, not a recommendation to buy or sell.
 				</p>
 			</div>
 		</div>
@@ -276,6 +260,12 @@
 	}
 	.warn {
 		color: var(--rust);
+	}
+	/* Phones: the holdings come first, so the list (or the demo button) and the add form are on the first screen. */
+	@media (max-width: 760px) {
+		.c2 {
+			order: -1;
+		}
 	}
 	@media (max-width: 480px) {
 		.c1,

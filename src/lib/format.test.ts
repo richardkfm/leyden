@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { axisMoney, capacity, day, money, num, signedPct } from './format.ts';
+import { axisMoney, capacity, count, day, energy, money, num, percents, power, share, signedPct, usdBn } from './format.ts';
+
+/** Expected strings are written with ordinary spaces; units are joined with a no-break space. */
+const sp = (s: string) => s.replace(/ /g, '\u00a0');
 
 describe('format', () => {
 	it('formats prices in their currency', () => {
@@ -32,11 +35,87 @@ describe('axisMoney', () => {
 });
 
 describe('capacity', () => {
-	it('keeps small figures from reading as zero', () => {
-		expect(capacity(10.814)).toBe('10.8');
-		expect(capacity(0.351)).toBe('0.35');
-		expect(capacity(0.032)).toBe('0.032');
-		expect(capacity(0.005)).toBe('0.005');
-		expect(capacity(0)).toBe('0.0');
+	it('gives GW with one decimal from 1 GW up', () => {
+		expect(capacity(10.814)).toBe(sp('10.8 GW'));
+		expect(capacity(1)).toBe(sp('1.0 GW'));
+		expect(capacity(2258.4)).toBe(sp('2,258.4 GW'));
+		expect(capacity(0)).toBe(sp('0.0 GW'));
+		expect(capacity(60, 'GWh')).toBe(sp('60.0 GWh'));
+	});
+	it('gives whole MW below 1 GW, so small figures never read as zero', () => {
+		expect(capacity(0.99)).toBe(sp('990 MW'));
+		expect(capacity(0.351)).toBe(sp('351 MW'));
+		expect(capacity(0.032)).toBe(sp('32 MW'));
+		expect(capacity(0.005)).toBe(sp('5 MW'));
+		expect(capacity(0.4, 'GWh')).toBe(sp('400 MWh'));
+	});
+	it('rounds up into GW rather than printing 1,000 MW, and marks less than 1 MW', () => {
+		expect(capacity(0.9996)).toBe(sp('1.0 GW'));
+		expect(capacity(0.0004)).toBe(sp('< 1 MW'));
+	});
+	it('never breaks a line between the number and its unit', () => {
+		for (const s of [capacity(0.4), capacity(12), power(41), power(41_000), energy(22), usdBn(3)]) expect(s).not.toMatch(/ /);
+	});
+});
+
+describe('percents', () => {
+	it('uses one precision for the whole list', () => {
+		expect(percents([0.104, 0.05, 0.07])).toEqual(['10%', '5%', '7%']);
+		expect(percents([0.104, 0.003])).toEqual(['10.4%', '0.3%']);
+		expect(percents([0, 1])).toEqual(['0%', '100%']);
+		// A share above zero never reads as 0, and does not force a decimal on the rest unless the decimal says something.
+		expect(percents([0.00035, 0.1, 0.094, 0.00005, 0])).toEqual(['<1%', '10%', '9%', '<1%', '0%']);
+		expect(percents([0.0003, 0.003, 0.5])).toEqual(['<0.1%', '0.3%', '50.0%']);
+	});
+});
+
+describe('usdBn', () => {
+	it('gives billions of dollars with one decimal', () => {
+		expect(usdBn(15.94)).toBe(sp('$15.9 bn'));
+		expect(usdBn(1234.5)).toBe(sp('$1,234.5 bn'));
+	});
+});
+
+
+describe('power', () => {
+	it.each([
+		[0, '0 W'],
+		[412.4, '412 W'],
+		[999.6, '1.00 kW'],
+		[999_700, '1.00 MW'],
+		[1366, '1.37 kW'],
+		[25_400, '25.4 kW'],
+		[2_500_000, '2.50 MW'],
+		[3.2e9, '3.20 GW'],
+		[9_999, '10.0 kW'],
+		[99_960, '100 kW'],
+		[9_994, '9.99 kW'],
+		[-9_999, '-10.0 kW']
+	])('%d W is %s', (w, s) => {
+		expect(power(w)).toBe(sp(s));
+	});
+});
+
+describe('energy', () => {
+	it('uses watt-hour units', () => {
+		expect(energy(12)).toBe(sp('12 Wh'));
+		expect(energy(1500)).toBe(sp('1.50 kWh'));
+	});
+});
+
+describe('money, whole', () => {
+	it('shows whole euros and dollars', () => {
+		expect(money(15300.4, 'EUR', true)).toBe('€15,300');
+		expect(money(99.5, 'USD', true)).toBe('$100');
+	});
+});
+
+describe('share and count', () => {
+	it('rounds to whole percent', () => {
+		expect(share(0.456)).toBe('46%');
+	});
+	it('counts with the right noun', () => {
+		expect(count(1, 'holding', 'holdings')).toBe('1 holding');
+		expect(count(3, 'holding', 'holdings')).toBe('3 holdings');
 	});
 });

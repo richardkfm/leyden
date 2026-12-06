@@ -1,10 +1,17 @@
 <script lang="ts">
 	import type { MarketInfo } from '#lib/market.ts';
 
-	let { market }: { market: MarketInfo } = $props();
+	/** short: one line next to the first mock figures, where the full banner sits further down the page. */
+	let { market, short = false }: { market: MarketInfo; short?: boolean } = $props();
 </script>
 
-{#if market.mock}
+{#if short}
+	{#if market.mock || market.capacityMock}
+		<p class="mock" data-testid="mock-note">
+			<strong>Demo {market.mock ? 'market' : 'capacity'} data:</strong> these watts are generated, not real.
+		</p>
+	{/if}
+{:else if market.mock}
 	<p class="mock" data-testid="mock-banner">
 		<strong>Demo market data:</strong> prices, analyst targets and company capacity are generated, not real. Look-through
 		results are illustrative until a real data provider is configured.

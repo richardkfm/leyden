@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DEMO_HOLDINGS } from './demo.ts';
 import { parseCsvObjects } from './domain/csv.ts';
+import { STARTING_TARGETS, stepTarget } from './domain/targetmix.ts';
 import { BACKUP_KEY, emptyPortfolio, STORAGE_KEY, type Portfolio } from './portfolio.ts';
 import { createPortfolioStore, localBackend, StaleError, type PortfolioBackend } from './portfolio-store.svelte.ts';
 
@@ -50,9 +51,10 @@ describe('localBackend', () => {
 		const r = await localBackend(() => s).load();
 		expect(r.dropped).toBe(1);
 		expect(r.portfolio).toEqual({
+			v: 2,
 			currency: 'USD',
 			holdings: [{ ticker: 'NEE', amount: 10 }, { ticker: 'ICLN', amount: 5 }],
-			targets: { ...emptyPortfolio().targets, sol: 30 }
+			targets: { ...STARTING_TARGETS, sol: 30 }
 		});
 		expect(s.getItem(BACKUP_KEY)).toBe(raw);
 	});
@@ -102,6 +104,13 @@ describe('createPortfolioStore', () => {
 		store.update((p) => ({ ...p, holdings: [{ ticker: 'VWS', amount: 5 }] }));
 		await settle();
 		expect(saves).toEqual([{ ...emptyPortfolio(), currency: 'USD', holdings: [{ ticker: 'VWS', amount: 5 }] }]);
+	});
+	it('keeps targets stepped to 25/20/20/15/20, the old default of earlier versions', async () => {
+		const store = createPortfolioStore({ load: async () => loaded(emptyPortfolio()), save: async () => {} });
+		await store.load();
+		store.update((p) => ({ ...p, targets: stepTarget(p.targets, 'sol', 1) }));
+		store.update((p) => ({ ...p, targets: stepTarget(p.targets, 'grid', -1) }));
+		expect(store.portfolio.targets).toEqual({ sol: 25, win: 20, sto: 20, grid: 15, own: 20 });
 	});
 	it('a reload that finishes after an edit does not put back the copy without it', async () => {
 		let onChange = () => {};

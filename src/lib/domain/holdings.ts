@@ -1,7 +1,7 @@
 // Edits to a list of holdings. Pure: each returns a new list.
 // Amounts the user types are rounded to cents and capped at MAX_AMOUNT. Amounts derived from them (currency
 // conversion) keep full precision and are rounded only for display, so switching back and forth loses nothing.
-import { MAX_AMOUNT } from '../portfolio.ts';
+import { cents, MAX_AMOUNT, MAX_HOLDINGS } from '../portfolio.ts';
 import { convert, OTHER, type Currency, type Holding } from './lookthrough.ts';
 
 export type AmountCheck =
@@ -16,9 +16,16 @@ export type AmountCheck =
 export function checkAmount(v: number | null, allowZero = false): AmountCheck {
 	if (v === null || !Number.isFinite(v)) return { ok: false, reason: 'invalid' };
 	if (v < 0) return { ok: false, reason: 'negative' };
-	const amount = Math.round(v * 100) / 100;
+	const amount = cents(v);
 	if (amount === 0 && !allowZero) return { ok: false, reason: 'zero' };
 	return amount > MAX_AMOUNT ? { ok: true, amount: MAX_AMOUNT, capped: true } : { ok: true, amount, capped: false };
+}
+
+/** Says why an amount was refused, e.g. "The smallest amount is €0.01." */
+export function amountProblem(c: AmountCheck & { ok: false }, currency: Currency): string {
+	if (c.reason === 'invalid') return 'Enter the amount as a number, for example 1500, 12,5 or 1.234,56.';
+	if (c.reason === 'negative') return 'Amounts cannot be negative.';
+	return `The smallest amount is ${currency === 'EUR' ? '€' : '$'}0.01.`;
 }
 
 /**
@@ -32,6 +39,25 @@ export function addHolding(list: Holding[], h: Holding): { list: Holding[]; capp
 	const sum = list[i].amount + h.amount;
 	const capped = sum > MAX_AMOUNT;
 	return { list: list.map((x, j) => (j === i ? { ...x, amount: capped ? MAX_AMOUNT : sum } : x)), capped };
+}
+
+/**
+ * Adds imported holdings to a list, as addHolding would one by one. Holdings that would take the list past
+ * MAX_HOLDINGS are left out and counted in `overLimit`; `capped` counts holdings that reached MAX_AMOUNT.
+ */
+export function mergeHoldings(list: Holding[], incoming: Holding[]): { list: Holding[]; capped: number; overLimit: number } {
+	let out = list, capped = 0, overLimit = 0;
+	for (const h of incoming) {
+		const isNew = h.ticker === OTHER || !out.some((x) => x.ticker === h.ticker);
+		if (isNew && out.length >= MAX_HOLDINGS) {
+			overLimit++;
+			continue;
+		}
+		const r = addHolding(out, h);
+		out = r.list;
+		if (r.capped) capped++;
+	}
+	return { list: out, capped, overLimit };
 }
 
 export function setAmount(list: Holding[], index: number, amount: number): Holding[] {
@@ -49,5 +75,5 @@ export function convertHoldings(list: Holding[], from: Currency, to: Currency, p
 
 /** An amount as it shows in an input field: at most two decimals, no grouping. */
 export function amountText(v: number): string {
-	return String(Math.round(v * 100) / 100);
+	return String(cents(v));
 }

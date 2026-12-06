@@ -1,7 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { capacity } from '../src/lib/format.ts';
+import { companyFigure, plain } from './data.ts';
 
 // This server reads tests/fixtures/alphavantage-cache.json, made-up prices in the Alpha Vantage cache format:
-// FSLR has prices, market value and analysts; ENR has prices only; the other listings have no prices.
+// FSLR has prices, market value and analysts; BEP has prices and a market value; ENR has prices only; the other listings
+// have no prices.
 // Capacity and fund holdings come from the committed, sourced CSVs in data/.
 const AV = `http://localhost:${Number(process.env.PW_PORT ?? 4173) + 3}`;
 
@@ -23,8 +26,8 @@ test('a company shows sourced capacity with its report, and the mean target with
 	await page.goto(AV + '/companies/FSLR');
 	const facts = page.locator('.facts');
 	await expect(facts).toContainText('Shipped a year');
-	await expect(facts).toContainText('17.5 GW');
-	await expect(facts).toContainText('50.1 GW');
+	await expect(facts).toContainText(plain(capacity(companyFigure('FSLR', 'shipped_gw_per_year'))));
+	await expect(facts).toContainText(plain(capacity(companyFigure('FSLR', 'pipeline_gw'))));
 	await expect(page.getByTestId('capacity-source')).toContainText('solar modules sold in 2025');
 	await expect(page.getByTestId('capacity-source').getByRole('link', { name: /First Solar/ })).toBeVisible();
 	await expect(page.getByTestId('targets')).toContainText('Mean $260');
@@ -44,9 +47,22 @@ test('a company without sourced figures says "No data" for each', async ({ page 
 test('a listing without prices still shows its sourced capacity and the disclaimer', async ({ page }) => {
 	await page.goto(AV + '/companies/VWS');
 	await expect(page.getByTestId('no-data')).toContainText('No price data');
-	await expect(page.locator('.facts')).toContainText('14.5 GW');
+	await expect(page.locator('.facts')).toContainText(plain(capacity(companyFigure('VWS', 'shipped_gw_per_year'))));
 	await expect(page.getByTestId('countries')).toBeVisible();
 	await expect(page.getByTestId('disclaimer')).toBeVisible();
+});
+
+test("a company figure shows the basis its report states, and a consolidated one says it includes partners' shares", async ({ page }) => {
+	await page.goto(AV + '/companies/RWE');
+	await expect(page.getByTestId('capacity-basis').first()).toHaveText('(pro rata)');
+	await page.goto(AV + '/companies/BEP');
+	await expect(page.getByTestId('capacity-basis')).toHaveText("(consolidated, includes partners' shares)");
+	await expect(page.locator('.facts')).toContainText(plain(capacity(companyFigure('BEP', 'owned_gw'))));
+	// Only the first consolidated figure says what consolidated means.
+	await page.goto(AV + '/companies/EDPR');
+	await expect(page.getByTestId('capacity-basis')).toHaveText(["(consolidated, includes partners' shares)", '(consolidated)']);
+	await page.goto(AV + '/companies/FSLR');
+	await expect(page.getByTestId('capacity-basis')).toHaveCount(0);
 });
 
 test('a fund shows its issuer holdings with date and source', async ({ page }) => {
@@ -56,4 +72,38 @@ test('a fund shows its issuer holdings with date and source', async ({ page }) =
 	await expect(page.getByText('By area, holdings Leyden lists')).toBeVisible();
 	await expect(page.getByTestId('fund-source')).toContainText('Holdings as of');
 	await expect(page.getByTestId('fund-source').getByRole('link', { name: /BlackRock/ })).toBeVisible();
+});
+
+test('portfolio: listings without market data stay in the transition, with the reason they add no watts', async ({ page }) => {
+	await page.goto(AV + '/portfolio');
+	const file = { name: 'b.csv', mimeType: 'text/csv', buffer: Buffer.from('Ticker;Amount\nVWS;1000\nFSLR;1000\nENR;1000\nNEE;1000\n') };
+	await page.getByLabel(/Import a broker CSV/).setInputFiles(file);
+	const row = (name: string) => page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem').filter({ hasText: name });
+	await expect(row('Vestas').getByTestId('holding-watts')).toHaveText('0 W: the market data provider does not cover Copenhagen listings');
+	await expect(row('Vestas').getByTestId('holding-badge')).toHaveText(/In Leyden's list, no market data|No market data/);
+	await expect(row('Siemens Energy').getByTestId('holding-watts')).toHaveText('0 W: no market value from the market data provider');
+	await expect(row('NextEra').getByTestId('holding-watts')).toHaveText('0 W: no market data from the market data provider yet');
+	await expect(row('First Solar').getByTestId('holding-watts')).toHaveText(/shipped a year/);
+	await expect(page.getByTestId('transition-share')).toHaveText('100%');
+	await expect(page.getByTestId('mock-note')).toHaveCount(0);
+	await expect(page.getByTestId('no-market-value')).toContainText('3 holdings (€3,000) have no market value');
+	await expect(page.getByTestId('no-market-value')).toContainText('1 (€1,000) is on an exchange the provider does not cover (Copenhagen), 2 may get one later');
+	// First Solar is a maker: its shipments are shown apart and never counted as owned.
+	await expect(page.getByTestId('owned-w')).toHaveText('0 W');
+	await expect(page.getByTestId('shipped-w')).not.toHaveText('0 W a year');
+	await expect(page.getByTestId('horizon').getByRole('img')).toHaveAttribute('aria-label', /Not in Leyden's list 0%/);
+});
+
+test('portfolio: owned watts from consolidated figures are named under the headline and tagged on the line', async ({ page }) => {
+	await page.goto(AV + '/portfolio');
+	const file = { name: 'b.csv', mimeType: 'text/csv', buffer: Buffer.from('Ticker;Amount\nBEP;1000\nFSLR;1000\n') };
+	await page.getByLabel(/Import a broker CSV/).setInputFiles(file);
+	const row = page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem').filter({ hasText: 'Brookfield' });
+	await expect(row.getByTestId('holding-watts')).toContainText("owned (consolidated, includes partners' shares)");
+	// All of the owned watts come from Brookfield's consolidated figure.
+	await expect(page.getByTestId('owned-w')).not.toHaveText('0 W');
+	const owned = (await page.getByTestId('owned-w').textContent()) ?? '';
+	await expect(page.getByTestId('owned-consolidated')).toHaveText(`Of which ${owned} from consolidated figures, which include partners' shares.`);
+	await page.getByRole('button', { name: /Remove Brookfield/ }).click();
+	await expect(page.getByTestId('owned-consolidated')).toHaveCount(0);
 });

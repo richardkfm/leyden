@@ -6,6 +6,9 @@ const c: Company = { ticker: 'VWS', name: 'Vestas', exchange: 'Copenhagen', curr
 
 describe('MockProvider', () => {
 	const p = new MockProvider('2026-12-03');
+	it('covers every listing', () => {
+		expect(p.covers()).toBe(true);
+	});
 	it('is deterministic', async () => {
 		expect(await p.snapshot(c)).toEqual(await new MockProvider('2026-12-03').snapshot(c));
 	});
@@ -37,5 +40,13 @@ describe('MockProvider', () => {
 				expect(s.storageGwhPerYear! / cap).toBeLessThanOrEqual(hHi + slack);
 			}
 		}
+	});
+	it('follows the rules real figures follow: 0 where a figure does not apply to the group', async () => {
+		const snap = (group: Company['group']) => p.snapshot({ ...c, ticker: 'X' + group, group });
+		const [own, sol, win, sto, grid] = await Promise.all((['own', 'sol', 'win', 'sto', 'grid'] as const).map(snap));
+		expect([own.storageGwhPerYear, win.storageGwhPerYear]).toEqual([0, 0]);
+		expect([sto.pipelineGw, grid.pipelineGw, sto.builtGw, grid.builtGw, grid.storageGwhPerYear]).toEqual([0, 0, 0, 0, 0]);
+		for (const s of [own, sol, win]) expect(s.builtGw).toBeGreaterThan(0);
+		expect(sto.storageGwhPerYear).toBeGreaterThan(0);
 	});
 });

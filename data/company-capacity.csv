@@ -1,43 +1,43 @@
-ticker,metric,value,unit,as_of,source_id,note
-NEE,owned_gw,40.84,GW,2025-12-31,nee-10k-2025,"wind and solar: NextEra Energy Resources wind 22.404 GW and solar 10.504 GW (net ownership) plus FPL solar 7.932 GW; batteries excluded"
-NEE,pipeline_gw,30,GW,2026-01-27,nee-q4-2025,"NextEra Energy Resources backlog of about 30 GW, new generation and battery storage"
-ORSTED,owned_gw,10.814,GW,2025-12-31,orsted-ar-2025,"generation capacity, financially consolidated: offshore wind 5.462 GW, onshore wind 3.737 GW, solar 1.615 GW; batteries and thermal excluded"
-ORSTED,pipeline_gw,8.888,GW,2025-12-31,orsted-ar-2025,"decided (FID'ed) renewable capacity, mostly offshore wind, including 0.57 GW of batteries"
-ADANIGREEN,owned_gw,19.294,GW,2026-03-31,agel-ar-2026,"operational solar, wind and hybrid capacity (AC), including joint ventures at 100%"
-ADANIGREEN,pipeline_gw,3.505,GW,2026-03-31,agel-ar-2026,"capacity under construction"
-FSLR,shipped_gw_per_year,17.5,GW,2025-12-31,fslr-10k-2025,"solar modules sold in 2025"
-FSLR,pipeline_gw,50.1,GW,2025-12-31,fslr-10k-2025,"contracted backlog of solar modules"
-JKS,shipped_gw_per_year,86.8055,GW,2025-12-31,jks-20f-2025,"solar modules sold in 2025"
-601012,shipped_gw_per_year,86.58,GW,2025-12-31,longi-ar-2025,"solar modules shipped in 2025"
-300274,storage_gwh_per_year,43,GWh,2025-12-31,sungrow-ar-2025,"energy storage systems shipped in 2025"
-VWS,shipped_gw_per_year,14.537,GW,2025-12-31,vestas-ar-2025,"wind turbines delivered in 2025"
-VWS,pipeline_gw,31.026,GW,2025-12-31,vestas-ar-2025,"wind turbine order backlog"
-2208,shipped_gw_per_year,26.62637,GW,2025-12-31,goldwind-results-2025,"wind turbines sold (external sales) in 2025"
-2208,owned_gw,9.95103,GW,2025-12-31,goldwind-results-2025,"grid-connected wind farms, attributable capacity"
-2208,pipeline_gw,39.48034,GW,2025-12-31,goldwind-results-2025,"signed external turbine orders to be executed; excludes 11.0 GW won in tenders but not signed and 3.2 GW internal orders"
-300750,storage_gwh_per_year,121,GWh,2025-12-31,catl-results-2025,"energy storage batteries sold in 2025 (unaudited results)"
-FLNC,storage_gwh_per_year,3,GWh,2026-09-30,flnc-fy2026-results,"increase in cumulative storage deployed over the year to September 2026 (20.8 GWh against 17.8 GWh)"
-1211,storage_gwh_per_year,60,GWh,2025-12-31,byd-ar-2025,"energy storage systems delivered in 2025: the company reports more than 60 GWh, so this is a lower bound"
-ENEL,owned_gw,29.243,GW,2025-12-31,enel-fy2025-results,"consolidated net capacity: wind 16,184 MW and solar and other 13,059 MW (of which 6 MW other); hydro 28.3 GW, geothermal, batteries, nuclear and thermal excluded, as is capacity in joint ventures"
-ENEL,pipeline_gw,1.621,GW,2025-12-31,enel-fy2025-results,"renewable projects in execution: wind 403 MW and solar 1,218 MW, including joint ventures; batteries excluded"
-600905,owned_gw,51.2131,GW,2025-12-31,ctgr-ar-2025,controlled grid-connected capacity: wind 24.4326 GW (offshore 7.5468 GW) and solar 26.7805 GW; independent storage excluded
-600905,pipeline_gw,10.8741,GW,2025-12-31,ctgr-ar-2025,wind and solar projects under construction; pumped storage and thermal excluded
-NTPCGREEN,owned_gw,10.076,GW,2026-03-31,ngel-ar-2026,"group operating capacity, solar 9,309 MW and wind 767 MW, including the 50:50 joint venture ONGPL (2,911 MW) at 100%; batteries excluded"
-NTPCGREEN,pipeline_gw,16.468,GW,2026-03-31,ngel-ar-2026,"contracted and awarded capacity not yet operating: solar 10,240 MW and wind 6,228 MW"
-TSLA,storage_gwh_per_year,46.7,GWh,2025-12-31,tsla-10k-2025,energy storage products deployed in 2025 (Megapack and Powerwall)
-300014,storage_gwh_per_year,71.05,GWh,2025-12-31,eve-ar-2025,energy storage battery cells shipped in 2025
-ENPH,storage_gwh_per_year,0.7061,GWh,2025-12-31,enph-10k-2025,IQ Batteries shipped in 2025 (706.1 MWh)
-BEP,owned_gw,30.746,GW,2025-12-31,bep-20f-2025,"consolidated (all of each plant it controls, including its institutional partners' shares): wind 16,753 MW and utility-scale solar 13,993 MW; hydro 8.5 GW, distributed solar and storage excluded, but the solar figure includes two battery plants of 63 MW together"
-RWE,owned_gw,20.15,GW,2025-12-31,rwe-capacity-2025,"pro rata: offshore wind 3,286 MW, onshore wind 9,711 MW and solar 7,153 MW; hydro, biomass, batteries and gas excluded"
-RWE,pipeline_gw,7.4,GW,2025-12-31,rwe-ar-2025,"under construction, pro rata: offshore wind 3.1 GW, onshore wind 1.5 GW and solar 2.8 GW; 2.4 GW of batteries excluded"
-EDPR,owned_gw,19.84,GW,2025-12-31,edpr-operating-2025,"consolidated and equity-accounted capacity: onshore wind 13,134 MW, utility-scale solar 4,943 MW, distributed solar 1,023 MW and offshore wind 740 MW; 550 MW of batteries excluded"
-EDPR,pipeline_gw,1.648,GW,2025-12-31,edpr-fy2025-results,"under construction, consolidated and equity-accounted, including about 0.3 GW of batteries"
-CSIQ,shipped_gw_per_year,24.3,GW,2025-12-31,csiq-20f-2025,"solar modules shipped in 2025, including about 1.1 GW to its own projects"
-CSIQ,storage_gwh_per_year,7.8,GWh,2025-12-31,csiq-20f-2025,battery storage systems shipped in 2025
-688599,shipped_gw_per_year,67.879,GW,2025-12-31,trina-ar-2025,"solar modules shipped in 2025, including 4.04 GW used in its own plants and systems"
-688599,storage_gwh_per_year,8,GWh,2025-12-31,trina-ar-2025,"storage shipped in 2025: the company reports more than 8 GWh, so this is a lower bound"
-002459,shipped_gw_per_year,66.52768,GW,2025-12-31,jasolar-ar-2025,solar modules sold in 2025; cells sold on their own and modules used in-house excluded
-WAAREEENER,shipped_gw_per_year,12,GW,2026-03-31,waaree-ip-fy2026,"solar modules sold in the year to March 2026, given as about 12 GW"
-601615,shipped_gw_per_year,18.3,GW,2025-12-31,mingyang-ar-2025,"wind turbines sold to customers in 2025: onshore 16.1 GW, offshore 2.2 GW"
-NDX1,shipped_gw_per_year,7.663,GW,2025-12-31,nordex-ar-2025,"wind turbines installed in 2025 (1,313 turbines)"
-GEV,shipped_gw_per_year,6.9,GW,2025-12-31,gev-10k-2025,"onshore and offshore wind sales in 2025: 1,518 new turbines and 589 repower units for existing ones"
+ticker,metric,value,unit,as_of,source_id,basis,note
+NEE,owned_gw,40.84,GW,2025-12-31,nee-10k-2025,pro_rata,"wind and solar: NextEra Energy Resources wind 22.404 GW and solar 10.504 GW (net ownership) plus FPL solar 7.932 GW; batteries excluded"
+NEE,pipeline_gw,30,GW,2026-01-27,nee-q4-2025,,"NextEra Energy Resources backlog of about 30 GW, new generation and battery storage"
+ORSTED,owned_gw,10.814,GW,2025-12-31,orsted-ar-2025,consolidated,"generation capacity, financially consolidated: offshore wind 5.462 GW, onshore wind 3.737 GW, solar 1.615 GW; batteries and thermal excluded"
+ORSTED,pipeline_gw,8.888,GW,2025-12-31,orsted-ar-2025,,"decided (FID'ed) renewable capacity, mostly offshore wind, including 0.57 GW of batteries"
+ADANIGREEN,owned_gw,19.294,GW,2026-03-31,agel-ar-2026,consolidated,"operational solar, wind and hybrid capacity (AC), including joint ventures at 100%"
+ADANIGREEN,pipeline_gw,3.505,GW,2026-03-31,agel-ar-2026,,"capacity under construction"
+FSLR,shipped_gw_per_year,17.5,GW,2025-12-31,fslr-10k-2025,,"solar modules sold in 2025"
+FSLR,pipeline_gw,50.1,GW,2025-12-31,fslr-10k-2025,,"contracted backlog of solar modules"
+JKS,shipped_gw_per_year,86.8055,GW,2025-12-31,jks-20f-2025,,"solar modules sold in 2025"
+601012,shipped_gw_per_year,86.58,GW,2025-12-31,longi-ar-2025,,"solar modules shipped in 2025"
+300274,storage_gwh_per_year,43,GWh,2025-12-31,sungrow-ar-2025,,"energy storage systems shipped in 2025"
+VWS,shipped_gw_per_year,14.537,GW,2025-12-31,vestas-ar-2025,,"wind turbines delivered in 2025"
+VWS,pipeline_gw,31.026,GW,2025-12-31,vestas-ar-2025,,"wind turbine order backlog"
+2208,shipped_gw_per_year,26.62637,GW,2025-12-31,goldwind-results-2025,,"wind turbines sold (external sales) in 2025"
+2208,owned_gw,9.95103,GW,2025-12-31,goldwind-results-2025,pro_rata,"grid-connected wind farms, attributable capacity"
+2208,pipeline_gw,39.48034,GW,2025-12-31,goldwind-results-2025,,"signed external turbine orders to be executed; excludes 11.0 GW won in tenders but not signed and 3.2 GW internal orders"
+300750,storage_gwh_per_year,121,GWh,2025-12-31,catl-results-2025,,"energy storage batteries sold in 2025 (unaudited results)"
+FLNC,storage_gwh_per_year,3,GWh,2026-09-30,flnc-fy2026-results,,"increase in cumulative storage deployed over the year to September 2026 (20.8 GWh against 17.8 GWh)"
+1211,storage_gwh_per_year,60,GWh,2025-12-31,byd-ar-2025,lower_bound,"energy storage systems delivered in 2025: the company reports more than 60 GWh, so this is a lower bound"
+ENEL,owned_gw,29.243,GW,2025-12-31,enel-fy2025-results,consolidated,"consolidated net capacity: wind 16,184 MW and solar and other 13,059 MW (of which 6 MW other); hydro 28.3 GW, geothermal, batteries, nuclear and thermal excluded, as is capacity in joint ventures"
+ENEL,pipeline_gw,1.621,GW,2025-12-31,enel-fy2025-results,,"renewable projects in execution: wind 403 MW and solar 1,218 MW, including joint ventures; batteries excluded"
+600905,owned_gw,51.2131,GW,2025-12-31,ctgr-ar-2025,consolidated,controlled grid-connected capacity: wind 24.4326 GW (offshore 7.5468 GW) and solar 26.7805 GW; independent storage excluded
+600905,pipeline_gw,10.8741,GW,2025-12-31,ctgr-ar-2025,,wind and solar projects under construction; pumped storage and thermal excluded
+NTPCGREEN,owned_gw,10.076,GW,2026-03-31,ngel-ar-2026,consolidated,"group operating capacity, solar 9,309 MW and wind 767 MW, including the 50:50 joint venture ONGPL (2,911 MW) at 100%; batteries excluded"
+NTPCGREEN,pipeline_gw,16.468,GW,2026-03-31,ngel-ar-2026,,"contracted and awarded capacity not yet operating: solar 10,240 MW and wind 6,228 MW"
+TSLA,storage_gwh_per_year,46.7,GWh,2025-12-31,tsla-10k-2025,,energy storage products deployed in 2025 (Megapack and Powerwall)
+300014,storage_gwh_per_year,71.05,GWh,2025-12-31,eve-ar-2025,,energy storage battery cells shipped in 2025
+ENPH,storage_gwh_per_year,0.7061,GWh,2025-12-31,enph-10k-2025,,IQ Batteries shipped in 2025 (706.1 MWh)
+BEP,owned_gw,30.746,GW,2025-12-31,bep-20f-2025,consolidated,"consolidated (all of each plant it controls, including its institutional partners' shares): wind 16,753 MW and utility-scale solar 13,993 MW; hydro 8.5 GW, distributed solar and storage excluded, but the solar figure includes two battery plants of 63 MW together"
+RWE,owned_gw,20.15,GW,2025-12-31,rwe-capacity-2025,pro_rata,"pro rata: offshore wind 3,286 MW, onshore wind 9,711 MW and solar 7,153 MW; hydro, biomass, batteries and gas excluded"
+RWE,pipeline_gw,7.4,GW,2025-12-31,rwe-ar-2025,pro_rata,"under construction, pro rata: offshore wind 3.1 GW, onshore wind 1.5 GW and solar 2.8 GW; 2.4 GW of batteries excluded"
+EDPR,owned_gw,19.84,GW,2025-12-31,edpr-operating-2025,consolidated,"consolidated and equity-accounted capacity: onshore wind 13,134 MW, utility-scale solar 4,943 MW, distributed solar 1,023 MW and offshore wind 740 MW; 550 MW of batteries excluded"
+EDPR,pipeline_gw,1.648,GW,2025-12-31,edpr-fy2025-results,consolidated,"under construction, consolidated and equity-accounted, including about 0.3 GW of batteries"
+CSIQ,shipped_gw_per_year,24.3,GW,2025-12-31,csiq-20f-2025,,"solar modules shipped in 2025, including about 1.1 GW to its own projects"
+CSIQ,storage_gwh_per_year,7.8,GWh,2025-12-31,csiq-20f-2025,,battery storage systems shipped in 2025
+688599,shipped_gw_per_year,67.879,GW,2025-12-31,trina-ar-2025,,"solar modules shipped in 2025, including 4.04 GW used in its own plants and systems"
+688599,storage_gwh_per_year,8,GWh,2025-12-31,trina-ar-2025,lower_bound,"storage shipped in 2025: the company reports more than 8 GWh, so this is a lower bound"
+002459,shipped_gw_per_year,66.52768,GW,2025-12-31,jasolar-ar-2025,,solar modules sold in 2025; cells sold on their own and modules used in-house excluded
+WAAREEENER,shipped_gw_per_year,12,GW,2026-03-31,waaree-ip-fy2026,,"solar modules sold in the year to March 2026, given as about 12 GW"
+601615,shipped_gw_per_year,18.3,GW,2025-12-31,mingyang-ar-2025,,"wind turbines sold to customers in 2025: onshore 16.1 GW, offshore 2.2 GW"
+NDX1,shipped_gw_per_year,7.663,GW,2025-12-31,nordex-ar-2025,,"wind turbines installed in 2025 (1,313 turbines)"
+GEV,shipped_gw_per_year,6.9,GW,2025-12-31,gev-10k-2025,,"onshore and offshore wind sales in 2025: 1,518 new turbines and 589 repower units for existing ones"

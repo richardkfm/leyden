@@ -21,5 +21,12 @@ export const C = {
 	track: '#ECE9E2',
 	up: '#1C6B3C',
 	down: '#B3261E',
-	muted: '#5A5A5A'
+	muted: '#5A5A5A',
+	slate: '#4D7396',
+	sand: '#DAD6CC',
+	ink: '#121212',
+	paper: '#FBFAF7'
 };
+
+// A neutral mid grey, about 2:1 on paper, so the bar stays visible and reads as grey.
+export const PRIVATE_MIX_COLOR = '#ABABAB';
