@@ -1,8 +1,8 @@
 import { fail, redirect } from '@sveltejs/kit';
 import { checkLoginToken, consumeLoginToken, endSession, type TokenRefusal } from '#lib/server/auth/index.ts';
-import { clearSignInCookie, setSessionCookie } from '#lib/server/auth/cookie.ts';
+import { clearSignInCookie, currentSignInNonce, sessionSecret, setSessionCookie } from '#lib/server/auth/cookie.ts';
 import { safeNext } from '#lib/server/auth/next.ts';
-import { SESSION_COOKIE, SIGNIN_COOKIE, maskEmail } from '#lib/server/auth/token.ts';
+import { maskEmail } from '#lib/server/auth/token.ts';
 import { accountsEnabled } from '#lib/server/db/index.ts';
 import { logError } from '#lib/server/errorlog.ts';
 
@@ -19,7 +19,7 @@ export async function load({ url, cookies, setHeaders }) {
 	const token = url.searchParams.get('token');
 	let check: Awaited<ReturnType<typeof checkLoginToken>>;
 	try {
-		check = await checkLoginToken(token, cookies.get(SIGNIN_COOKIE));
+		check = await checkLoginToken(token, currentSignInNonce(cookies));
 	} catch (e) {
 		logError('[auth] checking a sign-in link failed', e);
 		return refuse('unavailable');
@@ -34,9 +34,9 @@ export const actions = {
 		const form = await request.formData();
 		let result: Awaited<ReturnType<typeof consumeLoginToken>>;
 		try {
-			result = await consumeLoginToken(form.get('token'), cookies.get(SIGNIN_COOKIE));
+			result = await consumeLoginToken(form.get('token'), currentSignInNonce(cookies));
 			// A new sign-in replaces the session this browser had, so the old id stops working.
-			if (typeof result !== 'string') await endSession(cookies.get(SESSION_COOKIE));
+			if (typeof result !== 'string') await endSession(sessionSecret(cookies).secret);
 		} catch (e) {
 			logError('[auth] sign-in failed', e);
 			return fail(503, { refused: 'unavailable' as const });

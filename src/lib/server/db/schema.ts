@@ -39,7 +39,12 @@ export const sessions = pgTable(
 		userId: uuid('user_id')
 			.notNull()
 			.references(() => users.id, { onDelete: 'cascade' }),
-		expiresAt: timestamp('expires_at', { withTimezone: true }).notNull()
+		expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+		/**
+		 * Issued before the session cookie had the __Host- prefix. Only such a session is still accepted under the
+		 * old cookie name (and then moved to the new one): a session issued since cannot be planted under it.
+		 */
+		legacyCookie: boolean('legacy_cookie').notNull().default(false)
 	},
 	(t) => [index('sessions_user_idx').on(t.userId)]
 );

@@ -243,7 +243,7 @@ test.describe('accounts', () => {
 		const nonce = (await page.context().cookies()).find((c) => c.name === 'leyden_signin')!;
 		expect(nonce.httpOnly).toBe(true);
 		expect(nonce.sameSite).toBe('Lax');
-		expect(nonce.path).toBe('/auth');
+		expect(nonce.path).toBe('/');
 		const link = await linkFor(page.request, email);
 
 		const victim = await browser.newPage({ extraHTTPHeaders: { 'x-forwarded-for': randomIp() } });
