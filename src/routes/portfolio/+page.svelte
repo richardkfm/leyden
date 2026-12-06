@@ -142,9 +142,9 @@
 
 	{#if store.ready}
 		{#if store.notice}<p class="meta warn" role="alert" data-testid="store-notice">{store.notice}</p>{/if}
-		<div class="cols" class:empty={rows.length === 0}>
+		<div class="cols">
 			<div class="col c1">
-				<LookThroughPanel {lt} currency={p.currency} {benchmark} market={data.market} empty={rows.length === 0} ondemo={edits.loadDemo} />
+				<LookThroughPanel {lt} currency={p.currency} {benchmark} market={data.market} empty={rows.length === 0} />
 			</div>
 			<div class="col c2">
 				<HoldingsEditor {rows} currency={p.currency} {companies} {funds} {edits} with2030={data.market.projection2030} {rate} {summary} />
@@ -260,10 +260,9 @@
 	.warn {
 		color: var(--rust);
 	}
-	/* Phones: the holdings come first, so the list and the add form are on the first screen. While the list is empty the
-	   look-through column is only a short note with the demo button, so it stays on top. */
+	/* Phones: the holdings come first, so the list (or the demo button) and the add form are on the first screen. */
 	@media (max-width: 760px) {
-		.cols:not(.empty) .c2 {
+		.c2 {
 			order: -1;
 		}
 	}

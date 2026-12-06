@@ -21,9 +21,8 @@
 		currency,
 		benchmark,
 		market,
-		empty = false,
-		ondemo
-	}: { lt: LookThrough; currency: Currency; benchmark: Benchmark | null; market: MarketInfo; empty?: boolean; ondemo: () => void } = $props();
+		empty = false
+	}: { lt: LookThrough; currency: Currency; benchmark: Benchmark | null; market: MarketInfo; empty?: boolean } = $props();
 
 	// Owned capacity only: makers' yearly shipments are a flow, not a share of what stands.
 	const ofBenchmark = $derived(benchmark ? lt.ownedW / benchmark.w : 0);
@@ -44,7 +43,6 @@
 	{#if empty}
 		<div class="empty" data-testid="lookthrough-empty">
 			<p>Add a holding or load the demo portfolio to see your slice of the clean capacity the companies you hold own.</p>
-			<button type="button" class="btn dark" onclick={ondemo}>Load demo portfolio</button>
 		</div>
 		<MockBanner {market} />
 	{:else}

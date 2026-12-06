@@ -123,7 +123,10 @@
 	</div>
 
 	{#if rows.length === 0}
-		<p class="empty hair" data-testid="empty">No holdings yet. Add one below or import a broker file.</p>
+		<div class="empty hair" data-testid="empty">
+			<p>No holdings yet. Add one below, import a broker file or try the demo portfolio.</p>
+			<button type="button" class="btn" onclick={edits.loadDemo}>Load demo portfolio</button>
+		</div>
 	{:else}
 		{#if summary}<p class="summary" data-testid="holdings-summary">{summary}</p>{/if}
 		<ul aria-label="Your holdings" bind:this={list}>
@@ -197,6 +200,10 @@
 	.empty {
 		padding: 16px 0;
 		font-size: var(--t-sm);
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 12px;
 	}
 	ul {
 		list-style: none;

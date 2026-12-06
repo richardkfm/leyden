@@ -286,9 +286,12 @@ test('the currency switch says it converts, at which rate', async ({ page }) => 
 	await expect(page.getByTestId('currency-note').getByRole('link')).toHaveAttribute('href', /\/sources#src-\d+$/);
 });
 
-test('on phones the holdings come first once there are any, with a result line above them', async ({ page }) => {
+test('on phones the holdings come first, with the add form and the demo on the first screen and a result line above the list', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
-	await expect(page.getByTestId('lookthrough-empty')).toBeInViewport();
+	await expect(page.getByLabel('Add a stock or fund')).toBeInViewport();
+	await expect(page.getByRole('button', { name: 'Load demo portfolio' })).toBeInViewport();
+	// The only dark button on the empty page is Add: the demo is a plain button.
+	await expect(page.getByRole('button', { name: 'Load demo portfolio' })).not.toHaveClass(/dark/);
 	await loadDemo(page);
 	const list = (await page.getByTestId('holdings').boundingBox())!;
 	const results = (await page.getByTestId('lookthrough').boundingBox())!;
