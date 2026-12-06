@@ -286,7 +286,7 @@ test('the currency switch says it converts, at which rate', async ({ page }) => 
 	await expect(page.getByTestId('currency-note').getByRole('link')).toHaveAttribute('href', /\/sources#src-\d+$/);
 });
 
-test('on phones the holdings come first once there are any, with a result line under them', async ({ page }) => {
+test('on phones the holdings come first once there are any, with a result line above them', async ({ page }) => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await expect(page.getByTestId('lookthrough-empty')).toBeInViewport();
 	await loadDemo(page);
@@ -294,6 +294,8 @@ test('on phones the holdings come first once there are any, with a result line u
 	const results = (await page.getByTestId('lookthrough').boundingBox())!;
 	expect(list.y).toBeLessThan(results.y);
 	await expect(page.getByTestId('holdings-summary')).toHaveText(/owned · .* shipped a year · 61% in the transition$/);
+	const summary = (await page.getByTestId('holdings-summary').boundingBox())!;
+	expect(summary.y).toBeLessThan((await rows(page).first().boundingBox())!.y);
 });
 
 test('no horizontal overflow at 390 px', async ({ page }) => {

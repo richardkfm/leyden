@@ -46,7 +46,7 @@
 		with2030: boolean;
 		/** The rate switching currency converts at, e.g. "1 € = $1.17", and its source number. */
 		rate: { text: string; ref: number | undefined } | null;
-		/** One line of results under the list, for phones, where the results are further down. */
+		/** One line of results above the list, for phones, where the results come after it. */
 		summary: string;
 	}
 	let { rows, currency, companies, funds, edits, with2030, rate, summary }: Props = $props();
@@ -125,13 +125,15 @@
 	{#if rows.length === 0}
 		<p class="empty hair" data-testid="empty">No holdings yet. Add one below or import a broker file.</p>
 	{:else}
+		{#if summary}<p class="summary" data-testid="holdings-summary">{summary}</p>{/if}
 		<ul aria-label="Your holdings" bind:this={list}>
 			{#each rows as h, i (h.key)}
 				<li class="row" data-key={h.key}>
 					<span class="who">
 						<span class="serif name">{h.name}</span>
-						<span class="badge" style:color={h.badgeCol} data-testid="holding-badge"><span class="label-long">{h.badge}</span><span class="label-short">{h.badgeShort}</span></span>{#if h.share}<span class="fine share">{h.share}</span>{/if}
-						{#if h.watts}<span class="fine watts" class:zero={h.zero} data-testid="holding-watts">{h.watts}</span>{/if}
+						{#if h.watts}<span class="watts" class:zero={h.zero} data-testid="holding-watts">{h.watts}</span>{/if}
+						{#if h.share}<span class="fine share">{h.share}</span>{/if}
+						<span class="fine badge" style:color={h.badgeCol} data-testid="holding-badge"><span class="label-long">{h.badge}</span><span class="label-short">{h.badgeShort}</span></span>
 					</span>
 					<input
 						type="text"
@@ -150,7 +152,6 @@
 				</li>
 			{/each}
 		</ul>
-		{#if summary}<p class="summary" data-testid="holdings-summary">{summary}</p>{/if}
 		<p class="fine notes" data-testid="not-in-list-note">
 			Only the companies and funds in Leyden's list are looked through. Anything else counts toward your total but adds 0 W.
 		</p>
@@ -220,24 +221,23 @@
 		line-height: 1.25;
 		overflow-wrap: anywhere;
 	}
-	.badge {
-		font-size: var(--t-xs);
-		font-weight: 600;
-	}
+	/* What the holding adds comes first and carries the weight; the projection label is a footnote to it. */
 	.watts {
 		display: block;
+		font-size: var(--t-xs);
+		font-weight: 600;
 		color: var(--ink);
 	}
 	.watts.zero {
 		color: var(--muted);
 	}
-	.share {
+	.share,
+	.badge {
 		display: block;
 	}
 	.summary {
 		display: none;
-		padding: 8px 0 0;
-		border-top: 1px solid var(--hair);
+		padding: 0 0 8px;
 		font-size: var(--t-sm);
 		font-weight: 600;
 	}
@@ -277,7 +277,7 @@
 		grid-column: 1 / -1;
 		padding-top: 0;
 	}
-	/* Phones and narrow tablets: the results sit below the list, so a summary line follows it. */
+	/* Phones and narrow tablets: the results come after the list, so a summary line leads it. */
 	@media (max-width: 760px) {
 		.summary {
 			display: block;
