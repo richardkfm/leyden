@@ -8,6 +8,7 @@
 	import { GROUP_LABELS } from '#lib/domain/areas.ts';
 	import { AREAS } from '#lib/domain/lookthrough.ts';
 	import { rankingRows, type PublicRankingEntry } from '#lib/domain/ranking.ts';
+	import { share } from '#lib/format.ts';
 
 	let { data } = $props();
 
@@ -38,8 +39,9 @@
 	<p class="meta" data-testid="ranking-measure">
 		Ranks the clean capacity each euro owns through the companies held, by stake, so no one's wealth is visible. Only capacity
 		the companies own counts: makers' yearly shipments (solar modules, wind turbines) are a different measure and are left
-		out, and so are consolidated figures, which include partners' shares, until a pro-rata figure is sourced. Only public
-		accounts with a saved portfolio appear. Values use the market data shown on company pages{data.marketInfo.mock ? ', which is mock data for now' : data.marketInfo.capacityMock ? '; company capacity is mock data for now' : ''}.
+		out, and so are consolidated figures, which include partners' shares, until a pro-rata figure is sourced. Holdings the
+		market data provider gives no market value for add 0 W but still count in the euros, so they lower a portfolio's value.
+		Only public accounts with a saved portfolio appear. Values use the market data shown on company pages{data.marketInfo.mock ? ', which is mock data for now' : data.marketInfo.capacityMock ? '; company capacity is mock data for now' : ''}.
 		<a href="{resolve('/sources')}#methods-lookthrough" data-testid="methods-link">How the ranking is worked out</a>
 	</p>
 
@@ -53,6 +55,12 @@
 					Your value: <strong>{fmt(me.wattsPer1000Eur)} W</strong>, rank {st.rank} of {data.count}{st.tiedWith
 						? `, tied with ${st.tiedWith} ${st.tiedWith === 1 ? 'other' : 'others'}`
 						: ''}{st.betterThanPct ? `, higher than ${st.betterThanPct}% of the other public portfolios` : ''}.
+					{#if data.viewer.noMarketValue}
+						<span data-testid="you-no-market-value"
+							>{data.viewer.noMarketValue < 0.005 ? 'Under 1%' : share(data.viewer.noMarketValue)} of your portfolio has no market value
+							from the market data provider.</span
+						>
+					{/if}
 				{:else if data.viewer.isPublic}
 					You are public but not ranked yet: there is no saved portfolio we can read in your account. <a href={resolve('/account')}>Account</a>
 				{:else}

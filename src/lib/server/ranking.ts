@@ -1,9 +1,10 @@
 // Computes the public ranking from saved portfolios of public accounts.
 import { eq } from 'drizzle-orm';
 import { figureBases } from '#lib/domain/capacity.ts';
-import { lookThrough } from '#lib/domain/lookthrough.ts';
+import { lookThrough, type LookThrough } from '#lib/domain/lookthrough.ts';
 import { sortRanking, toPublicEntry, type PublicRankingEntry } from '#lib/domain/ranking.ts';
-import { parsePortfolio } from '#lib/portfolio.ts';
+import type { CompanySnapshot } from '#lib/market.ts';
+import { parsePortfolio, type Portfolio } from '#lib/portfolio.ts';
 import { companyByTicker, dataset } from '#lib/server/dataset.ts';
 import { db } from '#lib/server/db/index.ts';
 import { portfolios, users } from '#lib/server/db/schema.ts';
@@ -12,6 +13,11 @@ import { ttlCache } from '#lib/server/ttlcache.ts';
 
 // Consolidated owned capacity is left out of the ranking, as everywhere else; mock figures state no basis.
 const basis = marketInfo.capacityMock ? {} : figureBases(dataset.capacity);
+
+/** The look-through the ranking measures a portfolio by. */
+export function rankingLookThrough(p: Portfolio, snaps: Record<string, CompanySnapshot>): LookThrough {
+	return lookThrough(p.holdings, p.currency, companyByTicker, snaps, dataset.fx.perEur, { basis });
+}
 
 async function computeRanking(): Promise<PublicRankingEntry[]> {
 	const d = await db();
@@ -25,7 +31,7 @@ async function computeRanking(): Promise<PublicRankingEntry[]> {
 	for (const r of rows) {
 		const p = parsePortfolio(r.data);
 		if (!p) continue;
-		const lt = lookThrough(p.holdings, p.currency, companyByTicker, snaps, dataset.fx.perEur, { basis });
+		const lt = rankingLookThrough(p, snaps);
 		if (!(lt.total > 0)) continue;
 		entries.push(toPublicEntry(r, lt));
 	}

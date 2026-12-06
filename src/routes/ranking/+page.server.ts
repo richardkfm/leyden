@@ -1,11 +1,11 @@
 import { error } from '@sveltejs/kit';
 import { histogram, standing, type PublicRankingEntry, type Standing } from '#lib/domain/ranking.ts';
 import { dataset } from '#lib/server/dataset.ts';
-import { accountSettings, type AccountSettings } from '#lib/server/account.ts';
+import { accountSettings, loadPortfolio } from '#lib/server/account.ts';
 import { accountsEnabled } from '#lib/server/db/index.ts';
 import { logError } from '#lib/server/errorlog.ts';
-import { marketInfo, sourcedCapacity } from '#lib/server/market/index.ts';
-import { publicRanking } from '#lib/server/ranking.ts';
+import { allSnapshots, marketInfo, sourcedCapacity } from '#lib/server/market/index.ts';
+import { publicRanking, rankingLookThrough } from '#lib/server/ranking.ts';
 
 export interface Viewer {
 	isPublic: boolean;
@@ -13,6 +13,19 @@ export interface Viewer {
 	entry: PublicRankingEntry | null;
 	/** The viewer's rank, ties and share of lower values, if they are ranked. */
 	standing: Standing | null;
+	/**
+	 * Share of the viewer's own portfolio, 0..1, that has no market value, so it adds no watts but counts in the
+	 * euros. Only for a ranked viewer; a share, never an amount.
+	 */
+	noMarketValue: number | null;
+}
+
+/** Share of the user's saved portfolio that has no market value, measured as the ranking measures it. */
+async function noValueShare(userId: string): Promise<number | null> {
+	const stored = await loadPortfolio(userId);
+	if (typeof stored === 'string') return null;
+	const lt = rankingLookThrough(stored.portfolio, await allSnapshots());
+	return lt.total > 0 ? lt.noMarketValue.amount / lt.total : null;
 }
 
 export async function load({ locals }) {
@@ -24,24 +37,24 @@ export async function load({ locals }) {
 
 	// Only the top ten, the viewer's own entry and bin counts go to the page.
 	let entries: Awaited<ReturnType<typeof publicRanking>>;
-	let settings: AccountSettings | null = null;
+	let viewer: Viewer | null = null;
 	try {
 		entries = await publicRanking();
-		if (locals.user) settings = await accountSettings(locals.user.id);
+		if (locals.user) {
+			const settings = await accountSettings(locals.user.id);
+			const handle = settings?.isPublic ? settings.handle : null;
+			const i = handle ? entries.findIndex((e) => e.handle === handle) : -1;
+			const entry = i >= 0 ? entries[i] : null;
+			viewer = {
+				isPublic: Boolean(settings?.isPublic),
+				entry,
+				standing: entry ? standing(entries.map((e) => e.wattsPer1000Eur), entry.wattsPer1000Eur) : null,
+				noMarketValue: entry ? await noValueShare(locals.user.id) : null
+			};
+		}
 	} catch (e) {
 		logError('[ranking] unavailable', e);
 		error(503, 'Ranking unavailable');
-	}
-	let viewer: Viewer | null = null;
-	if (locals.user) {
-		const handle = settings?.isPublic ? settings.handle : null;
-		const i = handle ? entries.findIndex((e) => e.handle === handle) : -1;
-		const entry = i >= 0 ? entries[i] : null;
-		viewer = {
-			isPublic: Boolean(settings?.isPublic),
-			entry,
-			standing: entry ? standing(entries.map((e) => e.wattsPer1000Eur), entry.wattsPer1000Eur) : null
-		};
 	}
 	return {
 		enabled: true,
