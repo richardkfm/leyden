@@ -160,7 +160,7 @@ test('a click on a donut legend entry selects it until clicked again', async ({ 
 	await expect(wind).toHaveAttribute('aria-pressed', 'true');
 	await page.mouse.move(0, 0);
 	await page.getByRole('heading', { name: /What was built/ }).click();
-	await expect(mix.getByTestId('donut-label')).toContainText('Wind ·');
+	await expect(mix.getByTestId('donut-label')).toHaveText(/^Wind · \d{1,2}%$/);
 	await wind.click();
 	await expect(wind).toHaveAttribute('aria-pressed', 'false');
 	await page.mouse.move(0, 0);

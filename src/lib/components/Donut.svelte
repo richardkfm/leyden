@@ -23,15 +23,17 @@
 	let pinned: number | null = $state(null);
 	const active = $derived(peek ?? pinned);
 	const total = $derived(slices.reduce((s, d) => s + d.value, 0));
+	// Each slice's share of the total, 0..1, used by the arcs, the summary and the centre label alike.
+	const shares = $derived(slices.map((d) => d.value / total));
 	const segs = $derived.by(() => {
 		let a = 0;
-		return slices.map((d) => {
+		return shares.map((f) => {
 			const a0 = a;
-			a += (d.value / total) * Math.PI * 2;
+			a += f * Math.PI * 2;
 			return arcPath(120, 120, 64, 108, a0, a);
 		});
 	});
-	const summary = $derived(title + ': ' + slices.map((d) => `${d.label} ${d.text} (${share(d.value / total)})`).join(', ') + '.');
+	const summary = $derived(title + ': ' + slices.map((d, i) => `${d.label} ${d.text} (${share(shares[i])})`).join(', ') + '.');
 </script>
 
 <!-- The centre text is HTML over the chart, so it stays on the type scale whatever width the chart scales to. -->
@@ -42,7 +44,7 @@
 		{/each}
 	</svg>
 	<div class="centre" aria-hidden="true">
-		<span class="lab" data-testid="donut-label">{active === null ? totalLabel : `${slices[active].label} · ${share(slices[active].value)}`}</span>
+		<span class="lab" data-testid="donut-label">{active === null ? totalLabel : `${slices[active].label} · ${share(shares[active])}`}</span>
 		<span class="val serif" data-testid="donut-value">{active === null ? totalText : slices[active].text}</span>
 	</div>
 </div>
