@@ -129,9 +129,10 @@ describe('zero reasons', () => {
 describe('holdingLine', () => {
 	const z = { ownedW: 0, shippedWPerYear: 0, pipelineW: 0, storageWhPerYear: 0 };
 	it('names what a holding adds, owned and shipped apart', () => {
-		expect(holdingLine({ kind: 'company', reason: null, ...z, ownedW: 420, pipelineW: 1100 })).toBe('420 W owned · 1.10 kW pipeline');
-		expect(holdingLine({ kind: 'company', reason: null, ...z, shippedWPerYear: 2500, storageWhPerYear: 30 })).toBe('2.50 kW shipped a year · 30 Wh storage a year');
-		expect(holdingLine({ kind: 'company', reason: null, ...z })).toBe('0 W');
+		const sp = (s: string) => s.replace(/\u00a0/g, ' ');
+		expect(sp(holdingLine({ kind: 'company', reason: null, ...z, ownedW: 420, pipelineW: 1100 }))).toBe('420 W owned · 1.10 kW pipeline');
+		expect(sp(holdingLine({ kind: 'company', reason: null, ...z, shippedWPerYear: 2500, storageWhPerYear: 30 }))).toBe('2.50 kW shipped a year · 30 Wh storage a year');
+		expect(sp(holdingLine({ kind: 'company', reason: null, ...z }))).toBe('0 W');
 	});
 	it('says why a holding adds nothing', () => {
 		expect(holdingLine({ kind: 'company', reason: 'exchange-not-covered', ...z }, 'Copenhagen')).toBe('0 W: the market data provider does not cover Copenhagen listings');

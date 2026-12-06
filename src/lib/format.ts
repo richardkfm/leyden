@@ -36,6 +36,9 @@ export function signedPct(v: number, digits = 1): string {
 /** Share 0..1 as a whole percent. */
 export const share = (v: number) => Math.round(v * 100) + '%';
 
+/** Joins a number and its unit, so a line never breaks between them. */
+export const NBSP = '\u00a0';
+
 /** "1 holding", "3 holdings". */
 export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 export const nHoldings = (n: number) => count(n, 'holding', 'holdings');
@@ -43,12 +46,12 @@ export const nHoldings = (n: number) => count(n, 'holding', 'holdings');
 function scaled(v: number, unit: string): string {
 	const a = Math.abs(v);
 	// Thresholds sit just below each step so rounding never shows "1000 W" or "1000 kW".
-	if (a < 999.5) return Math.round(v) + ' ' + unit;
+	if (a < 999.5) return Math.round(v) + NBSP + unit;
 	const [d, p] = a < 999_500 ? [1e3, 'k'] : a < 999_500_000 ? [1e6, 'M'] : [1e9, 'G'];
 	// Three significant figures. Decimals are chosen again after rounding, so 9.999 shows as "10.0", not "10.00".
 	const digits = (x: number) => (Math.abs(x) < 10 ? 2 : Math.abs(x) < 100 ? 1 : 0);
 	const x = v / d, r = Number(x.toFixed(digits(x)));
-	return r.toFixed(digits(r)) + ' ' + p + unit;
+	return r.toFixed(digits(r)) + NBSP + p + unit;
 }
 
 /** Power in W, kW, MW or GW, e.g. look-through watts. */
@@ -66,9 +69,9 @@ export function num(v: number, digits = 0): string {
  */
 export function capacity(v: number, unit: 'GW' | 'GWh' = 'GW'): string {
 	const mw = Math.round(v * 1000);
-	if (v === 0 || Math.abs(mw) >= 1000) return `${num(v, 1)} ${unit}`;
+	if (v === 0 || Math.abs(mw) >= 1000) return num(v, 1) + NBSP + unit;
 	const small = unit === 'GW' ? 'MW' : 'MWh';
-	return mw === 0 ? `< 1 ${small}` : `${num(mw)} ${small}`;
+	return (mw === 0 ? '<' + NBSP + '1' : num(mw)) + NBSP + small;
 }
 
 /** Shares (0..1) of one list as percentages with one precision: whole percent, or one decimal for all when a share would read as 0%. */
@@ -79,7 +82,7 @@ export function percents(shares: number[]): string[] {
 
 /** A market value in billions of US dollars, e.g. "$15.9 bn". */
 export function usdBn(v: number): string {
-	return `$${num(v, 1)} bn`;
+	return '$' + num(v, 1) + NBSP + 'bn';
 }
 
 /** "3 Dec 2026" from an ISO date. */
