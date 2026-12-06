@@ -58,11 +58,20 @@ export const CAPACITY_METRICS = {
 } as const;
 export type CapacityMetric = keyof typeof CAPACITY_METRICS;
 
+/**
+ * What a company figure covers, as its note or source document says: consolidated (all of each plant the company
+ * controls, partners' shares included), pro rata (the company's own share) or a lower bound ("more than"). Null when
+ * the report says none of these.
+ */
+export const BASES = ['consolidated', 'pro_rata', 'lower_bound'] as const;
+export type Basis = (typeof BASES)[number];
+
 export interface CapacityFigure {
 	value: number;
 	/** End of the period the figure describes, YYYY-MM-DD. */
 	asOf: string;
 	sourceId: string;
+	basis: Basis | null;
 	/** What the figure includes, as the report words it. */
 	note: string;
 }
@@ -230,9 +239,10 @@ export function buildDataset(files: {
 		const where = `company-capacity.csv row ${i + 2}`;
 		if (!isDate(r.as_of)) throw new Error(`${where}: as_of must be YYYY-MM-DD`);
 		const { metric, value } = figureRow(r, where);
+		if (r.basis && !BASES.includes(r.basis as Basis)) throw new Error(`${where}: basis must be empty or one of ${BASES.join(', ')}`);
 		const figs = (capacity[r.ticker] ??= {});
 		if (figs[metric]) throw new Error(`${where}: duplicate ${metric} for ${r.ticker}`);
-		figs[metric] = { value, asOf: r.as_of, sourceId: r.source_id, note: r.note ?? '' };
+		figs[metric] = { value, asOf: r.as_of, sourceId: r.source_id, basis: (r.basis as Basis) || null, note: r.note ?? '' };
 	});
 
 	const countryFigures: Dataset['countryFigures'] = {};
