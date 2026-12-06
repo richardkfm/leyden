@@ -7,7 +7,7 @@
 	import { C, GROUP_COLORS, PRIVATE_MIX_COLOR } from '#lib/components/palette.ts';
 	import { AREAS, GROUP_LABELS } from '#lib/domain/areas.ts';
 	import { rankingRows, type PublicRankingEntry } from '#lib/domain/ranking.ts';
-	import { share } from '#lib/format.ts';
+	import { percents } from '#lib/format.ts';
 
 	let { data } = $props();
 
@@ -57,7 +57,7 @@
 						: ''}{st.betterThanPct ? `, higher than ${st.betterThanPct}% of the other public portfolios` : ''}.
 					{#if data.viewer.noMarketValue}
 						<span data-testid="you-no-market-value"
-							>{data.viewer.noMarketValue < 0.005 ? 'Under 1%' : share(data.viewer.noMarketValue)} of your portfolio has no market value
+							>{percents([data.viewer.noMarketValue])[0]} of your portfolio has no market value
 							from the market data provider.</span
 						>
 					{/if}

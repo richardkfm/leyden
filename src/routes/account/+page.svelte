@@ -10,6 +10,7 @@
 	import { accountBackend } from '#lib/account-backend.ts';
 	import { HANDLE_PATTERN, isRandomHandle } from '#lib/handle.ts';
 	import { localBackend } from '#lib/portfolio-store.svelte.ts';
+	import { nHoldings } from '#lib/format.ts';
 
 	let { data, form } = $props();
 
@@ -158,7 +159,7 @@
 				{#if a.unreadable}
 					Your saved portfolio could not be read. It is kept as it is; remove it to start again.
 				{:else if a.saved}
-					Saved {when(a.saved.updatedAt)}, {a.saved.holdings} {a.saved.holdings === 1 ? 'holding' : 'holdings'}. Only you can read it.
+					Saved {when(a.saved.updatedAt)}, {nHoldings(a.saved.holdings)}. Only you can read it.
 				{:else}
 					Nothing saved to your account yet. Signed in, what you enter under Your portfolio is saved here.
 				{/if}

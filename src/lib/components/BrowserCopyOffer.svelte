@@ -6,6 +6,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import type { AccountBackend, BrowserCopy } from '#lib/account-backend.ts';
+	import { nHoldings } from '#lib/format.ts';
 	import type { SyncError } from '#lib/portfolio-sync.ts';
 
 	/** declinable: offer "Not now" and "Keep the account's"; off on /account, where the offer always shows. */
@@ -26,7 +27,6 @@
 		})
 	);
 
-	const count = (n: number) => `${n} ${n === 1 ? 'holding' : 'holdings'}`;
 	const OUTCOME: Partial<Record<'saved' | SyncError, string>> = {
 		conflict: 'Your saved portfolio changed meanwhile (another tab or device), so nothing was replaced. Check it and try again.',
 		'signed-out': 'Your session ended, so nothing was saved. Sign in again.'
@@ -63,7 +63,7 @@
 		<svelte:element this={`h${level}`} id="offer-h" class="kicker">This browser has its own portfolio</svelte:element>
 		{#if offer.accountHoldings === null}
 			<p>
-				This browser has a portfolio with {count(n)} from before you signed in. Your account {handle} has none saved
+				This browser has a portfolio with {nHoldings(n)} from before you signed in. Your account {handle} has none saved
 				yet, and nothing is saved there unless you choose to.
 			</p>
 			<div class="row">
@@ -72,7 +72,7 @@
 			</div>
 		{:else if confirming}
 			<p bind:this={question} tabindex="-1">
-				Replace the {count(offer.accountHoldings)} saved in account {handle} with this browser's {count(n)}? The account's
+				Replace the {nHoldings(offer.accountHoldings)} saved in account {handle} with this browser's {nHoldings(n)}? The account's
 				current portfolio is not kept.
 			</p>
 			<div class="row">
@@ -81,7 +81,7 @@
 			</div>
 		{:else}
 			<p>
-				This browser has a different portfolio ({count(n)}) from the one saved in your account {handle} ({count(
+				This browser has a different portfolio ({nHoldings(n)}) from the one saved in your account {handle} ({nHoldings(
 					offer.accountHoldings
 				)}). Signed in, Leyden shows the account's.
 			</p>
