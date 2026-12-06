@@ -299,6 +299,11 @@ test('on phones the holdings come first, with the add form and the demo on the f
 	await expect(page.getByTestId('holdings-summary')).toHaveText(/owned · .* shipped a year · 61% in the transition$/);
 	const summary = (await page.getByTestId('holdings-summary').boundingBox())!;
 	expect(summary.y).toBeLessThan((await rows(page).first().boundingBox())!.y);
+	// The summary's figures are mock data here, and the full banner is far below: one line says so next to them (D3-4).
+	await expect(page.getByTestId('mock-note')).toHaveText('Demo market data: these watts are generated, not real.');
+	await expect(page.getByTestId('mock-note')).toBeInViewport();
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await expect(page.getByTestId('mock-note')).toBeHidden();
 });
 
 test('no horizontal overflow at 390 px', async ({ page }) => {

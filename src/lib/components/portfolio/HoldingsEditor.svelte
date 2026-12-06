@@ -22,11 +22,13 @@
 	import { tick, untrack } from 'svelte';
 	import AddHoldingForm from '#lib/components/portfolio/AddHoldingForm.svelte';
 	import ImportBox from '#lib/components/portfolio/ImportBox.svelte';
+	import MockBanner from '#lib/components/MockBanner.svelte';
 	import Ref from '#lib/components/Ref.svelte';
 	import { parseMoneyInput } from '#lib/domain/brokercsv.ts';
 	import { horizonDefinition } from '#lib/domain/horizon.ts';
 	import { amountProblem, amountText, checkAmount } from '#lib/domain/holdings.ts';
 	import type { Currency } from '#lib/domain/lookthrough.ts';
+	import type { MarketInfo } from '#lib/market.ts';
 	import { money } from '#lib/format.ts';
 	import { MAX_AMOUNT } from '#lib/portfolio.ts';
 	import type { PortfolioEdits } from '#lib/portfolio-edits.svelte.ts';
@@ -48,8 +50,10 @@
 		rate: { text: string; ref: number | undefined } | null;
 		/** One line of results above the list, for phones, where the results come after it. */
 		summary: string;
+		/** Under the summary, a one-line note when its figures are mock data. */
+		market: MarketInfo;
 	}
-	let { rows, currency, companies, funds, edits, with2030, rate, summary }: Props = $props();
+	let { rows, currency, companies, funds, edits, with2030, rate, summary, market }: Props = $props();
 
 	let rowMsg = $state<{ key: string; text: string } | null>(null);
 	let list: HTMLUListElement | undefined = $state();
@@ -128,7 +132,12 @@
 			<button type="button" class="btn" onclick={edits.loadDemo}>Load demo portfolio</button>
 		</div>
 	{:else}
-		{#if summary}<p class="summary" data-testid="holdings-summary">{summary}</p>{/if}
+		{#if summary}
+			<div class="summary">
+				<p data-testid="holdings-summary">{summary}</p>
+				<MockBanner {market} short />
+			</div>
+		{/if}
 		<ul aria-label="Your holdings" bind:this={list}>
 			{#each rows as h, i (h.key)}
 				<li class="row" data-key={h.key}>
@@ -245,8 +254,11 @@
 	.summary {
 		display: none;
 		padding: 0 0 8px;
+	}
+	.summary > p:first-child {
 		font-size: var(--t-sm);
 		font-weight: 600;
+		padding-bottom: 8px;
 	}
 	.notes {
 		padding: 8px 0 4px;
