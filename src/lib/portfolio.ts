@@ -3,6 +3,8 @@ import { AREAS, type Area, type Currency, type Holding } from './domain/lookthro
 import { STARTING_TARGETS } from './domain/targetmix.ts';
 
 export interface Portfolio {
+	/** Format version; copies without one come from earlier versions (see OLD_DEFAULT_TARGETS). */
+	v?: typeof VERSION;
 	currency: Currency;
 	holdings: Holding[];
 	/**
@@ -13,10 +15,11 @@ export interface Portfolio {
 }
 
 /**
- * Earlier versions stored these targets in every portfolio, whether or not the user chose them, so a stored copy
- * of exactly these reads as "not set".
+ * Earlier versions stored these targets in every portfolio, whether or not the user chose them, so a copy from one
+ * of them (no `v`) with exactly these reads as "not set". Copies with `v` keep them: a user may choose them.
  */
 const OLD_DEFAULT_TARGETS: Record<Area, number> = { sol: 25, win: 20, sto: 20, grid: 15, own: 20 };
+const VERSION = 2;
 export const MAX_HOLDINGS = 200;
 /** Largest amount a user can enter for one holding. */
 export const MAX_AMOUNT = 1e9;
@@ -30,7 +33,7 @@ export const cents = (x: number) => Math.round(x * 100) / 100;
 const MAX_STORED_AMOUNT = 2 * MAX_AMOUNT;
 
 export function emptyPortfolio(): Portfolio {
-	return { currency: 'EUR', holdings: [], targets: null };
+	return { v: VERSION, currency: 'EUR', holdings: [], targets: null };
 }
 
 function parseHolding(h: unknown): Holding | null {
@@ -45,9 +48,9 @@ function parseHolding(h: unknown): Holding | null {
 const isTarget = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 100;
 /**
  * Reads stored targets: null when none were set. `strict` rejects the whole input (undefined) on a bad value;
- * otherwise bad values are skipped. Areas left out take the starting value.
+ * otherwise bad values are skipped. Areas left out take the starting value. `legacy`: from an earlier version.
  */
-function parseTargets(v: unknown, strict: boolean): Record<Area, number> | null | undefined {
+function parseTargets(v: unknown, strict: boolean, legacy: boolean): Record<Area, number> | null | undefined {
 	if (v === undefined || v === null) return null;
 	if (typeof v !== 'object' || Array.isArray(v)) return strict ? undefined : null;
 	const t = v as Record<string, unknown>;
@@ -62,7 +65,7 @@ function parseTargets(v: unknown, strict: boolean): Record<Area, number> | null 
 		targets[a] = t[a];
 		given = true;
 	}
-	if (!given || AREAS.every((a) => targets[a] === OLD_DEFAULT_TARGETS[a])) return null;
+	if (!given || (legacy && AREAS.every((a) => targets[a] === OLD_DEFAULT_TARGETS[a]))) return null;
 	return targets;
 }
 
@@ -74,15 +77,16 @@ export function parsePortfolio(input: unknown): Portfolio | null {
 	const o = input as Record<string, unknown>;
 	const currency = parseCurrency(o.currency);
 	if (!currency || !Array.isArray(o.holdings) || o.holdings.length > MAX_HOLDINGS) return null;
+	if (o.v !== undefined && o.v !== VERSION) return null;
 	const holdings: Holding[] = [];
 	for (const h of o.holdings) {
 		const ok = parseHolding(h);
 		if (!ok) return null;
 		holdings.push(ok);
 	}
-	const targets = parseTargets(o.targets, true);
+	const targets = parseTargets(o.targets, true, o.v === undefined);
 	if (targets === undefined) return null;
-	return { currency, holdings, targets };
+	return { v: VERSION, currency, holdings, targets };
 }
 
 export interface Salvaged {
@@ -104,8 +108,8 @@ export function salvagePortfolio(input: unknown): Salvaged | null {
 	// Without a known currency the amounts cannot be trusted, so they count as unreadable.
 	if (!currency) return list.length ? { portfolio: emptyPortfolio(), dropped: list.length } : null;
 	const holdings = list.flatMap((h) => parseHolding(h) ?? []).slice(0, MAX_HOLDINGS);
-	const targets = parseTargets(o.targets, false) ?? null;
-	return { portfolio: { currency, holdings, targets }, dropped: list.length - holdings.length };
+	const targets = parseTargets(o.targets, false, o.v === undefined) ?? null;
+	return { portfolio: { v: VERSION, currency, holdings, targets }, dropped: list.length - holdings.length };
 }
 
 export const STORAGE_KEY = 'leyden-portfolio';
