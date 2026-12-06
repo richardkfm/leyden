@@ -130,6 +130,20 @@ test.describe('companies list', () => {
 		await page.getByLabel('Country where companies are active').selectOption({ label: 'All countries' });
 		await expect(page.getByTestId('watchlist').getByRole('link')).toHaveCount(COMPANIES.length);
 	});
+
+	test('"Show all" clears the filter and leaves keyboard focus on the select (U3-3)', async ({ page }) => {
+		const select = page.getByLabel('Country where companies are active');
+		// Before hydration the link is a plain page load; retry until the app handles it.
+		await expect(async () => {
+			await page.goto('/companies?country=056');
+			await page.getByTestId('filter-note').getByRole('link', { name: 'Show all' }).focus();
+			await page.keyboard.press('Enter');
+			await expect(select).toBeFocused({ timeout: 1000 });
+		}).toPass();
+		await expect(page).toHaveURL(/\/companies$/);
+		await expect(page.getByTestId('watchlist').getByRole('link')).toHaveCount(COMPANIES.length);
+		await expect(select).toHaveValue('');
+	});
 });
 
 test.describe('company pages', () => {

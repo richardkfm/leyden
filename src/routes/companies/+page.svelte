@@ -25,6 +25,14 @@
 	const listed = $derived(data.companies.filter((c) => c.group !== 'fund').length);
 	const groups = $derived([...new Set(data.companies.filter((c) => c.group !== 'fund').map((c) => c.group))]);
 	const countryName = $derived(data.countries.find((c) => c.iso === data.country)?.name);
+	let countrySelect = $state<HTMLSelectElement>();
+	// The link goes away once the filter is cleared, so focus moves to the select it cleared.
+	async function showAll(e: MouseEvent) {
+		if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
+		await goto(resolve('/companies'), { replace: true, reset: false });
+		countrySelect?.focus();
+	}
 	const companySource = $derived([...new Set(data.companies.flatMap((c) => [c.sourceId, ...(data.snapshots[c.ticker]?.capacitySourceIds ?? [])]))]);
 </script>
 
@@ -46,6 +54,7 @@
 			<label for="country">Country where companies are active</label>
 			<div class="row">
 				<select
+					bind:this={countrySelect}
 					id="country"
 					name="country"
 					value={data.country ?? ''}
@@ -65,7 +74,7 @@
 			<!-- A status region, so a screen reader hears the new count after each change of the filter. -->
 			<p class="meta" data-testid="filter-note">
 				<span role="status" class:visually-hidden={!countryName}>{countryName ? `Showing ${data.companies.length} active in ${countryName}.` : `Showing all ${data.companies.length} companies and funds.`}</span>
-				{#if countryName}<a href={resolve('/companies')}>Show all</a>{/if}
+				{#if countryName}<a href={resolve('/companies')} onclick={showAll}>Show all</a>{/if}
 			</p>
 		</form>
 
