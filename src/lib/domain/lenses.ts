@@ -1,4 +1,4 @@
-import { fixed, signedPct } from '../format.ts';
+import { capacity, fixed, NBSP, signedPct } from '../format.ts';
 
 export type LensKey = 'built' | 'added' | 'planned' | 'batteries' | 'demand' | 'gap';
 export type Rgb = [number, number, number];
@@ -60,10 +60,11 @@ export function domain(values: number[], log: boolean): [number, number] {
 
 export function formatValue(v: number, unit: Lens['unit']): string {
 	if (unit === 'GW') {
-		if (v === 0) return '0 GW';
 		const a = Math.abs(v);
-		const n = a >= 100 ? Math.round(v).toLocaleString('en-US') : a >= 10 ? fixed(v, 1) : a >= 1 ? fixed(v, 2) : fixed(v, 3);
-		return n + ' GW';
+		// Below 1 GW in MW, as everywhere else on the site.
+		if (a < 0.9995) return v === 0 ? '0' + NBSP + 'GW' : capacity(v);
+		const n = a >= 100 ? Math.round(v).toLocaleString('en-US') : a >= 10 ? fixed(v, 1) : fixed(v, 2);
+		return n + NBSP + 'GW';
 	}
 	if (unit === '% a year') return signedPct(v, Math.abs(v) < 0.1 ? 2 : 1) + ' a year';
 	return fixed(v, 0) + '%';
@@ -80,6 +81,6 @@ export function describeLens(l: Lens, year: number | undefined): string {
  */
 export function legendEnds(dom: [number, number], l: Lens): [string, string] {
 	const lo = formatValue(dom[0], l.unit), hi = formatValue(dom[1], l.unit);
-	if (l.log) return [dom[0] < LOG_FLOOR ? `≤ ${LOG_FLOOR} ${l.unit}` : lo, hi];
+	if (l.log) return [dom[0] < LOG_FLOOR ? '≤ ' + formatValue(LOG_FLOOR, l.unit) : lo, hi];
 	return ['≤ ' + lo, '≥ ' + hi];
 }

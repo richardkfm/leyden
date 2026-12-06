@@ -100,9 +100,9 @@ test.describe('home hero', () => {
 		await page.goto('/');
 		await globeReady(page);
 		const ends = page.getByTestId('legend').locator('.ends span');
-		await expect(ends.first()).toHaveText('≤ 0.1 GW');
+		await expect(ends.first()).toHaveText('≤ 100 MW');
 		await page.getByRole('button', { name: 'Added' }).click();
-		await expect(ends.first()).toHaveText('≤ 0.1 GW');
+		await expect(ends.first()).toHaveText('≤ 100 MW');
 		await expect(ends.last()).toHaveText(/^[\d,.]+ GW$/);
 	});
 });

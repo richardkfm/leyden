@@ -4,6 +4,7 @@
 	import { marketSourceNumber } from '#lib/sources.ts';
 	import { STARTING_TARGETS } from '#lib/domain/targetmix.ts';
 	import { capacity, num, power } from '#lib/format.ts';
+	import { formatValue, LOG_FLOOR } from '#lib/domain/lenses.ts';
 
 	let { data } = $props();
 
@@ -77,7 +78,7 @@
 					to {y}.
 				</p>
 				<p class="meta">
-					On the globe, Built and Added colours use a log scale, with everything at or below 0.1 GW in the lowest colour.
+					On the globe, Built and Added colours use a log scale, with everything at or below {formatValue(LOG_FLOOR, 'GW')} in the lowest colour.
 					Demand colours are clipped to the 2nd and 98th percentile. Planned, Batteries and Gap have no free country-level
 					dataset yet and show no data.
 				</p>
