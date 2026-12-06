@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { globeReady } from './ready.ts';
+import { frames, globeReady } from './ready.ts';
 
 // The rows of sources.csv plus the market data provider, which is listed last.
 const SOURCE_COUNT = readFileSync(new URL('../data/sources.csv', import.meta.url), 'utf8').trim().split('\n').length - 1 + 1;
@@ -148,7 +148,7 @@ test.describe('globe motion', () => {
 			const canvas = page.locator('#map canvas');
 			await expect.poll(() => painted(canvas)).toBeGreaterThan(1000);
 			const first = await canvas.screenshot();
-			await page.waitForTimeout(500);
+			await frames(page, 30);
 			expect((await canvas.screenshot()).equals(first)).toBe(true);
 		});
 

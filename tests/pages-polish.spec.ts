@@ -1,4 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { capacity, power } from '../src/lib/format.ts';
+import { perPersonW } from '../src/lib/domain/lookthrough.ts';
+import { companyFigure, countryFigure, plain, worldFigure } from './data.ts';
 import { globeReady } from './ready.ts';
 
 // Fixes from the December 2026 design, usability and investor reviews: home, companies, company pages, sources.
@@ -161,11 +164,11 @@ test.describe('addresses', () => {
 test.describe('number formats', () => {
 	test('capacities below 1 GW read in MW, on the globe chips and company bars (D-11, U-19)', async ({ page }) => {
 		await page.goto('/?country=156');
-		await expect(page.getByTestId('active-here').getByRole('link', { name: 'Vestas 32 MW shipped a year' })).toHaveCount(1);
+		await expect(page.getByTestId('active-here').getByRole('link', { name: `Vestas ${plain(capacity(countryFigure('VWS', '156', 'shipped_gw_per_year')))} shipped a year` })).toHaveCount(1);
 		await page.goto('/companies/VWS');
 		const split = page.getByTestId('split-shipped_gw_per_year');
-		await expect(split).toContainText('992 MW');
-		await expect(split).not.toContainText(/0\.\d+ GW/);
+		await expect(split).toContainText(plain(capacity(countryFigure('VWS', '616', 'shipped_gw_per_year'))));
+		await expect(split).not.toContainText(/0\.\d+\sGW/);
 	});
 
 	test('market value says it is in US dollars next to a price in another currency (D-12)', async ({ page }) => {
@@ -216,9 +219,6 @@ test.describe('company pages with a real provider', () => {
 	});
 });
 
-test.describe('company pages', () => {
-	test('a long list of other countries folds into a disclosure (D-5)', async ({ page }) => {
-		await page.goto('/companies/VWS');
 test.describe('company page layout (D2-1, D2-6)', () => {
 	test('a fund shows its top holdings in the main column and folds the rest', async ({ page }) => {
 		await page.goto(AV + '/companies/ICLN');
@@ -246,6 +246,9 @@ test.describe('company page layout (D2-1, D2-6)', () => {
 	});
 });
 
+test.describe('company pages', () => {
+	test('a long list of other countries folds into a disclosure (D-5)', async ({ page }) => {
+		await page.goto('/companies/VWS');
 		const others = page.getByTestId('other-countries');
 		await expect(others.locator('summary')).toHaveText(/^Show the \d+ other countries$/);
 		// Right under the bars whose "other countries" row it opens, before their source note (D2-5).
@@ -345,15 +348,16 @@ test.describe('sources and methods', () => {
 		const ex = page.getByTestId('lookthrough-example');
 		// The example states a stake, never a market value, so nothing unsourced is put on a real company.
 		await expect(ex).toContainText('one millionth of NextEra Energy');
-		await expect(ex).toContainText('NextEra Energy owns 40.8 GW');
-		await expect(ex).toContainText('40.8 kW of owned capacity');
-		await expect(ex).toContainText('17.5 kW shipped a year');
+		// One millionth of the company: GW of the company are kW of the stake.
+		await expect(ex).toContainText(`NextEra Energy owns ${plain(capacity(companyFigure('NEE', 'owned_gw')))}`);
+		await expect(ex).toContainText(`${plain(power(companyFigure('NEE', 'owned_gw') * 1000))} of owned capacity`);
+		await expect(ex).toContainText(`${plain(power(companyFigure('FSLR', 'shipped_gw_per_year') * 1000))} shipped a year`);
 		await expect(ex).not.toContainText('hypothetical');
 		await expect(ex).toContainText('never added');
 		// The ranking counts owned capacity only, per €1,000 of everything entered.
 		await expect(ex).toContainText('per €1,000 of the whole portfolio entered');
 		await expect(ex).toContainText('Makers’ shipments do not count');
-		await expect(ex).toContainText('about 1.36 kW each');
+		await expect(ex).toContainText(`about ${plain(power(perPersonW(worldFigure('target'), worldFigure('population'))))} each`);
 		await expect(ex).toContainText('still counts in the share of the portfolio in the transition');
 		await expect(ex).toContainText('Not split by country');
 		await expect(page.locator('.methods')).toContainText('20% for each of the five areas');
