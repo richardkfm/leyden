@@ -3,6 +3,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import type { Company } from '#lib/data.ts';
+import { lastDays } from '#lib/domain/companies.ts';
 import { shiftDays } from '#lib/domain/dates.ts';
 import { convert } from '#lib/domain/lookthrough.ts';
 import type { CompanySnapshot, Consensus, PricePoint } from '#lib/market.ts';
@@ -299,11 +300,7 @@ export class AlphaVantageProvider implements MarketDataProvider {
 	}
 
 	async history(c: Company, tradingDays: number): Promise<PricePoint[]> {
-		const points = this.weekly(c);
-		if (!points.length) return [];
-		// A few extra days so the first week of the range is included.
-		const from = shiftDays(points[points.length - 1].date, -(Math.ceil((tradingDays * 7) / 5) + 7));
-		return points.filter((p) => p.date >= from);
+		return lastDays(this.weekly(c), tradingDays);
 	}
 
 	/** In billions of US dollars, one decimal; null without an exchange rate for the currency. */

@@ -7,10 +7,11 @@
 	import PriceChart from '#lib/components/PriceChart.svelte';
 	import SourceNote from '#lib/components/SourceNote.svelte';
 	import { C, GROUP_COLORS } from '#lib/components/palette.ts';
-	import { HORIZON_LABELS, horizonDefinition, lastDays, RANGES, type Range } from '#lib/domain/companies.ts';
-	import { GROUP_LABELS, REGION_LABELS } from '#lib/domain/areas.ts';
+	import { lastDays, RANGES, type Range } from '#lib/domain/companies.ts';
+	import { HORIZON_LABELS, horizon, horizonDefinition } from '#lib/domain/horizon.ts';
+	import { AREAS, GROUP_LABELS, REGION_LABELS, REGIONS } from '#lib/domain/areas.ts';
 	import { builtMetric, METRIC_TEXT } from '#lib/domain/capacity.ts';
-	import { AREAS, fundLookedThrough, horizon, REGIONS } from '#lib/domain/lookthrough.ts';
+	import { fundLookedThrough } from '#lib/domain/lookthrough.ts';
 	import { CAPACITY_METRICS } from '#lib/data.ts';
 	import { capacity, day, num, percents, usdBn } from '#lib/format.ts';
 
@@ -56,6 +57,16 @@
 	const fundMix = $derived(shareRows(AREAS.flatMap((a) => (fund?.mix[a] ? [{ label: GROUP_LABELS[a], value: fund.mix[a], color: GROUP_COLORS[a] }] : []))));
 	const fundRegions = $derived(shareRows(REGIONS.flatMap((r) => (fund?.regions[r] ? [{ label: REGION_LABELS[r], value: fund.regions[r], color: C.blue }] : []))));
 	const holdingText = $derived(percents(data.holdings.map((h) => h.weight)));
+	/** Holdings shown before the fold; the rest sit in a disclosure, so the list stays about as tall as the side. */
+	const TOP_HOLDINGS = 8;
+	// Without a price chart the main column has room, so the countries go there instead of the side.
+	const countriesInMain = $derived(!s && !fund);
+	const panelNote = $derived.by(() => {
+		const role = co.group === 'fund' ? "Role and countries from Leyden's company list" : "Role and countries from the company's annual report";
+		if (data.marketInfo.capacityMock) return `${role}; all other figures in this panel${data.splits.length ? ', apart from the split by country,' : ''} from the market data provider.`;
+		if (fund) return `${role}${fund.source ? `; regions from the issuer's country weights as of ${day(fund.source.asOf)}` : ''}.`;
+		return `${role}; analyst figures from the market data provider.`;
+	});
 	// Look-through counts only the holdings among the companies Leyden lists that have a market value.
 	const coverage = $derived(fund ? fundLookedThrough(fund, data.holdingValues) : 0);
 	const countryOf = (iso: string) => data.countries.find((c) => c.iso === iso) ?? { iso, name: iso, hasData: false };
@@ -131,6 +142,7 @@
 						{#each CAP_ROWS as r (r.key)}
 							<!-- Zero means the figure does not apply (a storage maker builds no capacity of its own), so it is left out. -->
 							{@const v = cap[r.key]}
+							<!-- The figure's basis (consolidated, pro rata, lower bound) belongs after the value, from the capacity basis helper. -->
 							{#if v !== 0}<div><dt>{r.label}</dt><dd class:none={v === null}>{v === null ? 'No data' : capacity(v, r.unit)}</dd></div>{/if}
 						{/each}
 					{/if}
@@ -140,23 +152,42 @@
 					<div data-testid="capacity-source"><SourceNote sources={data.sources} ids={cap.capacitySourceIds} lead={capacityLead} /></div>
 				{/if}
 				{#if s && co.group !== 'fund'}<p class="meta" data-testid="horizon-definition">{horizonDefinition(data.marketInfo.projection2030)}</p>{/if}
+				{#if fund}
+					<div class="block" data-testid="fund-holdings">
+						<h2 class="kicker">Look-through holdings</h2>
+						<p class="meta">Funds have no analyst ratings. These are the fund's holdings among the companies Leyden lists, by weight.</p>
+						{#snippet holdingList(from: number, to: number)}
+							<ul class="holdings">
+								{#each data.holdings.slice(from, to) as h, i (h.ticker)}
+									<li>
+										{#if h.listed}<a href={resolve('/companies/[ticker]', { ticker: h.ticker })}>{h.name}</a>{:else}{h.name}{/if}
+										<strong>{holdingText[from + i]}</strong>
+									</li>
+								{/each}
+							</ul>
+						{/snippet}
+						{@render holdingList(0, TOP_HOLDINGS)}
+						{#if data.holdings.length > TOP_HOLDINGS}
+							<details class="others" data-testid="more-holdings">
+								<summary>Show the {data.holdings.length - TOP_HOLDINGS} other holdings</summary>
+								{@render holdingList(TOP_HOLDINGS, data.holdings.length)}
+							</details>
+						{/if}
+						<p class="meta" data-testid="fund-coverage">Looked through: {percents([coverage])[0]} of {co.ticker}'s weight; the rest is not counted.</p>
+						{#if fund.source}
+							<div data-testid="fund-source">
+								<SourceNote sources={data.sources} ids={[fund.source.id]} lead="Holdings as of {day(fund.source.asOf)}, from the issuer." />
+							</div>
+						{:else}
+							<SourceNote sources={data.sources} ids={[]} market={data.marketInfo} lead="Holdings and weights." />
+						{/if}
+					</div>
+				{/if}
+				{#if countriesInMain}{@render countries()}{/if}
 			</div>
 
 			<aside class="side">
 				{#if fund}
-					<div data-testid="fund-holdings">
-						<h2 class="kicker">Look-through holdings</h2>
-						<p class="meta">Funds have no analyst ratings. These are the fund's holdings among the companies Leyden lists, by weight.</p>
-						<ul class="holdings">
-							{#each data.holdings as h, i (h.ticker)}
-								<li>
-									{#if h.listed}<a href={resolve('/companies/[ticker]', { ticker: h.ticker })}>{h.name}</a>{:else}{h.name}{/if}
-									<strong>{holdingText[i]}</strong>
-								</li>
-							{/each}
-						</ul>
-						<p class="meta" data-testid="fund-coverage">Looked through: {percents([coverage])[0]} of {co.ticker}'s weight; the rest is not counted.</p>
-					</div>
 					<div>
 						<!-- Sourced holdings cover only the companies Leyden lists, so the area split cannot speak for the whole fund. -->
 						<h2 class="kicker">{fund.source ? 'By area, holdings Leyden lists' : 'By area, whole fund'}</h2>
@@ -166,11 +197,6 @@
 						<h2 class="kicker">By region, whole fund</h2>
 						<BarList rows={fundRegions} max={1} height={12} track={C.track} />
 					</div>
-					{#if fund.source}
-						<div data-testid="fund-source">
-							<SourceNote sources={data.sources} ids={[fund.source.id]} lead="Holdings as of {day(fund.source.asOf)}; country weights from the issuer, by region." />
-						</div>
-					{/if}
 				{:else if s?.consensus}
 					<AnalystPanel consensus={s.consensus} price={s.price} currency={s.currency} />
 				{:else}
@@ -185,49 +211,64 @@
 					</div>
 				{/if}
 
-				<div data-testid="countries">
-					<h2 class="kicker">Countries active</h2>
-					{#each data.splits as sp (sp.metric)}
-						<div class="split" data-testid="split-{sp.metric}">
-							<p class="meta">{caption(sp)}</p>
-							<BarList rows={splitRows(sp)} height={8} track={C.track} />
-							<SourceNote
-								sources={data.sources}
-								ids={sp.sourceIds}
-								lead="From the company's own report{data.marketInfo.capacityMock ? ', not mock data' : ''}. Total {capacity(sp.total.value, CAPACITY_METRICS[sp.metric])}, as reported: {sp.total.note}."
-							/>
-						</div>
-					{/each}
-					{#snippet chips()}
-						<ul class="chips">
-							{#each unsplit as c (c.iso)}
-								<li>
-									{#if c.hasData}
-										<a class="chip" href={resolve(`/?country=${c.iso}#map`)}>{c.name}</a>
-									{:else}
-										<span class="chip">{c.name}</span>
-									{/if}
-								</li>
-							{/each}
-						</ul>
-					{/snippet}
-					<!-- A long list folds away, so the sidebar does not run far below the main column. -->
-					{#if unsplit.length > 8}
-						<details class="others" data-testid="other-countries">
-							<summary>{unsplit.length} {data.splits.length ? 'other countries' : 'countries'}</summary>
-							{@render chips()}
-						</details>
-					{:else}
-						{#if data.splits.length && unsplit.length}<p class="meta">{data.splits.some((sp) => sp.others.isos.length) ? 'Other countries' : 'Also active in'}</p>{/if}
-						{@render chips()}
-					{/if}
-				</div>
-				<SourceNote sources={data.sources} ids={[co.sourceId]} market={data.marketInfo} lead={data.marketInfo.capacityMock ? `Role and countries from the company's annual report; all other figures in this panel${data.splits.length ? ', apart from the split by country,' : ''} from the market data provider.` : "Role and countries from the company's annual report; analyst figures from the market data provider."} />
+				{#if !countriesInMain}{@render countries()}{/if}
+				<SourceNote
+					sources={data.sources}
+					ids={fund?.source ? [co.sourceId, fund.source.id] : [co.sourceId]}
+					market={fund && !data.marketInfo.capacityMock ? undefined : data.marketInfo}
+					lead={panelNote}
+				/>
 			</aside>
 		</div>
 		<Disclaimer />
 	</article>
 </div>
+
+{#snippet countries()}
+	<div class="block" data-testid="countries">
+		<h2 class="kicker">Countries active</h2>
+		{#snippet chips()}
+			<ul class="chips">
+				{#each unsplit as c (c.iso)}
+					<li>
+						{#if c.hasData}
+							<a class="chip" href={resolve(`/?country=${c.iso}#map`)}>{c.name}</a>
+						{:else}
+							<span class="chip">{c.name}</span>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{/snippet}
+		<!-- Countries without a figure of their own: a long list folds away, so the column does not run far below the other. -->
+		{#snippet rest()}
+			{#if unsplit.length > 8}
+				<details class="others" data-testid="other-countries">
+					<summary>{data.splits.length ? `Show the ${unsplit.length} other countries` : `Show all ${unsplit.length} countries`}</summary>
+					{@render chips()}
+				</details>
+			{:else if unsplit.length}
+				{#if data.splits.length}<p class="meta">{data.splits.some((sp) => sp.others.isos.length) ? 'Other countries' : 'Also active in'}</p>{/if}
+				{@render chips()}
+			{/if}
+		{/snippet}
+		{#each data.splits as sp, i (sp.metric)}
+			<div class="split" data-testid="split-{sp.metric}">
+				<p class="meta">{caption(sp)}</p>
+				<BarList rows={splitRows(sp)} height={8} track={C.track} />
+				<!-- Right under the last bars, whose "other countries" row it opens. -->
+				{#if i === data.splits.length - 1}{@render rest()}{/if}
+				<SourceNote
+					sources={data.sources}
+					ids={sp.sourceIds}
+					lead="From the company's own report{data.marketInfo.capacityMock ? ', not mock data' : ''}. Total {capacity(sp.total.value, CAPACITY_METRICS[sp.metric])}, as reported: {sp.total.note}."
+				/>
+			</div>
+		{:else}
+			{@render rest()}
+		{/each}
+	</div>
+{/snippet}
 
 <style>
 	.back {
@@ -325,6 +366,9 @@
 		display: inline-flex;
 		align-items: center;
 		min-height: 44px;
+	}
+	.main > .block {
+		margin-top: 16px;
 	}
 	.split {
 		display: flex;

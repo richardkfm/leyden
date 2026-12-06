@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { globeReady } from './ready.ts';
+import { frames, globeReady } from './ready.ts';
 
 test.describe('home page country parameter', () => {
 	for (const bad of ['toString', '__proto__', 'valueOf', 'constructor', 'hasOwnProperty']) {
@@ -240,7 +240,7 @@ test.describe('chart readouts on touch', () => {
 		const box = (await chart.boundingBox())!;
 		await chart.tap({ position: { x: box.width * 0.8, y: box.height / 2 } });
 		await expect(page.getByTestId('scenario-readout')).toContainText(/^20\d\d: /);
-		await page.waitForTimeout(300);
+		await frames(page, 20);
 		await expect(page.getByTestId('scenario-readout')).toContainText(/^20\d\d: /);
 	});
 
@@ -251,8 +251,8 @@ test.describe('chart readouts on touch', () => {
 		await chart.scrollIntoViewIfNeeded();
 		const box = (await chart.boundingBox())!;
 		await chart.tap({ position: { x: box.width * 0.3, y: box.height / 2 } });
-		await page.waitForTimeout(300);
-		await expect(page.getByTestId('price-readout')).not.toContainText('latest');
+		// The day tapped replaces "latest, <date>".
+		await expect(page.getByTestId('price-readout').locator('.meta')).toHaveText(/^\d{1,2} \w{3} \d{4}$/);
 	});
 });
 

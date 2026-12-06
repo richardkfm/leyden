@@ -1,4 +1,7 @@
 import { expect, test, type Locator } from '@playwright/test';
+import { capacity, power } from '../src/lib/format.ts';
+import { perPersonW } from '../src/lib/domain/lookthrough.ts';
+import { companyFigure, countryFigure, plain, worldFigure } from './data.ts';
 import { globeReady } from './ready.ts';
 
 // Fixes from the December 2026 design, usability and investor reviews: home, companies, company pages, sources.
@@ -79,7 +82,7 @@ test.describe('home hero', () => {
 		const R = (box.width / 2) * 0.94;
 		// Central India, as in interaction.spec.ts.
 		await canvas.tap({ position: { x: box.width / 2 + 0.129 * R, y: box.height / 2 - 0.073 * R } });
-		await expect(caption).toHaveText(/^India · Built: [\d,.]+ GW$/);
+		await expect(caption).toHaveText(/^India · Built: [\d,.]+\sGW$/);
 		await expect(caption).toBeInViewport();
 		await expect(page.getByTestId('active-here').getByRole('heading')).toHaveText('Listed companies active in India');
 	});
@@ -100,10 +103,10 @@ test.describe('home hero', () => {
 		await page.goto('/');
 		await globeReady(page);
 		const ends = page.getByTestId('legend').locator('.ends span');
-		await expect(ends.first()).toHaveText('≤ 0.1 GW');
+		await expect(ends.first()).toHaveText('≤ 100 MW');
 		await page.getByRole('button', { name: 'Added' }).click();
-		await expect(ends.first()).toHaveText('≤ 0.1 GW');
-		await expect(ends.last()).toHaveText(/^[\d,.]+ GW$/);
+		await expect(ends.first()).toHaveText('≤ 100 MW');
+		await expect(ends.last()).toHaveText(/^[\d,.]+\sGW$/);
 	});
 });
 
@@ -161,16 +164,16 @@ test.describe('addresses', () => {
 test.describe('number formats', () => {
 	test('capacities below 1 GW read in MW, on the globe chips and company bars (D-11, U-19)', async ({ page }) => {
 		await page.goto('/?country=156');
-		await expect(page.getByTestId('active-here').getByRole('link', { name: 'Vestas 32 MW shipped a year' })).toHaveCount(1);
+		await expect(page.getByTestId('active-here').getByRole('link', { name: `Vestas ${plain(capacity(countryFigure('VWS', '156', 'shipped_gw_per_year')))} shipped a year` })).toHaveCount(1);
 		await page.goto('/companies/VWS');
 		const split = page.getByTestId('split-shipped_gw_per_year');
-		await expect(split).toContainText('992 MW');
-		await expect(split).not.toContainText(/0\.\d+ GW/);
+		await expect(split).toContainText(plain(capacity(countryFigure('VWS', '616', 'shipped_gw_per_year'))));
+		await expect(split).not.toContainText(/0\.\d+\sGW/);
 	});
 
 	test('market value says it is in US dollars next to a price in another currency (D-12)', async ({ page }) => {
 		await page.goto('/companies/VWS');
-		await expect(page.getByTestId('market-value')).toHaveText(/^Market value, USD\s*\$[\d,.]+ bn$/);
+		await expect(page.getByTestId('market-value')).toHaveText(/^Market value, USD\s*\$[\d,.]+\sbn$/);
 	});
 
 	test('fund shares use one precision per list (D-11)', async ({ page }) => {
@@ -216,11 +219,45 @@ test.describe('company pages with a real provider', () => {
 	});
 });
 
+test.describe('company page layout (D2-1, D2-6)', () => {
+	test('a fund shows its top holdings in the main column and folds the rest', async ({ page }) => {
+		await page.goto(AV + '/companies/ICLN');
+		const holdings = page.locator('.main').getByTestId('fund-holdings');
+		await expect(holdings).toBeVisible();
+		const shown = holdings.locator('> ul.holdings li');
+		expect(await shown.count()).toBeLessThanOrEqual(8);
+		const more = holdings.getByTestId('more-holdings');
+		if (await more.count()) {
+			await expect(more.locator('summary')).toHaveText(/^Show the \d+ other holdings$/);
+			await expect(more.locator('li').first()).toBeHidden();
+		}
+		await expect(holdings.getByTestId('fund-source')).toContainText('Holdings as of');
+		// The fund panel speaks of Leyden's list and the issuer, not of an annual report or analysts.
+		const panelNote = page.locator('.side > [data-testid="source-note"]');
+		await expect(panelNote).toContainText("Leyden's company list");
+		await expect(panelNote).not.toContainText(/annual report|analyst/);
+	});
+
+	test('without a price chart a company shows its countries in the main column', async ({ page }) => {
+		await page.goto(AV + '/companies/VWS');
+		await expect(page.locator('.main').getByTestId('countries')).toBeVisible();
+		await page.goto('/companies/VWS');
+		await expect(page.locator('.side').getByTestId('countries')).toBeVisible();
+	});
+});
+
 test.describe('company pages', () => {
 	test('a long list of other countries folds into a disclosure (D-5)', async ({ page }) => {
 		await page.goto('/companies/VWS');
 		const others = page.getByTestId('other-countries');
-		await expect(others.locator('summary')).toHaveText(/^\d+ other countries$/);
+		await expect(others.locator('summary')).toHaveText(/^Show the \d+ other countries$/);
+		// Right under the bars whose "other countries" row it opens, before their source note (D2-5).
+		const split = page.getByTestId('split-shipped_gw_per_year');
+		const below = (await split.locator('ul.bars').boundingBox())!;
+		const note = (await split.getByTestId('source-note').boundingBox())!;
+		const summary = (await others.locator('summary').boundingBox())!;
+		expect(summary.y).toBeGreaterThan(below.y);
+		expect(summary.y).toBeLessThan(note.y);
 		await expect(others.locator('.chip').first()).toBeHidden();
 		expect((await others.locator('summary').boundingBox())!.height).toBeGreaterThanOrEqual(44);
 		await others.locator('summary').click();
@@ -242,14 +279,20 @@ test.describe('company pages', () => {
 });
 
 test.describe('companies scatter', () => {
-	test('says how many companies it shows, labels the largest and uses a square-root axis (D-17)', async ({ page }) => {
+	test('says how many companies it shows, labels the largest by name without overlap and uses a square-root axis (D-17, D2-8)', async ({ page, isMobile }) => {
 		await page.goto('/companies');
 		await expect(page.getByTestId('scatter-count')).toHaveText(/^Shows \d+ of \d+ companies/);
-		await expect(page.getByTestId('scatter-label')).toHaveCount(4);
+		const labels = page.getByTestId('scatter-label');
+		await expect(labels.first()).toBeVisible();
+		// The server renders at a default width; the count settles once the chart knows its own width.
+		await expect.poll(() => labels.count()).toBeLessThanOrEqual(isMobile ? 2 : 4);
+		const boxes = await Promise.all((await labels.all()).map((l) => l.boundingBox()));
+		for (const [i, a] of boxes.entries())
+			for (const b of boxes.slice(i + 1)) expect(a!.x + a!.width <= b!.x || b!.x + b!.width <= a!.x || a!.y + a!.height <= b!.y || b!.y + b!.height <= a!.y).toBe(true);
 		await expect(page.getByTestId('scatter')).toContainText('square-root scale');
 		await page.goto(AV + '/companies');
 		await expect(page.getByTestId('scatter-count')).toHaveText(/^Shows 1 of \d+ companies: the rest have no analyst target or market value, no sourced pipeline, or build no pipeline of their own\.$/);
-		await expect(page.getByTestId('scatter-label')).toHaveText(['FSLR']);
+		await expect(labels).toHaveText(['First Solar']);
 	});
 });
 
@@ -305,15 +348,16 @@ test.describe('sources and methods', () => {
 		const ex = page.getByTestId('lookthrough-example');
 		// The example states a stake, never a market value, so nothing unsourced is put on a real company.
 		await expect(ex).toContainText('one millionth of NextEra Energy');
-		await expect(ex).toContainText('NextEra Energy owns 40.8 GW');
-		await expect(ex).toContainText('40.8 kW of owned capacity');
-		await expect(ex).toContainText('17.5 kW shipped a year');
+		// One millionth of the company: GW of the company are kW of the stake.
+		await expect(ex).toContainText(`NextEra Energy owns ${plain(capacity(companyFigure('NEE', 'owned_gw')))}`);
+		await expect(ex).toContainText(`${plain(power(companyFigure('NEE', 'owned_gw') * 1000))} of owned capacity`);
+		await expect(ex).toContainText(`${plain(power(companyFigure('FSLR', 'shipped_gw_per_year') * 1000))} shipped a year`);
 		await expect(ex).not.toContainText('hypothetical');
 		await expect(ex).toContainText('never added');
 		// The ranking counts owned capacity only, per €1,000 of everything entered.
 		await expect(ex).toContainText('per €1,000 of the whole portfolio entered');
 		await expect(ex).toContainText('Makers’ shipments do not count');
-		await expect(ex).toContainText('about 1.36 kW each');
+		await expect(ex).toContainText(`about ${plain(power(perPersonW(worldFigure('target'), worldFigure('population'))))} each`);
 		await expect(ex).toContainText('still counts in the share of the portfolio in the transition');
 		await expect(ex).toContainText('Not split by country');
 		await expect(page.locator('.methods')).toContainText('20% for each of the five areas');

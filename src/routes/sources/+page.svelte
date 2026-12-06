@@ -1,14 +1,15 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import Ref from '#lib/components/Ref.svelte';
-	import { marketSourceNumber } from '#lib/sources.ts';
+	import { marketSourceNumber, sourceNumber } from '#lib/sources.ts';
 	import { STARTING_TARGETS } from '#lib/domain/targetmix.ts';
 	import { capacity, num, power } from '#lib/format.ts';
+	import { formatValue, LOG_FLOOR } from '#lib/domain/lenses.ts';
 
 	let { data } = $props();
 
 	const marketN = $derived(marketSourceNumber(data.sources));
-	const companiesN = $derived(data.sources.find((s) => s.id === 'leyden-companies')?.n);
+	const companiesN = $derived(sourceNumber(data.sources, 'leyden-companies'));
 	const y = $derived(data.builtYear);
 	const ex = $derived(data.example);
 	// Footnote links arrive through the client router, which does not set :target, so the hash is read here.
@@ -77,7 +78,7 @@
 					to {y}.
 				</p>
 				<p class="meta">
-					On the globe, Built and Added colours use a log scale, with everything at or below 0.1 GW in the lowest colour.
+					On the globe, Built and Added colours use a log scale, with everything at or below {formatValue(LOG_FLOOR, 'GW')} in the lowest colour.
 					Demand colours are clipped to the 2nd and 98th percentile. Planned, Batteries and Gap have no free country-level
 					dataset yet and show no data.
 				</p>

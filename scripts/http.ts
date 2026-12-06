@@ -1,5 +1,6 @@
 // Shared by the data scripts. A failed request or a source that suddenly returns far fewer rows stops the script,
-// so it never writes a partial CSV.
+// so it never writes a partial CSV; the files are written together at the end, so it never writes a mixed set either.
+import { renameSync, writeFileSync } from 'node:fs';
 
 export async function getText(url: string, init?: RequestInit): Promise<string> {
 	const res = await fetch(url, init);
@@ -20,4 +21,10 @@ export async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
 export function atLeast<T>(what: string, list: T[], min: number): T[] {
 	if (list.length < min) throw new Error(`${what}: ${list.length} found, expected at least ${min}`);
 	return list;
+}
+
+/** Writes every file only once all of them are ready: each to a temporary file first, then all renamed into place. */
+export function writeAll(files: Record<string, string>): void {
+	for (const [path, text] of Object.entries(files)) writeFileSync(path + '.tmp', text);
+	for (const path of Object.keys(files)) renameSync(path + '.tmp', path);
 }
