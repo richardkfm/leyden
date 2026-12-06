@@ -124,6 +124,19 @@ export function basisTags(shown: MetricAmounts, parts: BasisAmounts | undefined)
 	return out;
 }
 
+/**
+ * The figures a company page shows for this group: its capacity figure (BUILT), its pipeline and its storage where
+ * they apply (companyCapacity gives 0 for the others). Funds show none: they are looked through to their holdings.
+ */
+export function groupMetrics(group: Group): CapacityMetric[] {
+	const built = BUILT[group];
+	return [
+		...(built ? [built] : []),
+		...(group === 'sto' || group === 'grid' || group === 'fund' ? [] : (['pipeline_gw'] as const)),
+		...(STORAGE[group] ? (['storage_gwh_per_year'] as const) : [])
+	];
+}
+
 export function companyCapacity(c: Company, figs: Partial<Record<CapacityMetric, CapacityFigure>> = {}): CompanyCapacity {
 	const used: CapacityFigure[] = [];
 	const take = (m: CapacityMetric) => {

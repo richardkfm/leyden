@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CapacityFigure, Company, FundData } from '../data.ts';
-import { basisAmounts, basisLabel, basisTags, builtKind, builtMetric, companyCapacity, figureBases, fundLookThrough, headlineMetric, METRIC_TEXT } from './capacity.ts';
+import { basisAmounts, basisLabel, basisTags, builtKind, builtMetric, companyCapacity, figureBases, fundLookThrough, groupMetrics, headlineMetric, METRIC_TEXT } from './capacity.ts';
 
 const co = (ticker: string, group: Company['group']): Company => ({ ticker, name: ticker, exchange: 'X', currency: 'USD', group, role: '', countries: ['840'], sourceId: 's' });
 const fig = (value: number, sourceId = 'r'): CapacityFigure => ({ value, asOf: '2025-12-31', sourceId, basis: null, note: '' });
@@ -37,6 +37,21 @@ describe('builtMetric and builtKind', () => {
 		}
 		expect(builtKind('own')).toBe('owned');
 		expect(builtKind('sol')).toBe('shipped');
+	});
+	it("list the figures a company page shows: those that apply to the group, so a wind maker's own farms are not", () => {
+		expect(groupMetrics('own')).toEqual(['owned_gw', 'pipeline_gw']);
+		expect(groupMetrics('win')).toEqual(['shipped_gw_per_year', 'pipeline_gw']);
+		expect(groupMetrics('sol')).toEqual(['shipped_gw_per_year', 'pipeline_gw', 'storage_gwh_per_year']);
+		expect(groupMetrics('sto')).toEqual(['storage_gwh_per_year']);
+		expect(groupMetrics('grid')).toEqual([]);
+		expect(groupMetrics('fund')).toEqual([]);
+		// The same figures companyCapacity does not set to 0.
+		const all = { owned_gw: fig(1), shipped_gw_per_year: fig(1), pipeline_gw: fig(1), storage_gwh_per_year: fig(1) };
+		for (const g of ['own', 'sol', 'win', 'sto', 'grid'] as const) {
+			const c = companyCapacity(co('X', g), all);
+			const nonzero = [builtMetric(g) && c.builtGw ? builtMetric(g) : null, c.pipelineGw ? 'pipeline_gw' : null, c.storageGwhPerYear ? 'storage_gwh_per_year' : null];
+			expect(groupMetrics(g)).toEqual(nonzero.filter(Boolean));
+		}
 	});
 	it('name every metric', () => {
 		expect(METRIC_TEXT.owned_gw.short).toBe('owned');

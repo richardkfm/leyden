@@ -182,6 +182,14 @@ test.describe('company pages', () => {
 		await noOverflow(page);
 	});
 
+	test('a split is drawn only for a figure the key figures show', async ({ page }) => {
+		// Goldwind's report splits its own wind farms by country, but a wind maker counts by the turbines it ships.
+		await page.goto('/companies/2208');
+		await expect(page.getByTestId('split-owned_gw')).toHaveCount(0);
+		await expect(page.locator('.facts')).not.toContainText('Clean capacity owned');
+		await expect(page.getByTestId('countries').getByRole('link', { name: 'China' })).toBeVisible();
+	});
+
 	test('a long split keeps the largest countries and sums the rest', async ({ page }) => {
 		await page.goto('/companies/VWS');
 		const split = page.getByTestId('split-shipped_gw_per_year');

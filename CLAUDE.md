@@ -134,7 +134,8 @@ src/
     /companies            scatter and watchlist, ?country= filter
     /companies/[ticker]   price chart, analyst figures or fund look-through, plan, countries; 404 if unknown;
                           a fund's holdings (top 8, the rest folded) sit in the main column, and so do the
-                          countries of a company without a price chart
+                          countries of a company without a price chart; splits by country only for
+                          the figures its key figures show (groupMetrics)
     /portfolio            the demo button sits in the holdings column; on phones that column comes first
 scripts/http.ts           fetch helpers that throw on HTTP errors
 static/                   favicon.svg, apple-touch-icon.png, og.png
