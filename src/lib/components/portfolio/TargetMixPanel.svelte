@@ -213,6 +213,10 @@
 		.name {
 			grid-area: name;
 		}
+		/* No steppers in this row: its text takes the full width. */
+		.unclassified .name {
+			grid-column: 1 / -1;
+		}
 		.track {
 			grid-area: track;
 		}
