@@ -135,7 +135,7 @@
 		</div>
 	</div>
 	<p class="fine cur-note" id="cur-note" data-testid="currency-note">
-		{#if rate}Switching converts your amounts at the ECB reference rate ({rate.text})<Ref n={[rate.ref]} />.{:else}Switching converts your amounts.{/if}
+		{#if rate}Switching converts your amounts at the ECB reference <span class="nowrap">rate ({rate.text})<Ref n={[rate.ref]} />.</span>{:else}Switching converts your amounts.{/if}
 	</p>
 
 	<!-- Always in the page, so screen readers announce the text when it is set. -->
@@ -221,6 +221,10 @@
 	.cur-note {
 		text-align: right;
 		padding: 4px 0 8px;
+	}
+	/* The source mark stays with the rate rather than wrapping alone onto a line. */
+	.nowrap {
+		white-space: nowrap;
 	}
 	.status p {
 		padding-bottom: 8px;

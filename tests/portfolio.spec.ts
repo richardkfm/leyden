@@ -353,6 +353,20 @@ test('no request carries portfolio data', async ({ page }) => {
 test('the currency switch says it converts, at which rate', async ({ page }) => {
 	await expect(page.getByTestId('currency-note')).toContainText(`Switching converts your amounts at the ECB reference rate (1 € = $${USD_PER_EUR})`);
 	await expect(page.getByTestId('currency-note').getByRole('link')).toHaveAttribute('href', /\/sources#src-\d+$/);
+	// The source mark stays on the line of the rate (D4-16): at these widths "[5]." used to wrap alone.
+	for (const width of [840, 450]) {
+		await page.setViewportSize({ width, height: 900 });
+		const gap = await page.getByTestId('currency-note').evaluate((note) => {
+			const walk = document.createTreeWalker(note, NodeFilter.SHOW_TEXT);
+			let rateText: Node | null = null;
+			while (walk.nextNode()) if (walk.currentNode.textContent!.includes('$')) rateText = walk.currentNode;
+			const r = document.createRange();
+			r.selectNodeContents(rateText!);
+			const lines = [...r.getClientRects()];
+			return Math.abs(lines[lines.length - 1].bottom - note.querySelector('a')!.getBoundingClientRect().bottom);
+		});
+		expect(gap).toBeLessThan(9);
+	}
 });
 
 test('on phones the holdings come first, with the add form and the demo on the first screen and a result line above the list', async ({ page }) => {
