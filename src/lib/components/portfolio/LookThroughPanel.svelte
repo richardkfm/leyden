@@ -46,7 +46,7 @@
 	<h2 class="kicker">Your look-through share</h2>
 	{#if empty}
 		<div class="empty" data-testid="lookthrough-empty">
-			<p>Add a holding{#if demo} or load the demo portfolio{/if} to see your slice of the wind and solar capacity the companies you hold own.</p>
+			<p>{demo ? 'Add a holding or load the demo portfolio' : 'Add a holding'} to see your slice of the wind and solar capacity the companies you hold own.</p>
 		</div>
 		<MockBanner {market} />
 	{:else}
