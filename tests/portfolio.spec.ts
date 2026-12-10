@@ -253,6 +253,9 @@ test('gaps and amounts show only once the own targets add up to 100% (U4-2)', as
 	await page.getByRole('button', { name: 'Lower Wind target' }).click();
 	await expect(page.getByTestId('targets-not-100')).toHaveCount(0);
 	await expect(mix).toContainText(/(above|below) your own target/);
+	// Over and under in the same neutral colour; the words carry the direction (D4-10).
+	const colour = (sel: string) => mix.locator(sel).first().evaluate((e) => getComputedStyle(e).color);
+	expect(await colour('.delta.over')).toBe(await colour('.delta.under'));
 });
 
 test('portfolio and targets survive a reload', async ({ page }) => {

@@ -139,16 +139,14 @@
 		font-size: var(--t-sm);
 		font-weight: 600;
 	}
+	/* Over and under in one neutral colour: the words carry the direction, so neither reads as a signal. */
 	.delta {
 		font-size: var(--t-xs);
 		font-weight: 600;
-		color: var(--navy);
+		color: var(--ink-2);
 	}
 	.delta.on {
 		color: var(--up);
-	}
-	.delta.over {
-		color: #9a5b00;
 	}
 	.unclassified .delta {
 		color: var(--muted);
