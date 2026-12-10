@@ -215,6 +215,16 @@ test('broker CSV import: a garbage file changes nothing', async ({ page }) => {
 	await expect(rows(page)).toHaveCount(7);
 });
 
+test('a stored copy with the same ticker twice shows one holding with both amounts (B4-3)', async ({ page }) => {
+	await page.evaluate(() =>
+		localStorage.setItem('leyden-portfolio', JSON.stringify({ v: 2, currency: 'EUR', holdings: [{ ticker: 'NEE', amount: 1000 }, { ticker: 'NEE', amount: 500 }], targets: null }))
+	);
+	await page.reload();
+	await expect(rows(page)).toHaveCount(1);
+	await expect(rows(page).getByRole('textbox')).toHaveValue('1500');
+	await expect(total(page)).toHaveText('€1,500');
+});
+
 test('the target mix starts on neutral values with no gap to them', async ({ page }) => {
 	await loadDemo(page);
 	const mix = page.getByTestId('targetmix');
