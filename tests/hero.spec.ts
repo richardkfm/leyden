@@ -121,6 +121,9 @@ test('an unknown ?country= is removed from the address', async ({ page }) => {
 test('Tab goes from the lede to the layers and the country before the map sources', async ({ page }) => {
 	await page.getByTestId('hero-lede').getByRole('link', { name: 'your portfolio' }).focus();
 	await page.keyboard.press('Tab');
+	await expect(page.getByTestId('home-index').getByRole('link', { name: 'Pace' })).toBeFocused();
+	await page.keyboard.press('Tab');
+	await page.keyboard.press('Tab');
 	await expect(page.getByRole('group', { name: 'Map layer' }).getByRole('button', { name: 'Built' })).toBeFocused();
 	const order = await page.evaluate(() => {
 		const els = [...document.querySelectorAll('#map a, #map button, #map select')];
@@ -134,4 +137,13 @@ test('Tab goes from the lede to the layers and the country before the map source
 	);
 	if (page.viewportSize()!.width < 880) expect(lede.y < globe.y && globe.y < layers.y).toBe(true);
 	else expect(layers.x).toBeLessThan(globe.x);
+});
+
+test('the home page indexes its own sections under the lede', async ({ page }) => {
+	const index = page.getByTestId('home-index');
+	await expect(index.getByRole('link')).toHaveText(['Pace', 'Supply and demand']);
+	await expect(index.getByRole('link', { name: 'Pace', exact: true })).toHaveAttribute('href', '#pace');
+	for (const a of await index.getByRole('link').all()) expect((await a.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+	await index.getByRole('link', { name: 'Supply and demand' }).click();
+	await expect(page.locator('#mix-title')).toBeInViewport();
 });

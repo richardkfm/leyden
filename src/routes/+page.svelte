@@ -136,6 +136,10 @@
 				<span class="label-long">Turn the globe to see where demand is rising, what is built and what was added last year; select a country for details.</span>
 				<span class="label-short">Select a country below for its figures.</span>
 			</p>
+			<nav class="sections" aria-label="On this page" data-testid="home-index">
+				<a href="#pace">Pace</a>
+				<a href="#mix">Supply and demand</a>
+			</nav>
 		</div>
 
 		<div class="visual">
@@ -356,6 +360,24 @@
 	}
 	#map .lede {
 		color: var(--night-ink-2);
+	}
+	/* The home page's own sections, which the header leaves to this index and the footer. */
+	.sections {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 24px;
+		margin-top: -8px;
+		font-size: var(--t-sm);
+		font-weight: 600;
+	}
+	.sections a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+	}
+	.sections a::after {
+		content: ' ↓' / '';
+		white-space: pre;
 	}
 	.lenses {
 		display: flex;

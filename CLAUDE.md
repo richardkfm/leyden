@@ -273,7 +273,8 @@ wordmark, 40–56 px, is the logo and sits outside the scale); weights 400 and
 600 only; serif for headings and key figures, sans for everything else; labels
 in sentence case. Shared `.btn`, `.seg`, `.chip`, `.field`, `.kicker`, `.lede`,
 `.meta` and `.fine` (footnote) classes live there too. The footer is dark
-(`--night`) and carries the site menu.
+(`--night`) and carries the site menu. The header nav lists pages only, on one row on phones; the home page
+links its own sections (#pace, #mix) under the lede.
 
 **Logo:** the lowercase wordmark "leyden" in Gloock (SIL Open Font Licence) at
 -0.03em tracking, outlined to an SVG path in `lib/components/Wordmark.svelte`,

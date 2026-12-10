@@ -69,7 +69,19 @@ test('one type scale: only the shared sizes and weights 400 and 600', async ({ p
 
 test('the dark footer carries the site menu with 44px targets', async ({ page }) => {
 	await page.goto('/companies');
-	await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Sources' })).toHaveCount(0);
+	// The header lists pages only, on one row; the home page's sections are in its own index and in the footer.
+	const nav = page.getByRole('navigation', { name: 'Sections' });
+	await expect(nav.getByRole('link')).toHaveText(['World', 'Companies', /^(Your portfolio|Portfolio)$/, ...(DB ? ['Ranking'] : []), 'Sources'], { useInnerText: true });
+	await expect(nav.getByRole('link', { name: 'Your portfolio' })).toHaveCount(1);
+	await expect(nav.getByRole('link', { name: 'Companies' })).toHaveAttribute('aria-current', 'page');
+	await expect(nav.getByRole('link', { name: 'World' })).not.toHaveAttribute('aria-current', 'page');
+	const tops = await nav.getByRole('link').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+	expect(new Set(tops).size).toBe(1);
+	for (const a of await nav.getByRole('link').all()) expect((await a.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+	expect(await nav.evaluate((n) => n.scrollWidth - n.clientWidth)).toBeLessThanOrEqual(0);
+	// On a phone the header takes under a fifth of the first screen (it was 190 of 839 px).
+	const header = (await page.getByRole('banner').boundingBox())!;
+	if (page.viewportSize()!.width <= 480) expect(header.y + header.height).toBeLessThanOrEqual(150);
 	// Header, page and footer share one width.
 	const pageW = (await page.locator('main .page').first().boundingBox())!.width;
 	expect((await page.getByRole('banner').boundingBox())!.width).toBeCloseTo(pageW - (page.viewportSize()!.width <= 480 ? 32 : 48), 0);
