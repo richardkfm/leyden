@@ -177,7 +177,8 @@ Rules that hold the design together:
    holdings come from `data/` for real providers (`sourcedCapacity` in
    `market/index.ts`, rules in `domain/capacity.ts`: which figure is each
    group's capacity figure, owned or shipped, never added together; null = no
-   sourced figure, 0 = does not apply). The mock provider keeps generating them
+   sourced figure, 0 = does not apply; `sourcedFigures` gives the look-through a fund's issuer mix and regions when
+   the provider has no data for the fund). The mock provider keeps generating them
    (`capacityMock`), through the same group rules (`companyCapacity`). Plans
    (goal against done) are not sourced yet and are hidden with real providers.
 4. **Privacy by construction.**
@@ -230,7 +231,9 @@ Rules that hold the design together:
   and owners). Targets are null until the user sets them; until then equal 20%
   `STARTING_TARGETS` show, labelled "Starting values, not a recommendation", with
   no gap or euro amounts. With the user's own targets it shows current share
-  against target and the euro amount by area (never by stock) to match.
+  against target and the euro amount by area (never by stock) to match. A fund's
+  weight outside the holdings Leyden lists has no area: it shows as "Not classified
+  by area" and is left out of the shares (`unclassified` in `lookThrough`).
 - **Ranking:** owned watts per EUR 1,000 of the whole portfolio entered, so
   wealth is not visible; makers' shipments do not count. Holdings without a
   market value add 0 W but count in the euros, so they lower watts per EUR

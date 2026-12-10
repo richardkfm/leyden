@@ -37,6 +37,14 @@ function create(): MarketDataProvider {
 
 export const market = create();
 
+/**
+ * Sourced figures by ticker for the look-through (its `sourced` option), for listings the provider has no data for: a
+ * fund's look-through from its issuer's files. Empty with mock figures, which come with every snapshot.
+ */
+export const sourcedFigures: Record<string, Pick<CompanySnapshot, 'fund'>> = market.capacityMock
+	? {}
+	: Object.fromEntries(dataset.companies.filter((c) => c.group === 'fund').map((c) => [c.ticker, { fund: sourcedCapacity(c).fund }]));
+
 export const marketInfo: MarketInfo = { provider: market.name, mock: market.mock, capacityMock: market.capacityMock, priceInterval: market.priceInterval, projection2030: market.projection2030 };
 
 /** Snapshots of the listed companies and funds the provider has data for, by ticker. Public market data only. */

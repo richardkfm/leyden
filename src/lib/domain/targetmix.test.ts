@@ -55,6 +55,12 @@ describe('compareMix', () => {
 		expect(rows.find((r) => r.area === 'sto')!.status).toBe('on');
 		expect(rows.map((r) => r.area)).toEqual(['sol', 'win', 'sto', 'grid', 'own']);
 	});
+	it('leaves the unclassified part out of the shares and the amounts to match (B4-1)', () => {
+		// 700 of 1000 is in fund holdings no area can be given to; the 300 classified is split equally.
+		const rows = compareMix({ sol: 60, win: 60, sto: 60, grid: 60, own: 60 }, 1000, STARTING_TARGETS, 700);
+		expect(rows.every((r) => r.currentPct === 20 && r.status === 'on' && Math.abs(r.toMatch) < 1e-9)).toBe(true);
+		expect(compareMix({ ...zero }, 100, STARTING_TARGETS, 100).every((r) => r.currentPct === 0 && r.toMatch === 0)).toBe(true);
+	});
 	it('counts less than one point away as on target', () => {
 		const rows = compareMix({ sol: 255, win: 195, sto: 200, grid: 150, own: 200 }, 1000, DEFAULT_TARGETS);
 		expect(rows.every((r) => r.status === 'on')).toBe(true);

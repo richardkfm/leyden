@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { capacity } from '../src/lib/format.ts';
-import { companyFigure, plain } from './data.ts';
+import { companyFigure, fundListedShare, plain } from './data.ts';
 
 // This server reads tests/fixtures/alphavantage-cache.json, made-up prices in the Alpha Vantage cache format:
 // FSLR has prices, market value and analysts; BEP has prices and a market value; ENR has prices only; GEV has prices and
@@ -110,6 +110,17 @@ test('portfolio: listings without market data stay in the transition, with the r
 	await expect(page.getByTestId('owned-w')).toHaveText('0 W');
 	await expect(page.getByTestId('shipped-w')).not.toHaveText('0 W a year');
 	await expect(page.getByTestId('horizon').getByRole('img')).toHaveAttribute('aria-label', /Not in Leyden's list 0%/);
+});
+
+test("portfolio: a fund without market data keeps its issuer's area mix and regions, and the rest is not classified by area (B4-1)", async ({ page }) => {
+	await page.goto(AV + '/portfolio');
+	const file = { name: 'b.csv', mimeType: 'text/csv', buffer: Buffer.from('Ticker;Amount\nICLN;10000\n') };
+	await page.getByLabel(/Import a broker CSV/).setInputFiles(file);
+	const row = page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem').filter({ hasText: 'iShares Global Clean Energy' });
+	await expect(row.getByTestId('holding-watts')).toHaveText('0 W: no market data from the market data provider yet');
+	await expect(page.getByTestId('target-unclassified')).toContainText(`${Math.round((1 - fundListedShare('ICLN')) * 100)}% of what you hold on Leyden's list is in fund holdings Leyden does not list`);
+	await expect(page.getByTestId('target-sol')).not.toContainText('Now 0%');
+	await expect(page.getByTestId('region-unsplit')).not.toContainText('100%');
 });
 
 test('portfolio: owned watts from consolidated figures are named under the headline and tagged on the line', async ({ page }) => {

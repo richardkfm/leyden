@@ -1,8 +1,11 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { Company } from '../data.ts';
+import { buildDataset, type Company } from '../data.ts';
 import type { CompanySnapshot } from '../market.ts';
 import { regionOf } from './areas.ts';
+import { fundLookThrough } from './capacity.ts';
 import { horizon } from './horizon.ts';
+import { compareMix, STARTING_TARGETS } from './targetmix.ts';
 import { convert, fundLookedThrough, holdingLine, lookThrough, perPersonW } from './lookthrough.ts';
 
 const perEur = { EUR: 1, USD: 1.25 };
@@ -243,6 +246,50 @@ describe('regions', () => {
 	it('is all zero with nothing in the transition', () => {
 		const r = lookThrough([{ ticker: 'OTHER', amount: 10 }], 'EUR', companies, snaps, perEur);
 		expect(r.unsplit).toBe(0);
+	});
+});
+
+describe('area mix of funds (B4-1)', () => {
+	const read = (f: string) => readFileSync(new URL(`../../../data/${f}`, import.meta.url), 'utf8');
+	const ds = buildDataset({
+		sources: read('sources.csv'), countries: read('countries.csv'), world: read('world.csv'), fx: read('fx.csv'), companies: read('companies.csv'),
+		capacity: read('company-capacity.csv'), companyCountries: read('company-countries.csv'), fundHoldings: read('fund-holdings.csv'), fundCountries: read('fund-countries.csv')
+	});
+	const all = Object.fromEntries(ds.companies.map((c) => [c.ticker, c]));
+	const icln = fundLookThrough(ds.funds.ICLN, all);
+	const listed = Object.values(icln.mix).reduce((a, b) => a + b, 0);
+
+	it("keeps the part of ICLN outside Leyden's list apart as not classified by area", () => {
+		expect(listed).toBeGreaterThan(0.1);
+		expect(listed).toBeLessThan(0.9);
+		const r = lookThrough([{ ticker: 'ICLN', amount: 10_000 }], 'EUR', all, { ICLN: snap('ICLN', { fund: icln }) }, perEur);
+		expect(r.unclassified).toBeCloseTo(10_000 * (1 - listed));
+		const areas = Object.values(r.byArea).reduce((a, b) => a + b, 0);
+		expect(areas + r.unclassified).toBeCloseTo(r.transition);
+	});
+	it('compares the mix with targets over the classified part only, so shares add up to 100% and amounts balance', () => {
+		const r = lookThrough([{ ticker: 'ICLN', amount: 10_000 }], 'EUR', all, { ICLN: snap('ICLN', { fund: icln }) }, perEur);
+		const rows = compareMix(r.byArea, r.transition, STARTING_TARGETS, r.unclassified);
+		expect(rows.reduce((a, x) => a + x.currentPct, 0)).toBeCloseTo(100);
+		expect(rows.reduce((a, x) => a + x.toMatch, 0)).toBeCloseTo(0);
+		expect(rows.some((x) => x.status === 'over')).toBe(true);
+	});
+	it("uses the issuer's mix and regions without a snapshot of the fund, still adding no watts", () => {
+		const r = lookThrough([{ ticker: 'ICLN', amount: 10_000 }], 'EUR', all, {}, perEur, { sourced: { ICLN: { fund: icln } } });
+		const priced = lookThrough([{ ticker: 'ICLN', amount: 10_000 }], 'EUR', all, { ICLN: snap('ICLN', { fund: icln }) }, perEur);
+		expect(r.byArea).toEqual(priced.byArea);
+		expect(r.regions).toEqual(priced.regions);
+		expect(r.unsplit).toBeCloseTo(priced.unsplit);
+		expect(r.unclassified).toBeCloseTo(priced.unclassified);
+		expect(r.perHolding[0]).toMatchObject({ kind: 'fund', reason: 'no-market-data', ownedW: 0 });
+	});
+	it('counts a fund without any holdings data as not classified by area', () => {
+		const r = lookThrough([{ ticker: 'F', amount: 100 }, { ticker: 'A', amount: 100 }], 'EUR', companies, { A: snaps.A }, perEur);
+		expect(r.unclassified).toBe(100);
+		expect(r.byArea.own).toBe(100);
+	});
+	it('a mix that covers the whole fund leaves nothing unclassified', () => {
+		expect(lookThrough([{ ticker: 'F', amount: 1000 }], 'EUR', companies, snaps, perEur).unclassified).toBeCloseTo(0);
 	});
 });
 

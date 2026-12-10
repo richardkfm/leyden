@@ -82,6 +82,11 @@ export interface LookThrough extends Contribution {
 	transition: number;
 	/** Amount by area, in the portfolio currency. Funds are split by their own mix. */
 	byArea: Record<Area, number>;
+	/**
+	 * Amount in the transition that no area can be given to, in the portfolio currency: the part of a fund outside the
+	 * holdings Leyden lists, or a whole fund without holdings data. byArea plus this add up to the transition amount.
+	 */
+	unclassified: number;
 	/** Share of the transition amount by region, 0..1. */
 	regions: Record<RegionKey, number>;
 	/** Share of the transition amount not split by country, 0..1; regions plus this add up to 1. */
@@ -121,6 +126,11 @@ export interface LookThroughOptions {
 	 * reported. Omit when the figures are not sourced (mock provider).
 	 */
 	basis?: Record<string, Bases>;
+	/**
+	 * Sourced figures from data/ by ticker (real providers), for listings the provider has no snapshot for: a fund's area
+	 * mix and regions come from its issuer's files and need no price.
+	 */
+	sourced?: Record<string, Pick<CompanySnapshot, 'fund'>>;
 }
 
 /** True when a snapshot gives a market value, so a stake in the company can be computed. */
@@ -186,6 +196,7 @@ export function lookThrough(
 	const res: LookThrough = {
 		total: 0, transition: 0, ...zero(),
 		byArea: zeros(AREAS),
+		unclassified: 0,
 		regions: zeros(REGIONS),
 		unsplit: 0,
 		byHorizon: { quick: 0, long: 0, steady: 0, other: 0 },
@@ -224,23 +235,30 @@ export function lookThrough(
 		const tagged: BasisAmounts = {};
 		let reason: ZeroReason | null = null;
 		if (c.group === 'fund') {
+			// The mix and regions need only the issuer's files; the watts need the provider's data for the fund.
+			const fund = s?.fund ?? own(opts.sourced ?? {}, h.ticker)?.fund ?? null;
+			let classified = 0, assigned = 0;
+			if (fund) {
+				for (const a of AREAS) {
+					res.byArea[a] += amount * (fund.mix[a] ?? 0);
+					classified += fund.mix[a] ?? 0;
+				}
+				for (const r of REGIONS) {
+					regionAmt[r] += amount * (fund.regions[r] ?? 0);
+					assigned += fund.regions[r] ?? 0;
+				}
+			}
+			res.unclassified += amount * Math.max(0, 1 - classified);
+			unsplitAmt += amount * Math.max(0, 1 - assigned);
 			if (s?.fund) {
 				for (const { ticker, weight } of s.fund.holdings) {
 					const hc = own(companies, ticker), hs = own(snaps, ticker);
 					if (hc && hs && stakeIn(hc, hs, usd * weight, mine, tagged, own(bases, ticker))) valued(hs);
 				}
-				for (const a of AREAS) res.byArea[a] += amount * (s.fund.mix[a] ?? 0);
-				let assigned = 0;
-				for (const r of REGIONS) {
-					regionAmt[r] += amount * (s.fund.regions[r] ?? 0);
-					assigned += s.fund.regions[r] ?? 0;
-				}
-				unsplitAmt += amount * Math.max(0, 1 - assigned);
 				const coverage = fundLookedThrough(s.fund, snaps);
 				if (!res.funds.some((f) => f.ticker === h.ticker)) res.funds.push({ ticker: h.ticker, coverage });
 				if (!adds(mine)) reason = coverage > 0 ? 'no-figure' : 'fund-none';
 			} else {
-				unsplitAmt += amount;
 				reason = s ? 'fund-none' : uncovered.has(h.ticker) ? 'exchange-not-covered' : 'no-market-data';
 			}
 		} else {

@@ -3,13 +3,14 @@
 	import { GROUP_LABELS, type Area } from '#lib/domain/areas.ts';
 	import type { Currency } from '#lib/domain/lookthrough.ts';
 	import { STARTING_TARGETS, type MixRow } from '#lib/domain/targetmix.ts';
-	import { money } from '#lib/format.ts';
+	import { money, share } from '#lib/format.ts';
 
 	let {
 		rows,
 		sum,
 		currency,
 		empty = false,
+		unclassified = 0,
 		own,
 		onstep,
 		onreset
@@ -19,6 +20,8 @@
 		currency: Currency;
 		/** True when nothing is held in the transition yet: then only the targets are shown, not a gap to them. */
 		empty?: boolean;
+		/** Share of the transition amount no area can be given to (fund holdings outside Leyden's list), 0..1. */
+		unclassified?: number;
 		/** True when the user has set targets of their own; until then the targets are neutral starting values. */
 		own: boolean;
 		onstep: (area: Area, dir: 1 | -1) => void;
@@ -80,6 +83,15 @@
 			</div>
 		</div>
 	{/each}
+	{#if !empty && unclassified >= 0.005}
+		<div class="row unclassified" data-testid="target-unclassified">
+			<div class="name">
+				<p class="label">Not classified by area</p>
+				<p class="delta">{share(unclassified)} of what you hold on Leyden's list is in fund holdings Leyden does not list. The shares above leave it out.</p>
+			</div>
+			<div class="track" aria-hidden="true"><div class="fill" style:width="{Math.min(100, unclassified * 100)}%"></div></div>
+		</div>
+	{/if}
 </div>
 
 <style>
@@ -132,6 +144,13 @@
 	}
 	.delta.over {
 		color: #9a5b00;
+	}
+	.unclassified .delta {
+		color: var(--muted);
+	}
+	/* Grey: a gap in the data, not an area. */
+	.unclassified .fill {
+		background: var(--stone);
 	}
 	.track {
 		position: relative;

@@ -61,9 +61,9 @@
 	const p = $derived(store.portfolio);
 	const perEur = $derived(data.fx.perEur);
 	const byTicker = $derived(Object.fromEntries(data.companies.map((c) => [c.ticker, c])));
-	const lt = $derived(lookThrough(p.holdings, p.currency, byTicker, data.snapshots, perEur, { regionShares: data.regionShares, uncovered: data.uncovered, basis: data.basis }));
+	const lt = $derived(lookThrough(p.holdings, p.currency, byTicker, data.snapshots, perEur, { regionShares: data.regionShares, uncovered: data.uncovered, basis: data.basis, sourced: data.sourced }));
 	const targets = $derived(shownTargets(p.targets));
-	const mixRows = $derived(compareMix(lt.byArea, lt.transition, targets));
+	const mixRows = $derived(compareMix(lt.byArea, lt.transition, targets, lt.unclassified));
 	const sum = $derived(targetSum(targets));
 	// Sources of the regions shown: each held company's split by country, or a held fund's country weights.
 	const regionRefs = $derived([...new Set(p.holdings.flatMap((h) => own(data.regionRefs, h.ticker) ?? []))].sort((a, b) => a - b));
@@ -170,6 +170,7 @@
 					{sum}
 					currency={p.currency}
 					empty={lt.transition === 0}
+					unclassified={lt.transition > 0 ? lt.unclassified / lt.transition : 0}
 					own={p.targets !== null}
 					onstep={(a: Area, d) => store.update((x) => ({ ...x, targets: stepTarget(x.targets, a, d) }))}
 					onreset={() => store.update((x) => ({ ...x, targets: null }))}
