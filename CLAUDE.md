@@ -131,7 +131,8 @@ src/
                           palette.ts holds the chart colours (CSS colours are custom properties in app.css)
   routes/                 pages and endpoints; +error.svelte is the site error page
     /                     hero globe (?country=ISO numeric, ?layer=, built by default), #pace, #mix
-    /sources              numbered sources (#src-n) by kind, methods (#methods-lookthrough) with a worked example
+    /sources              sources by kind (datasets, company reports, fund holdings, market data), numbered
+                          (#src-n) in that order by data.ts; methods (#methods-lookthrough) with a worked example
     /companies            scatter and watchlist, ?country= filter
     /companies/[ticker]   price chart, analyst figures or fund look-through, plan, countries; 404 if unknown;
                           a fund's holdings (top 8, the rest folded) sit in the main column, and so do the

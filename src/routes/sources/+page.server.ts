@@ -1,4 +1,4 @@
-import type { Source } from '#lib/data.ts';
+import { SOURCE_KINDS } from '#lib/data.ts';
 import { lookThrough, perPersonW } from '#lib/domain/lookthrough.ts';
 import type { CompanySnapshot } from '#lib/market.ts';
 import { companyByTicker as companies, dataset } from '#lib/server/dataset.ts';
@@ -7,20 +7,8 @@ import { sourceNumber } from '#lib/sources.ts';
 
 const n = (id: string) => sourceNumber(dataset.sources, id);
 
-/** Sources by kind: the open datasets the site's charts use, the issuers' fund files, and the companies' own reports. */
-function groups(): { title: string; sources: Source[] }[] {
-	const datasets = new Set([
-		...Object.values(dataset.world).map((d) => d.sourceId),
-		...dataset.history.map((d) => d.sourceId),
-		...Object.values(dataset.countries).flatMap((c) => Object.values(c.values).map((d) => d!.sourceId)),
-		...dataset.companies.map((c) => c.sourceId),
-		dataset.fx.sourceId,
-		'natural-earth'
-	]);
-	const funds = new Set(Object.values(dataset.funds).map((f) => f.sourceId));
-	const kind = (s: Source) => (datasets.has(s.id) ? 0 : funds.has(s.id) ? 2 : 1);
-	return ['Datasets', 'Company reports', 'Fund holdings'].map((title, k) => ({ title, sources: dataset.sources.filter((s) => kind(s) === k) }));
-}
+/** Sources by kind, in the order they are numbered. */
+const groups = () => SOURCE_KINDS.map(({ kind, title }) => ({ title, sources: dataset.sources.filter((s) => s.kind === kind) }));
 
 /**
  * The worked example's stake: one millionth of a company. It is stated as a stake, not as an amount and a market

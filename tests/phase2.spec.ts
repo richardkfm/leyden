@@ -104,6 +104,12 @@ test.describe('home page sections', () => {
 		expect(id).toBe(`src-${await page.locator('#sources ol > li').count()}`);
 		await noOverflow(page);
 	});
+
+	test('the sources are numbered in the order the list shows them (D4-5)', async ({ page }) => {
+		await page.goto('/sources');
+		const ids = await page.locator('#sources ol > li').evaluateAll((els) => els.map((e) => e.id));
+		expect(ids).toEqual(ids.map((_, i) => `src-${i + 1}`));
+	});
 });
 
 test.describe('companies list', () => {
