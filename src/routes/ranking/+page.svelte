@@ -41,6 +41,8 @@
 		out. Figures count as each company reports them; a tag on company pages and holding lines says when a figure is
 		consolidated (it includes partners' shares, so it can overstate a holder's share), pro rata or a lower bound. Holdings the
 		market data provider gives no market value for add 0 W but still count in the euros, so they lower a portfolio's value.
+		Amounts count as entered and do not follow share prices: when a company's market value falls, the same euros are a bigger
+		stake, so the value of a portfolio holding it rises.
 		Only public accounts with a saved portfolio appear. Values use the market data shown on company pages{data.marketInfo.mock ? ', which is mock data for now' : data.marketInfo.capacityMock ? '; company capacity is mock data for now' : ''}.
 		<a href="{resolve('/sources')}#methods-lookthrough" data-testid="methods-link">How the ranking is worked out</a>
 	</p>

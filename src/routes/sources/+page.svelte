@@ -89,7 +89,9 @@
 				<h3 id="methods-lookthrough" class="serif">Look-through and ranking</h3>
 				<p class="meta">
 					Look-through turns money into watts. Your stake in a company is the amount you hold divided by the company’s
-					market value, in the same currency; amounts in other currencies are converted at ECB reference rates. Your
+					market value, in the same currency; amounts in other currencies are converted at ECB reference rates. Amounts
+					count as entered and do not follow share prices: when a company’s market value falls, the same amount is a bigger
+					stake, so your owned watts and your value in the ranking rise. Your
 					share of a figure is that stake times the figure, as the company’s own report gives it. Owned capacity is wind and
 					solar only: hydro, geothermal and bioenergy are left out, while the 2030 target and the per-person benchmark
 					include them. Figures count as reported. A tag on company pages and holding lines says when the report states a basis: consolidated (it

@@ -366,6 +366,7 @@ test.describe('sources and methods', () => {
 		await expect(page.locator('.methods')).toContainText('not a recommendation');
 		// Figures count as reported; the basis tag only informs.
 		await expect(page.locator('.methods')).toContainText('Figures count as reported');
+		await expect(page.locator('.methods')).toContainText('do not follow share prices');
 		await expect(page.locator('.methods')).toContainText('consolidated (it includes partners’ shares, so it can overstate a holder’s share)');
 		for (const href of await ex.locator('sup a').evaluateAll((as) => as.map((a) => a.getAttribute('href')))) expect(href).toMatch(/^\/sources#src-\d+$/);
 	});
@@ -375,6 +376,7 @@ test.describe('sources and methods', () => {
 		// Owned figures are wind and solar only, and the title says so (I4-3).
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Most wind and solar watts owned per €1,000 invested');
 		await expect(page.getByTestId('ranking-measure')).toContainText('Figures count as each company reports them');
+		await expect(page.getByTestId('ranking-measure')).toContainText('do not follow share prices');
 		await expect(page.getByTestId('ranking-measure')).not.toContainText('left out, and so are consolidated');
 		// A column, not a line across the whole page (D3-3).
 		expect((await page.getByTestId('ranking-measure').boundingBox())!.width).toBeLessThanOrEqual(720);

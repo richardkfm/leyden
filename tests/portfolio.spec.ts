@@ -40,6 +40,8 @@ test('demo portfolio fills the look-through panels', async ({ page }) => {
 	await expect(total(page)).toHaveText('€15,300');
 	await expect(page.getByTestId('transition-share')).toHaveText('61%');
 	await expect(page.getByTestId('owned-w')).toHaveText(/^\d[\d.]*\s(W|kW|MW)$/);
+	// Amounts are fixed, so the headline moves against prices; the panel says so (I4-1).
+	await expect(page.getByTestId('amounts-as-entered')).toContainText('do not follow share prices');
 	await expect(page.getByTestId('shipped-w')).toHaveText(/^\d[\d.]*\s(W|kW|MW) a year$/);
 	await expect(page.getByTestId('pipeline-w')).toHaveText(/^\d[\d.]*\s(W|kW|MW)$/);
 	await expect(page.getByTestId('storage-wh')).toHaveText(/^\d[\d.]*\s(Wh|kWh|MWh)$/);
