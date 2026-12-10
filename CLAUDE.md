@@ -401,6 +401,8 @@ on "not production"; `npm start` and the Docker image set `NODE_ENV=production`.
   then `TEST_DATABASE_URL=postgres://postgres:leyden@localhost:55432/postgres npx playwright test`.
   With `NODE_ENV=test` the server answers `GET /auth/test-link?email=` with the
   last sign-in link (404 otherwise); the specs use it instead of reading mail.
+- CI (`.github/workflows/ci.yml`, GitHub Actions) runs lint, `npm test` and the Playwright suite with a
+  `postgres:17-alpine` service as `TEST_DATABASE_URL`, on pushes to `main` and on pull requests.
 - `npm run seed:dev`: dev only. Adds 24 `dev_seed_*` accounts (needs `DATABASE_URL`,
   refuses `NODE_ENV=production`); `npm run seed:dev -- --remove` deletes them.
 - `npm run fetch-data`: refreshes `data/*.csv` from IRENA, Ember, ECB, World Bank and the fund issuers. Review the diff before committing. Both fetch scripts stop on an HTTP error or too few rows rather than write a partial CSV, and write all their files together (`writeAll` in `scripts/http.ts`) only after every source succeeded.
