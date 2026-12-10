@@ -31,6 +31,8 @@ export interface BrokerImport {
 	skipped: number;
 	/** Lines such as "VWS 1500" with no column separator. Spaces also group thousands ("1 500"), so they are not read. */
 	unseparated: number;
+	/** Set when the file has a header with share counts or prices but no value column: nothing is imported. */
+	noValueColumn?: true;
 	/** Currencies converted into the portfolio currency, with the number of rows each. */
 	converted: Record<string, number>;
 	/** Rows in a currency there is no exchange rate for, left out. */
@@ -208,6 +210,8 @@ const CURRENCY_HEADER = /^(currency|currencyprimary|ccy|w(ä|ae)hrung|devise|val
 const KEY_HEADER = /^(ticker|symbol|name|instrument|security|product|description|holding|isin|wertpapier|bezeichnung|titel|produkt)/i;
 const TOTAL_ROW = /^(total|sum|summe|gesamt|totaal|totale)\b/i;
 const NOT_AMOUNT_HEADER = /(date|datum|currency|ccy|price|kurs|quantity|qty|shares|units|anzahl|stuck|stück)/i;
+/** Columns of share counts or prices: without a value column beside them, the file holds no amounts. */
+const QUANTITY_HEADER = /(price|kurs|quantity|qty|shares|units|anzahl|menge|stuck|stück|stueck)/i;
 /** Columns that hold money but not the position's value. */
 const NOT_VALUE_HEADER = /(cost|basis|gain|loss|p\s*[/&]\s*l|%|percent|einstand|gewinn|verlust|kosten)/i;
 const AMOUNT_HEADERS: RegExp[] = [
@@ -274,6 +278,10 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[], op
 
 	let keyCols: number[] | null = null, amountCol: number | null = null, currencyCol = -1;
 	let headerCurrency: string | null = null;
+	const res: BrokerImport = {
+		holdings: [], recognised: 0, notRecognised: 0, merged: 0, capped: 0, notPositive: 0, overCap: 0, overLimit: 0, totals: 0, skipped: 0, unseparated: 0,
+		converted: {}, noRate: {}
+	};
 	if (rows.length && rows[0].every((c) => num(c) === null) && !unseparated(rows[0])) {
 		const header = rows.shift()!;
 		currencyCol = header.findIndex((h) => CURRENCY_HEADER.test(h));
@@ -289,12 +297,10 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[], op
 			// "Market Value (EUR)", "Wert in EUR": the header settles the currency, whatever a currency column says.
 			headerCurrency = cellCurrency(header[best].replace(/^[^(]*?\b(value|wert|valeur|waarde|valor)\b/i, ''));
 		}
+		// "Ticker,Shares": the last number on a line would be a share count or a price, not an amount.
+		if (best < 0 && header.some((h) => QUANTITY_HEADER.test(h))) return { ...res, noValueColumn: true };
 	}
 
-	const res: BrokerImport = {
-		holdings: [], recognised: 0, notRecognised: 0, merged: 0, capped: 0, notPositive: 0, overCap: 0, overLimit: 0, totals: 0, skipped: 0, unseparated: 0,
-		converted: {}, noRate: {}
-	};
 	for (const r of rows) {
 		let amount: number | null = null, keys: string[], amountCell = '';
 		if (keyCols && amountCol !== null) {
@@ -357,6 +363,8 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[], op
 
 /** What an import did, in words that add up: holdings = recognised + not recognised, and every other row is accounted for. */
 export function importSummary(r: BrokerImport, cap: string): string {
+	if (r.noValueColumn)
+		return 'This file lists share counts or prices but no position values, so nothing was imported. Export your positions with their market value, or add a column named Value with the amount of each holding.';
 	const out: string[] = [];
 	if (r.holdings.length) {
 		const parts = [`${r.recognised} recognised`];

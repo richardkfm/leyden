@@ -171,6 +171,24 @@ describe('parseBrokerCsv', () => {
 	it('without named columns takes the last number on the line as the amount', () => {
 		expect(parseBrokerCsv('Vestas;100;1500;EUR', companies).holdings).toEqual([{ ticker: 'VWS', amount: 1500 }]);
 	});
+	it.each([
+		'Ticker,Shares\nNEE,10\nVWS,250\n',
+		'Symbol,Quantity\nNEE,10\n',
+		'Name;Anzahl\nVestas;250\n',
+		'Produkt;Menge;Kurs\nVestas;250;15,20\n',
+		'Name,Price\nVestas,15.20\n'
+	])('imports nothing from a header with share counts or prices but no value column: %j', (csv) => {
+		const r = parseBrokerCsv(csv, companies);
+		expect(r.holdings).toEqual([]);
+		expect(r.noValueColumn).toBe(true);
+		expect(importSummary(r, '€1')).toBe(
+			'This file lists share counts or prices but no position values, so nothing was imported. Export your positions with their market value, or add a column named Value with the amount of each holding.'
+		);
+	});
+	it('reads a header with share counts when it also names a value column', () => {
+		expect(parseBrokerCsv('Ticker,Shares,Market value\nNEE,10,700\n', companies).holdings).toEqual([{ ticker: 'NEE', amount: 700 }]);
+		expect(parseBrokerCsv('Name;Anzahl;Kurswert\nVestas;250;3.800,00\n', companies).holdings).toEqual([{ ticker: 'VWS', amount: 3800 }]);
+	});
 	it('imports unknown names as holdings outside the transition', () => {
 		const r = parseBrokerCsv('Apple Inc;5000\nVWS;1000', companies);
 		expect(r.holdings).toEqual([
