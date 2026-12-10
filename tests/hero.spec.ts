@@ -117,3 +117,21 @@ test('an unknown ?country= is removed from the address', async ({ page }) => {
 	await page.goto('/?country=999#pace');
 	await expect(page).toHaveURL(/\/#pace$/);
 });
+
+test('Tab goes from the lede to the layers and the country before the map sources', async ({ page }) => {
+	await page.getByTestId('hero-lede').getByRole('link', { name: 'your portfolio' }).focus();
+	await page.keyboard.press('Tab');
+	await expect(page.getByRole('group', { name: 'Map layer' }).getByRole('button', { name: 'Built' })).toBeFocused();
+	const order = await page.evaluate(() => {
+		const els = [...document.querySelectorAll('#map a, #map button, #map select')];
+		return els.map((e) => (e.closest('[data-testid="layer-source"]') ? 'source' : e.tagName === 'SELECT' ? 'select' : e.closest('form.lenses') ? 'layer' : 'other'));
+	});
+	expect(order.indexOf('source')).toBeGreaterThan(order.lastIndexOf('select'));
+	expect(order.indexOf('source')).toBeGreaterThan(order.lastIndexOf('layer'));
+	// On phones the globe still comes between the lede and the layers.
+	const [lede, globe, layers] = await Promise.all(
+		[page.getByTestId('hero-lede'), page.locator('#map canvas'), page.getByRole('group', { name: 'Map layer' })].map(async (l) => (await l.boundingBox())!)
+	);
+	if (page.viewportSize()!.width < 880) expect(lede.y < globe.y && globe.y < layers.y).toBe(true);
+	else expect(layers.x).toBeLessThan(globe.x);
+});

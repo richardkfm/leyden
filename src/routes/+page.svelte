@@ -145,16 +145,7 @@
 			<Globe {fillFor} {describe} {nameFor} {selected} faceSelected={untrack(() => !!query.country)} onselect={choose} />
 			<!-- Names the country a tap chose, under the globe on phones, where the panel is out of sight; announced to screen readers everywhere. -->
 			<p class="caption js-only" aria-live="polite" data-testid="globe-caption">{country ? `${country.name} · ${describe(selected)}` : ''}</p>
-			<!-- eslint-disable svelte/no-navigation-without-resolve -- sourceHref() resolves -->
-			<p class="fine note" data-testid="layer-source">
-				<span class="js-only">Drag to turn.</span> {#if mapSource}Map: <a href={sourceHref(mapSource.n)}>{mapSource.publisher} [{mapSource.n}]</a>.{/if}
-				{#if layerSources.length}
-					Layer data: {#each layerSources as s, i (s.id)}{i ? ', ' : ''}<a href={sourceHref(s.n)}>{s.publisher} [{s.n}]</a>{/each}
-				{:else}
-					No layer data.
-				{/if}
-			</p>
-			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			<p class="fine hint js-only">Drag to turn.</p>
 		</div>
 
 		<div class="controls">
@@ -216,6 +207,18 @@
 			</div>
 		</div>
 
+		<!-- After the controls in the page order, so Tab reaches the layers before the sources; under the globe on wide screens. -->
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- sourceHref() resolves -->
+		<p class="fine note" data-testid="layer-source">
+			{#if mapSource}Map: <a href={sourceHref(mapSource.n)}>{mapSource.publisher} [{mapSource.n}]</a>.{/if}
+			{#if layerSources.length}
+				Layer data: {#each layerSources as s, i (s.id)}{i ? ', ' : ''}<a href={sourceHref(s.n)}>{s.publisher} [{s.n}]</a>{/each}
+			{:else}
+				No layer data.
+			{/if}
+		</p>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
+
 		<!-- Its own grid area, so a change in its height never moves the globe. -->
 		<div class="hair chips" data-testid="active-here">
 			<h3 class="kicker">Listed companies active in {country?.name ?? 'this country'}</h3>
@@ -262,8 +265,8 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
 		/* The chips sit under the globe, so both columns end close together. */
-		grid-template-areas: 'head visual' 'controls visual' 'controls chips';
-		grid-template-rows: auto auto 1fr;
+		grid-template-areas: 'head visual' 'controls visual' 'controls note' 'controls chips';
+		grid-template-rows: auto auto auto 1fr;
 		gap: 16px 48px;
 		align-items: start;
 		background: var(--night);
@@ -316,7 +319,7 @@
 	@media (max-width: 879px) {
 		#map {
 			grid-template-columns: minmax(0, 1fr);
-			grid-template-areas: 'head' 'visual' 'controls' 'chips';
+			grid-template-areas: 'head' 'visual' 'controls' 'note' 'chips';
 			grid-template-rows: auto;
 			row-gap: 24px;
 		}
@@ -469,9 +472,21 @@
 		font-weight: 400;
 		color: var(--night-muted);
 	}
-	.note {
+	.hint {
 		text-align: center;
 		padding-top: 8px;
+	}
+	.note {
+		grid-area: note;
+		text-align: center;
+		/* Close under the globe and its hint, as one note. */
+		margin-top: -12px;
+	}
+	@media (max-width: 879px) {
+		.note {
+			text-align: left;
+			margin-top: -8px;
+		}
 	}
 	.chips {
 		grid-area: chips;
