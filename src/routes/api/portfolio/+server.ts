@@ -4,19 +4,21 @@ import { json } from '@sveltejs/kit';
 import { loadPortfolio, savePortfolio } from '#lib/server/account.ts';
 import { accountsEnabled } from '#lib/server/db/index.ts';
 import { isSameOrigin, NO_STORE, refuse } from '#lib/server/http.ts';
-import { NOT_SET_UP } from '#lib/site.ts';
+import { ACCOUNT_UNREACHABLE, NOT_SET_UP } from '#lib/site.ts';
 
 const MAX_BODY_BYTES = 64 * 1024;
 
-function guard(request: Request, url: URL, user: App.Locals['user']) {
+function guard(request: Request, url: URL, locals: App.Locals) {
 	if (!accountsEnabled) return refuse(503, NOT_SET_UP);
 	if (!isSameOrigin(request, url)) return refuse(403, 'Cross-origin requests are not allowed.');
-	if (!user) return refuse(401, 'Sign in first.');
+	// Not "signed out": the session cookie is kept, and the client keeps the change to send once the database is back.
+	if (locals.accountUnreachable) return refuse(503, ACCOUNT_UNREACHABLE);
+	if (!locals.user) return refuse(401, 'Sign in first.');
 	return null;
 }
 
 export async function GET({ request, url, locals }) {
-	const no = guard(request, url, locals.user);
+	const no = guard(request, url, locals);
 	if (no) return no;
 	const saved = await loadPortfolio(locals.user!.id);
 	// Never answer "none" for a row that exists: the client would then overwrite it.
@@ -28,7 +30,7 @@ export async function GET({ request, url, locals }) {
 }
 
 export async function PUT({ request, url, locals }) {
-	const no = guard(request, url, locals.user);
+	const no = guard(request, url, locals);
 	if (no) return no;
 	if (!(request.headers.get('content-type') ?? '').startsWith('application/json')) return refuse(415, 'Send JSON.');
 	if (Number(request.headers.get('content-length') ?? 0) > MAX_BODY_BYTES) return refuse(413, 'Portfolio too large.');

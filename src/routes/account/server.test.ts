@@ -15,10 +15,10 @@ vi.mock('#lib/server/account.ts', () => ({
 
 const { actions } = await import('./+page.server.ts');
 const locals = { user: { id: 'u1', handle: 'ana' }, accountUnreachable: false };
-const post = (fields: Record<string, string>) => {
+const post = (fields: Record<string, string>, as: App.Locals = locals) => {
 	const body = new FormData();
 	for (const [k, v] of Object.entries(fields)) body.set(k, v);
-	return { request: new Request('http://x/account', { method: 'POST', body }), locals } as never;
+	return { request: new Request('http://x/account', { method: 'POST', body }), locals: as, cookies: {} } as never;
 };
 
 beforeEach(() => {
@@ -42,5 +42,23 @@ describe('account actions', () => {
 	it('removing it says so, and that a public user leaves the ranking', async () => {
 		expect(await actions.forgetPortfolio(post({ confirm: 'yes' }))).toEqual({ forgotten: true, wasPublic: true });
 		expect(calls.deletePortfolio).toEqual(['u1']);
+	});
+
+	it('with the database down every action answers 503 "could not reach", not "sign in first"', async () => {
+		const down = { user: null, accountUnreachable: true };
+		const fields = { handle: 'ana_b', public: '1', confirm: 'yes' };
+		for (const [name, action] of Object.entries(actions)) {
+			const r = (await action(post(fields, down))) as { status: number; data: Record<string, string> };
+			expect(r.status, name).toBe(503);
+			expect(Object.values(r.data).join(''), name).not.toContain('Sign in');
+		}
+		expect((await actions.handle(post(fields, down))) as unknown).toMatchObject({
+			data: { handleError: 'Could not reach your account. Try again in a few minutes.' }
+		});
+	});
+
+	it('signed out, actions answer 401', async () => {
+		const r = (await actions.visibility(post({ public: '1' }, { user: null, accountUnreachable: false }))) as { status: number };
+		expect(r.status).toBe(401);
 	});
 });
