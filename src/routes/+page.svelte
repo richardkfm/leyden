@@ -415,6 +415,7 @@
 	.sw {
 		width: 24px;
 		height: 12px;
+		margin: 0;
 		flex: none;
 		outline: 1px solid var(--night-hair);
 	}
