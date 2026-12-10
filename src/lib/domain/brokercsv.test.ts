@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MAX_AMOUNT, MAX_HOLDINGS } from '../portfolio.ts';
-import { amountHeaderRank, decodeFile, detectSeparator, importSummary, matchWith, otherLabel, parseAmount, parseBrokerCsv, parseMoneyInput, type BrokerImport } from './brokercsv.ts';
+import { amountHeaderRank, decimalStyleOf, decodeFile, detectSeparator, importSummary, matchWith, otherLabel, parseAmount, parseBrokerCsv, parseMoneyInput, type BrokerImport } from './brokercsv.ts';
 import { parseCsvObjects } from './csv.ts';
 
 const companies = [
@@ -59,6 +59,20 @@ describe('parseMoneyInput', () => {
 	});
 	it.each(['', '  ', 'abc', '1,2,3', '12..5', '1e5'])('rejects %j', (raw) => {
 		expect(parseMoneyInput(raw)).toBeNull();
+	});
+});
+
+describe('decimalStyleOf', () => {
+	it.each([
+		['2.500,50', 'eu'],
+		['1,5', 'eu'],
+		['0,49', 'eu'],
+		['1,234.5', 'us'],
+		['12.5', 'us'],
+		['1.234', null],
+		['1500', null]
+	] as const)('%s is %s', (raw, style) => {
+		expect(decimalStyleOf(raw)).toBe(style);
 	});
 });
 

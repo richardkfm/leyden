@@ -6,6 +6,13 @@ export function money(v: number, currency: string, whole = false): string {
 	return new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(v);
 }
 
+/** An amount a user entered, with cents only when it has them: "€2,500", "€2,500.50", "€0.49". */
+export function moneyEntered(v: number, currency: string): string {
+	const c = Math.round(v * 100) / 100;
+	const digits = Number.isInteger(c) ? 0 : 2;
+	return new Intl.NumberFormat('en-US', { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits }).format(c);
+}
+
 /**
  * Short axis labels for prices: "DKK 500", "$12.5", "₩400k". All labels get the same number of decimals, and only as
  * many as the ticks need; values from 10,000 up are compact.

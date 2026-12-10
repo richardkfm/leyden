@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_AMOUNT, MAX_HOLDINGS } from '../portfolio.ts';
+import { parseMoneyInput } from './brokercsv.ts';
 import { addHolding, amountProblem, amountText, checkAmount, convertHoldings, mergeHoldings, removeHolding, setAmount } from './holdings.ts';
 
 describe('mergeHoldings', () => {
@@ -69,5 +70,17 @@ describe('holdings', () => {
 		let l = [{ ticker: 'NEE', amount: 0.01 }, { ticker: 'VWS', amount: 1234.56 }];
 		for (let i = 0; i < 50; i++) l = convertHoldings(convertHoldings(l, 'EUR', 'USD', perEur), 'USD', 'EUR', perEur);
 		expect(l.map((h) => amountText(h.amount))).toEqual(['0.01', '1234.56']);
+	});
+});
+
+describe('amountText', () => {
+	it('shows cents with two decimals, in the decimal style the user typed, and reads back as the same amount', () => {
+		expect(amountText(2500.5)).toBe('2500.50');
+		expect(amountText(2500.5, 'eu')).toBe('2500,50');
+		expect(amountText(3502.49, 'eu')).toBe('3502,49');
+		expect(amountText(2502, 'eu')).toBe('2502');
+		expect(amountText(1.1)).toBe('1.10');
+		for (const v of [0.01, 1.5, 1234.5, 2500.5, 1e9])
+			for (const style of ['eu', 'us'] as const) expect(parseMoneyInput(amountText(v, style))).toBe(v);
 	});
 });

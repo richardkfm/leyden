@@ -6,7 +6,7 @@ import { DEMO_CURRENCY, DEMO_HOLDINGS } from './demo.ts';
 import { decodeFile, importSummary, otherLabel, parseBrokerCsv } from './domain/brokercsv.ts';
 import { addHolding, convertHoldings, mergeHoldings, removeHolding, setAmount } from './domain/holdings.ts';
 import { OTHER, type Currency, type Holding } from './domain/lookthrough.ts';
-import { money, nHoldings } from './format.ts';
+import { money, moneyEntered, nHoldings } from './format.ts';
 import { own } from './own.ts';
 import { MAX_AMOUNT } from './portfolio.ts';
 import type { PortfolioStore } from './portfolio-store.svelte.ts';
@@ -136,7 +136,7 @@ export function createPortfolioEdits(store: PortfolioStore, opts: { companies: (
 			const h = list()[index];
 			if (!h) return;
 			const name = own(Object.fromEntries(opts.companies().map((c) => [c.ticker, c])), h.ticker)?.name ?? otherLabel(h.label);
-			change((l) => removeHolding(l, index), `Removed ${name} (${money(h.amount, currency(), true)}).`);
+			change((l) => removeHolding(l, index), `Removed ${name} (${moneyEntered(h.amount, currency())}).`);
 		},
 		removeAll() {
 			const n = list().length;

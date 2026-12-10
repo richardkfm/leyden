@@ -2,6 +2,7 @@
 // Amounts the user types are rounded to cents and capped at MAX_AMOUNT. Amounts derived from them (currency
 // conversion) keep full precision and are rounded only for display, so switching back and forth loses nothing.
 import { cents, MAX_AMOUNT, MAX_HOLDINGS } from '../portfolio.ts';
+import type { DecimalStyle } from './brokercsv.ts';
 import { convert, OTHER, type Currency, type Holding } from './lookthrough.ts';
 
 export type AmountCheck =
@@ -73,7 +74,12 @@ export function convertHoldings(list: Holding[], from: Currency, to: Currency, p
 	return list.map((h) => ({ ...h, amount: convert(h.amount, from, to, perEur) }));
 }
 
-/** An amount as it shows in an input field: at most two decimals, no grouping. */
-export function amountText(v: number): string {
-	return String(cents(v));
+/**
+ * An amount as it shows in an input field: no grouping, and two decimals when it has cents ("2500,50" in the 'eu'
+ * style the user typed, "2500.50" in 'us'), so it reads back as the same amount.
+ */
+export function amountText(v: number, style: DecimalStyle = 'us'): string {
+	const c = cents(v);
+	const s = Number.isInteger(c) ? String(c) : c.toFixed(2);
+	return style === 'eu' ? s.replace('.', ',') : s;
 }

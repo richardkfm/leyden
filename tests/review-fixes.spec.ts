@@ -69,14 +69,26 @@ test.describe('amount entry', () => {
 		await page.getByLabel('Add a stock or fund').selectOption('NEE');
 	});
 
-	test('reads a decimal comma and grouped thousands', async ({ page }) => {
+	test('reads a decimal comma and grouped thousands, and echoes cents in the style typed (U4-9)', async ({ page }) => {
 		await addAmount(page).fill('12,5');
 		await addButton(page).click();
 		await expect(holdings(page)).toHaveCount(1);
-		await expect(holdings(page).first().getByRole('textbox')).toHaveValue('12.5');
+		await expect(page.getByTestId('add-done')).toHaveText('Added NextEra Energy, €12.50.');
+		await expect(addAmount(page)).toHaveValue('12,50');
+		await expect(holdings(page).first().getByRole('textbox')).toHaveValue('12,50');
 		await addAmount(page).fill('1.234,56');
 		await addButton(page).click();
-		await expect(holdings(page).first().getByRole('textbox')).toHaveValue('1247.06');
+		await expect(page.getByTestId('add-done')).toHaveText('Added €1,234.56 to NextEra Energy (now €1,247.06).');
+		await expect(holdings(page).first().getByRole('textbox')).toHaveValue('1247,06');
+		await addAmount(page).fill('0,49');
+		await addButton(page).click();
+		await expect(page.getByTestId('add-done')).toHaveText('Added €0.49 to NextEra Energy (now €1,247.55).');
+		// A decimal point switches the fields back.
+		const field = holdings(page).first().getByRole('textbox');
+		await field.fill('2500.5');
+		await field.blur();
+		await expect(field).toHaveValue('2500.50');
+		await expect(page.getByTestId('total')).toHaveText('€2,501');
 	});
 
 	test('says why an amount was not added or was capped', async ({ page }) => {

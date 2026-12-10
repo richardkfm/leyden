@@ -24,7 +24,7 @@
 	import ImportBox from '#lib/components/portfolio/ImportBox.svelte';
 	import MockBanner from '#lib/components/MockBanner.svelte';
 	import Ref from '#lib/components/Ref.svelte';
-	import { parseMoneyInput } from '#lib/domain/brokercsv.ts';
+	import { decimalStyleOf, parseMoneyInput, type DecimalStyle } from '#lib/domain/brokercsv.ts';
 	import { horizonDefinition } from '#lib/domain/horizon.ts';
 	import { amountProblem, amountText, checkAmount } from '#lib/domain/holdings.ts';
 	import type { Currency } from '#lib/domain/lookthrough.ts';
@@ -58,6 +58,8 @@
 	let { rows, currency, companies, funds, edits, with2030, rate, summary, market, demo }: Props = $props();
 
 	let rowMsg = $state<{ key: string; text: string } | null>(null);
+	// Amounts in the fields follow the decimal style the user last typed ("2500,50" after "2.500,50").
+	let style = $state<DecimalStyle>('us');
 	let list: HTMLUListElement | undefined = $state();
 	let form: AddHoldingForm | undefined = $state();
 	let undoLine: HTMLParagraphElement | undefined = $state();
@@ -77,13 +79,14 @@
 		const c = checkAmount(parseMoneyInput(e.currentTarget.value), true);
 		if (!c.ok) {
 			rowMsg = { key, text: amountProblem(c, currency) + ' The amount was not changed.' };
-			e.currentTarget.value = amountText(rows[index].amount);
+			e.currentTarget.value = amountText(rows[index].amount, style);
 			return;
 		}
+		style = decimalStyleOf(e.currentTarget.value) ?? style;
 		rowMsg = c.capped ? { key, text: `Amounts are capped at ${cap} per holding.` } : null;
 		edits.setAmount(index, c.amount);
 		// Show the amount as saved, also when the list itself did not change.
-		e.currentTarget.value = amountText(c.amount);
+		e.currentTarget.value = amountText(c.amount, style);
 	}
 
 	async function remove(index: number) {
@@ -172,7 +175,7 @@
 						type="text"
 						inputmode="decimal"
 						autocomplete="off"
-						value={amountText(h.amount)}
+						value={amountText(h.amount, style)}
 						aria-label="Amount in {unitWord} for {h.name}"
 						aria-invalid={rowMsg?.key === h.key}
 						aria-describedby={rowMsg?.key === h.key ? 'row-msg-' + i : undefined}
@@ -196,7 +199,7 @@
 		<p class="fine notes" data-testid="horizon-definition">{horizonDefinition(with2030)}</p>
 	{/if}
 
-	<AddHoldingForm bind:this={form} {currency} {companies} {funds} held={rows.map((r) => r.ticker)} onadd={edits.add} edits={edits.edits} />
+	<AddHoldingForm bind:this={form} {currency} {companies} {funds} held={rows.map((r) => r.ticker)} onadd={edits.add} edits={edits.edits} bind:style />
 	<ImportBox {edits} {unitWord} hasRows={rows.length > 0} />
 </div>
 

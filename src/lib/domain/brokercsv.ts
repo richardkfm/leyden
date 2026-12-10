@@ -143,8 +143,8 @@ export function parseMoneyInput(raw: string): number | null {
 	return parseAmount(s, s.includes(',') ? 'us' : 'eu');
 }
 
-/** The decimal style an amount shows unambiguously, if any. */
-function styleOf(raw: string): DecimalStyle | null {
+/** The decimal style an amount shows unambiguously, if any: "2.500,50" and "0,49" are 'eu', "1,234.5" is 'us', "1.234" neither. */
+export function decimalStyleOf(raw: string): DecimalStyle | null {
 	const s = raw.replace(CURRENCY, '').replace(/[\s\u00a0\u202f'()+-]/g, '');
 	if (!/^\d[\d.,]*$/.test(s)) return null;
 	const lastDot = s.lastIndexOf('.'), lastComma = s.lastIndexOf(',');
@@ -301,7 +301,7 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[], op
 
 	const votes = { eu: 0, us: 0 };
 	for (const r of rows) for (const c of r) {
-		const st = styleOf(c);
+		const st = decimalStyleOf(c);
 		if (st) votes[st]++;
 	}
 	const style: DecimalStyle = votes.eu === votes.us ? (sep === ';' ? 'eu' : 'us') : votes.eu > votes.us ? 'eu' : 'us';

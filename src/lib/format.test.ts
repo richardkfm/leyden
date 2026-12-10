@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { axisMoney, capacity, count, day, dayRange, energy, money, num, percents, power, share, signedPct, usdBn } from './format.ts';
+import { axisMoney, capacity, count, day, dayRange, energy, money, moneyEntered, num, percents, power, share, signedPct, usdBn } from './format.ts';
 
 /** Expected strings are written with ordinary spaces; units are joined with a no-break space. */
 const sp = (s: string) => s.replace(/ /g, '\u00a0');
@@ -108,6 +108,18 @@ describe('energy', () => {
 	it('uses watt-hour units', () => {
 		expect(energy(12)).toBe(sp('12 Wh'));
 		expect(energy(1500)).toBe(sp('1.50 kWh'));
+	});
+});
+
+describe('moneyEntered', () => {
+	it('shows cents only when the amount has them', () => {
+		expect(moneyEntered(2500.5, 'EUR')).toBe('€2,500.50');
+		expect(moneyEntered(0.49, 'EUR')).toBe('€0.49');
+		expect(moneyEntered(1.5, 'USD')).toBe('$1.50');
+		expect(moneyEntered(2502, 'EUR')).toBe('€2,502');
+		// A converted amount is rounded to cents first.
+		expect(moneyEntered(1082.7000000001, 'USD')).toBe('$1,082.70');
+		expect(moneyEntered(99.999, 'EUR')).toBe('€100');
 	});
 });
 
