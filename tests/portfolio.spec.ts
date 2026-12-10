@@ -32,7 +32,7 @@ test('first visit starts empty with mock label, disclaimer and a demo button', a
 	await expect(total(page)).toHaveCount(0);
 	await expect(page.getByTestId('horizon')).toHaveCount(0);
 	await loadDemo(page);
-	await expect(page.getByTestId('benchmark-note')).toContainText(/11\.2 TW\[\d+\] shared by 8\.\d billion people\[\d+\] is about 1\.\d\d\skW each/);
+	await expect(page.getByTestId('benchmark-note')).toContainText(/11\.2\sTW\[\d+\] shared by 8\.\d\sbillion people\[\d+\] is about 1\.\d\d\skW each/);
 });
 
 test('demo portfolio fills the look-through panels', async ({ page }) => {
