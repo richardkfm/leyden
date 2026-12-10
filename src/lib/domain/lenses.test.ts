@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeLens, domain, formatValue, formatValues, legendEnds, LENSES, mix, scale } from './lenses.ts';
+import { describeLens, domain, formatValue, formatValues, legendEnds, LENSES, mix, NO_DATA, NO_DATA_CSS, NO_DATA_FILL, scale } from './lenses.ts';
 
 describe('scale', () => {
 	it('maps the ends to 0 and 1', () => {
@@ -139,5 +139,25 @@ describe('legend text', () => {
 		expect(scale(-0.042, -0.042, 440, true)).toBe(scale(0.1, -0.042, 440, true));
 		expect(legendEnds([0.1, 300], built).map(nb)).toEqual(['100 MW', '300 GW']);
 		expect(legendEnds([1.5, 300], built).map(nb)).toEqual(['1.50 GW', '300 GW']);
+	});
+});
+
+describe('no-data hatch', () => {
+	const lum = (rgb: number[]) => {
+		const [r, g, b] = rgb.map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+		return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+	};
+	const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+	const ratio = (a: number[], b: number[]) => {
+		const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+		return (x + 0.05) / (y + 0.05);
+	};
+	it('has lines that stand out from the low end of every layer', () => {
+		for (const l of LENSES) expect(ratio(hex(NO_DATA.line), l.lo)).toBeGreaterThanOrEqual(2);
+	});
+	it('is a marker the globe can tell from any colour, and a CSS swatch with the same colours', () => {
+		expect(NO_DATA_FILL).not.toMatch(/^(#|rgb)/);
+		expect(NO_DATA_CSS).toContain(NO_DATA.line);
+		expect(NO_DATA_CSS).toContain(NO_DATA.ground);
 	});
 });

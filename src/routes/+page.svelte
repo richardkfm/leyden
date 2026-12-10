@@ -12,7 +12,7 @@
 	import { activeInCountry } from '#lib/domain/countrysplit.ts';
 	import { CAPACITY_METRICS } from '#lib/data.ts';
 	import { capacity, num } from '#lib/format.ts';
-	import { describeLens, domain, formatValue, legendEnds, LENSES, lensOf, mix, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
+	import { describeLens, domain, formatValue, legendEnds, LENSES, lensOf, mix, NO_DATA_CSS, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
 	import { DEFAULT_LAYER, homeQuery, parseHomeQuery, preHydrationCountry } from '#lib/home-url.ts';
 	import { own } from '#lib/own.ts';
 	import { sourceById, sourceHref, sourceNumber } from '#lib/sources.ts';
@@ -187,6 +187,8 @@
 				{:else}
 					<p class="meta">No free, sourced dataset for this layer yet, so no country is coloured. See <a href={resolve('/sources')}>Sources and methods</a>.</p>
 				{/if}
+				<!-- The map always has areas without data (those without an ISO code, such as Kosovo), so the key always shows. -->
+				<p class="meta nodata" data-testid="legend-nodata"><span class="sw" style:background={NO_DATA_CSS}></span>No data</p>
 			</div>
 
 			<div class="rule panel">
@@ -400,6 +402,18 @@
 	.ends {
 		display: flex;
 		justify-content: space-between;
+	}
+	.nodata {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin-top: 4px;
+	}
+	.sw {
+		width: 24px;
+		height: 12px;
+		flex: none;
+		outline: 1px solid var(--night-hair);
 	}
 	.panel {
 		padding-top: 16px;

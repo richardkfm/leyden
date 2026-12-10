@@ -27,7 +27,15 @@ export const LENS_KEYS: LensKey[] = LENSES.map((l) => l.key);
 const BY_KEY = Object.fromEntries(LENSES.map((l) => [l.key, l])) as Record<LensKey, Lens>;
 export const lensOf = (key: LensKey): Lens => BY_KEY[key];
 
-export const NO_DATA_FILL = '#2B3A4A';
+/**
+ * Countries without a value on a layer: a neutral grey ground with 1 px diagonal lines in --night-rule, every
+ * `step` px, so "no data" never reads as the low end of a ramp. The globe draws it as a pattern, the legend as a swatch.
+ */
+export const NO_DATA = { ground: '#333B45', line: '#5B7189', step: 6 } as const;
+/** What fillFor returns for a country without a value; the globe fills it with the NO_DATA hatch. */
+export const NO_DATA_FILL = 'no-data';
+/** The same hatch in CSS, for the legend swatch: the lines' spacing across the stripes is step / √2. */
+export const NO_DATA_CSS = `repeating-linear-gradient(135deg, ${NO_DATA.line} 0 1px, ${NO_DATA.ground} 1px ${(NO_DATA.step / Math.SQRT2).toFixed(2)}px)`;
 
 /** Log lenses give every value at or below this (GW), negative ones included, the lowest colour. */
 export const LOG_FLOOR = 0.1;

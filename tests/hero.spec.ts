@@ -29,6 +29,7 @@ test('switching layers updates legend and source note', async ({ page }) => {
 	const legend = page.getByTestId('legend');
 	const note = page.getByTestId('layer-source');
 	await expect(note).toContainText('IRENA');
+	await expect(legend.getByTestId('legend-nodata')).toHaveText('No data');
 
 	await page.getByRole('button', { name: 'Demand' }).click();
 	await expect(page.getByRole('button', { name: 'Demand' })).toHaveAttribute('aria-pressed', 'true');

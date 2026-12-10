@@ -5,10 +5,10 @@
 	import { feature } from 'topojson-client';
 	import type { Topology } from 'topojson-specification';
 	import topo from 'world-atlas/countries-110m.json';
-	import { NO_DATA_FILL } from '#lib/domain/lenses.ts';
+	import { NO_DATA, NO_DATA_FILL } from '#lib/domain/lenses.ts';
 
 	interface Props {
-		/** Fill colour for a country, by ISO 3166 numeric code. */
+		/** Fill colour for a country, by ISO 3166 numeric code; NO_DATA_FILL draws the no-data hatch. */
 		fillFor: (id: string) => string;
 		/** Tooltip second line for a country. */
 		describe: (id: string) => string;
@@ -102,6 +102,34 @@
 		};
 	});
 
+	let hatch: { dpr: number; pattern: CanvasPattern } | null = null;
+	/** The no-data hatch, drawn at device pixels so its lines stay sharp. */
+	function noDataPattern(x: CanvasRenderingContext2D, dpr: number): CanvasPattern | string {
+		if (hatch?.dpr === dpr) return hatch.pattern;
+		const s = Math.round(NO_DATA.step * dpr);
+		const tile = document.createElement('canvas');
+		tile.width = tile.height = s;
+		const t = tile.getContext('2d');
+		if (!t) return NO_DATA.ground;
+		t.fillStyle = NO_DATA.ground;
+		t.fillRect(0, 0, s, s);
+		t.strokeStyle = NO_DATA.line;
+		t.lineWidth = dpr;
+		t.beginPath();
+		// One diagonal, plus its two corner pieces, so the tiles join into unbroken lines.
+		for (const o of [-s, 0, s]) {
+			t.moveTo(o - 1, s + 1);
+			t.lineTo(o + s + 1, -1);
+		}
+		t.stroke();
+		// A pattern copies the tile when it is made, so it is made after drawing.
+		const pattern = x.createPattern(tile, 'repeat');
+		if (!pattern) return NO_DATA.ground;
+		pattern.setTransform(new DOMMatrix().scale(1 / dpr));
+		hatch = { dpr, pattern };
+		return pattern;
+	}
+
 	function geometry(cv: HTMLCanvasElement) {
 		const w = cv.clientWidth;
 		return { w, R: (w / 2) * 0.94, c: w / 2 };
@@ -147,17 +175,12 @@
 
 		x.strokeStyle = '#0E1621';
 		x.lineWidth = 0.5;
-		for (const f of countries) {
+		const noData = noDataPattern(x, dpr);
+		for (const f of [...countries, ...uncoded]) {
+			const fill = typeof f.id === 'string' ? fillFor(f.id) : NO_DATA_FILL;
 			x.beginPath();
 			path(f);
-			x.fillStyle = fillFor(f.id as string);
-			x.fill();
-			x.stroke();
-		}
-		for (const f of uncoded) {
-			x.beginPath();
-			path(f);
-			x.fillStyle = NO_DATA_FILL;
+			x.fillStyle = fill === NO_DATA_FILL ? noData : fill;
 			x.fill();
 			x.stroke();
 		}
