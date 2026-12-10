@@ -113,7 +113,7 @@
 										<span class="serif">{c.name}</span>
 										<span class="fine">{c.ticker} · {GROUP_LABELS[c.group]}</span>
 										<!-- On a line of its own, so rows keep the same height whatever the label's length. -->
-										<span class="badge" data-testid="horizon-badge"><span class="label-long">{HORIZON_LABELS[hz]}</span><span class="label-short">{HORIZON_SHORT[hz]}</span></span>
+										<span class="badge projection" data-testid="horizon-badge"><span class="label-long">{HORIZON_LABELS[hz]}</span><span class="label-short">{HORIZON_SHORT[hz]}</span></span>
 									</span>
 									<Sparkline values={data.sparks[c.ticker]} color={ch >= 0 ? C.up : C.down} />
 									<span class="px tnum">
@@ -225,7 +225,6 @@
 	.badge {
 		display: block;
 		font-size: var(--t-xs);
-		font-weight: 600;
 		white-space: nowrap;
 	}
 	.px {

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 const DB = process.env.TEST_DATABASE_URL;
 const NAVY = 'rgb(18, 50, 79)';
@@ -104,6 +104,23 @@ test('horizon labels are neutral and defined where they are used', async ({ page
 	const badges = await page.getByTestId('horizon-badge').evaluateAll((els) => els.map((e) => (e as HTMLElement).innerText));
 	const allowed = isMobile ? /^(Target ≥15%|2030 ≥60%|Neither)$/ : /^(Analyst target ≥15% above price|2030 projection ≥60%|Neither)$/;
 	for (const b of badges) expect(b.replace(/\s+/g, ' ').trim()).toMatch(allowed);
+});
+
+test('projection labels look the same on holding lines, the watchlist and company facts', async ({ page }) => {
+	const style = (l: Locator) => l.evaluateAll((els) => [...new Set(els.map((e) => `${getComputedStyle(e).color} ${getComputedStyle(e).fontWeight}`))]);
+	await page.goto('/companies');
+	const watchlist = await style(page.getByTestId('horizon-badge'));
+	expect(watchlist).toHaveLength(1);
+	await page.goto('/companies/VWS');
+	expect(await style(page.locator('.facts dd.projection'))).toEqual(watchlist);
+	await page.goto('/portfolio');
+	await page.getByRole('button', { name: 'Load demo portfolio' }).click();
+	const labels = page.getByTestId('holding-badge').filter({ hasText: /Analyst target|Target ≥15%|2030|Neither/ });
+	await expect(labels).not.toHaveCount(0);
+	expect(await style(labels)).toEqual(watchlist);
+	// The projections bar uses no group colour and not the link navy.
+	const fills = await page.getByTestId('horizon').locator('.bar > div').evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
+	expect(fills).not.toContain(NAVY);
 });
 
 test('the donut centre text stays on the type scale at any width', async ({ page }) => {

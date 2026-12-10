@@ -2,7 +2,6 @@
 	import { onMount, untrack } from 'svelte';
 	import AccountNotice from '#lib/components/AccountNotice.svelte';
 	import Disclaimer from '#lib/components/Disclaimer.svelte';
-	import { C } from '#lib/components/palette.ts';
 	import HoldingsEditor, { type HoldingRow } from '#lib/components/portfolio/HoldingsEditor.svelte';
 	import HorizonSplit from '#lib/components/portfolio/HorizonSplit.svelte';
 	import LookThroughPanel from '#lib/components/portfolio/LookThroughPanel.svelte';
@@ -82,20 +81,20 @@
 			: null
 	);
 
-	// Neutral text colours: the labels describe projections and must not read as signals.
-	const BADGES: Record<Horizon | 'other' | 'nodata', [string, string, string]> = {
-		quick: [HORIZON_LABELS.quick, HORIZON_SHORT.quick, C.navy],
-		long: [HORIZON_LABELS.long, HORIZON_SHORT.long, C.navy],
-		steady: [HORIZON_LABELS.steady, HORIZON_SHORT.steady, C.muted],
+	// The projection labels share one neutral style (`.projection`); the two states without a label stay muted.
+	const BADGES: Record<Horizon | 'other' | 'nodata', [string, string, boolean]> = {
+		quick: [HORIZON_LABELS.quick, HORIZON_SHORT.quick, true],
+		long: [HORIZON_LABELS.long, HORIZON_SHORT.long, true],
+		steady: [HORIZON_LABELS.steady, HORIZON_SHORT.steady, true],
 		// In the list, but the market data provider has nothing for it: not the same as not being in the list.
-		nodata: ["In Leyden's list, no market data", 'No market data', C.muted],
-		other: [...NOT_IN_LIST, C.muted]
+		nodata: ["In Leyden's list, no market data", 'No market data', false],
+		other: [...NOT_IN_LIST, false]
 	};
 	const rows: HoldingRow[] = $derived.by(() => {
 		let others = 0;
 		return p.holdings.map((h, i) => {
 			const c = own(byTicker, h.ticker), s = own(data.snapshots, h.ticker);
-			const [badge, badgeShort, badgeCol] = BADGES[!c ? 'other' : s ? horizon(s) : 'nodata'];
+			const [badge, badgeShort, projection] = BADGES[!c ? 'other' : s ? horizon(s) : 'nodata'];
 			const look = lt.perHolding[i];
 			return {
 				key: h.ticker === OTHER ? `${OTHER}-${++others}` : h.ticker,
@@ -103,7 +102,7 @@
 				name: c ? c.name : otherLabel(h.label),
 				badge,
 				badgeShort,
-				badgeCol,
+				projection,
 				share: lt.total ? share(h.amount / lt.total) + ' of portfolio' : '',
 				// The badge already says a holding outside the list adds 0 W.
 				watts: c ? holdingLine(look, c.exchange) : '',

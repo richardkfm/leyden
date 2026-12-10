@@ -176,7 +176,7 @@
 								</div>{/if}
 						{/each}
 					{/if}
-					{#if co.group !== 'fund' && hz}<div><dt>Projection label</dt><dd class="label">{HORIZON_LABELS[hz]}</dd></div>{/if}
+					{#if co.group !== 'fund' && hz}<div><dt>Projection label</dt><dd class="label projection">{HORIZON_LABELS[hz]}</dd></div>{/if}
 				</dl>
 				{#if cap && co.group !== 'fund' && !data.marketInfo.capacityMock}
 					<div data-testid="capacity-source"><SourceNote sources={data.sources} ids={cap.capacitySourceIds} lead={capacityLead} /></div>

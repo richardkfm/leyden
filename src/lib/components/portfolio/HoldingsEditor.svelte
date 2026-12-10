@@ -8,7 +8,8 @@
 		badge: string;
 		/** The badge on phones. */
 		badgeShort: string;
-		badgeCol: string;
+		/** The badge is a projection label, styled as everywhere else; otherwise a muted state such as "No market data". */
+		projection: boolean;
 		share: string;
 		/** What the holding adds in look-through, or why it adds nothing; empty when the badge already says. */
 		watts: string;
@@ -169,7 +170,7 @@
 						<span class="serif name">{h.name}</span>
 						{#if h.watts}<span class="watts" class:zero={h.zero} data-testid="holding-watts">{h.watts}</span>{/if}
 						{#if h.share}<span class="fine share">{h.share}</span>{/if}
-						<span class="fine badge" style:color={h.badgeCol} data-testid="holding-badge"><span class="label-long">{h.badge}</span><span class="label-short">{h.badgeShort}</span></span>
+						<span class="fine badge" class:projection={h.projection} data-testid="holding-badge"><span class="label-long">{h.badge}</span><span class="label-short">{h.badgeShort}</span></span>
 					</span>
 					<input
 						type="text"
