@@ -45,13 +45,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 		}
 	}
 	const response = await resolve(event);
-	// Pages for a signed-in user carry their handle: keep shared caches from storing them.
-	if (event.locals.user && !response.headers.has('cache-control')) {
-		try {
-			response.headers.set('cache-control', 'private, no-store');
-		} catch {
-			// Immutable headers (a proxied response): leave them.
-		}
+	try {
+		response.headers.set('x-content-type-options', 'nosniff');
+		if (!response.headers.has('referrer-policy')) response.headers.set('referrer-policy', 'same-origin');
+		// Pages for a signed-in user carry their handle: keep shared caches from storing them.
+		if (event.locals.user && !response.headers.has('cache-control')) response.headers.set('cache-control', 'private, no-store');
+	} catch {
+		// Immutable headers (a proxied response): leave them.
 	}
 	return response;
 };

@@ -194,7 +194,9 @@ Rules that hold the design together:
      handle, watts per EUR 1,000 and, if the user opts in, the mix by area in
      percent. Nothing else leaves the server. A test asserts that public
      responses contain no amounts, holdings, totals or email.
-   - No analytics, no third-party scripts, no portfolio data in logs or URLs.
+   - No analytics, no third-party scripts, no portfolio data in logs or URLs. A Content-Security-Policy
+     (`csp` in `vite.config.ts`: same origin only, no framing) enforces it; `hooks.server.ts` adds `nosniff`
+     and `Referrer-Policy: same-origin`.
 5. **Disclaimer and mock labels are components**, not copy pasted per page, and
    Playwright checks that every investment view renders them.
 
