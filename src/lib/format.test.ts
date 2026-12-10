@@ -78,6 +78,9 @@ describe('usdBn', () => {
 	it('gives billions of dollars with one decimal', () => {
 		expect(usdBn(15.94)).toBe(sp('$15.9 bn'));
 		expect(usdBn(1234.5)).toBe(sp('$1,234.5 bn'));
+		expect(usdBn(1.249)).toBe(sp('$1.2 bn'));
+		expect(usdBn(0.04)).toBe(sp('$0.04 bn'));
+		expect(usdBn(0.096)).toBe(sp('$0.1 bn'));
 	});
 });
 

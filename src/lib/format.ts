@@ -85,9 +85,9 @@ export function percents(shares: number[]): string[] {
 	return shares.map((s) => (s > 0 && s < least ? `<${d ? '0.1' : '1'}%` : num(s * 100, d) + '%'));
 }
 
-/** A market value in billions of US dollars, e.g. "$15.9 bn". */
+/** A market value in billions of US dollars, e.g. "$15.9 bn"; below $0.1 bn with two decimals, so it does not read "$0.0 bn". */
 export function usdBn(v: number): string {
-	return '$' + num(v, 1) + NBSP + 'bn';
+	return '$' + num(v, v > 0 && v < 0.095 ? 2 : 1) + NBSP + 'bn';
 }
 
 /** "3 Dec 2026" from an ISO date. */

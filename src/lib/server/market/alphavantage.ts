@@ -304,10 +304,10 @@ export class AlphaVantageProvider implements MarketDataProvider {
 		return lastDays(this.weekly(c), tradingDays);
 	}
 
-	/** In billions of US dollars, one decimal; null without an exchange rate for the currency. */
+	/** In billions of US dollars, unrounded (the stake is computed from it); null without an exchange rate for the currency. */
 	private usdBn(amount: number, currency: string): number | null {
 		try {
-			return Math.round(convert(amount, currency, 'USD', this.opts.perEur) / 1e8) / 10;
+			return convert(amount, currency, 'USD', this.opts.perEur) / 1e9;
 		} catch {
 			return null;
 		}

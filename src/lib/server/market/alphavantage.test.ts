@@ -138,6 +138,16 @@ describe('AlphaVantageProvider', () => {
 		expect(await cap('XYZ')).toBeNull();
 	});
 
+	it('keeps the market value unrounded, so the stake is exact and a small company keeps its value (B4-4)', async () => {
+		const cap = async (marketCap: string) => {
+			const { p } = setup((url) => (url.searchParams.get('function') === 'OVERVIEW' ? { ...overviewJson, MarketCapitalization: marketCap } : weeklyJson(closes)));
+			while (await p.refreshOne());
+			return (await p.snapshot(companies[0]))?.marketCapUsdBn;
+		};
+		expect(await cap('1249000000')).toBeCloseTo(1.249, 9);
+		expect(await cap('40000000')).toBeCloseTo(0.04, 9);
+	});
+
 	it('stops for the day when the API reports its limit', async () => {
 		const { p, calls } = setup(() => ({ Information: 'Our standard API rate limit is 25 requests per day.' }));
 		while (await p.refreshOne());
