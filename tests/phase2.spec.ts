@@ -41,9 +41,11 @@ test.describe('home page sections', () => {
 		}).toPass();
 		await expect(verdict).toContainText('On track');
 		await expect(verdict).toContainText('2029');
+		await expect(slider).toHaveAttribute('aria-valuetext', /^25\.0% a year: on track, \d+\.\d\sTW in 2030$/);
 		await slider.fill('10');
 		await expect(verdict).toContainText('Off track');
 		await expect(verdict).toContainText('short');
+		await expect(slider).toHaveAttribute('aria-valuetext', /^10\.0% a year: off track, \d+\.\d\sTW in 2030, target reached in \d{4}$/);
 	});
 
 	test('scenario chart reads out yearly values from the keyboard', async ({ page }) => {

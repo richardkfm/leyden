@@ -24,6 +24,11 @@
 			: `At ${shownRate} a year the world has ${tw(v.atTargetYear)} in ${target.year}, ${tw(v.shortfall)} short. ` +
 					(v.yearReached === null ? 'The target is never reached.' : `The target is reached in ${v.yearReached}.`)
 	);
+	// The slider announces its verdict with the rate, so moving it tells a screen reader user the result.
+	const valueText = $derived(
+		`${shownRate} a year: ${v.onTrack ? 'on track' : 'off track'}, ${tw(v.atTargetYear)} in ${target.year}` +
+			(v.yearReached === null ? ', target never reached' : v.onTrack ? '' : `, target reached in ${v.yearReached}`)
+	);
 </script>
 
 <section id="pace" class="rule" aria-labelledby="pace-title">
@@ -40,7 +45,7 @@
 			max="30"
 			step="0.1"
 			value={shown}
-			aria-valuetext="{shownRate} a year"
+			aria-valuetext={valueText}
 			oninput={(e) => {
 				pct = Number(e.currentTarget.value);
 				touched = true;
