@@ -133,7 +133,9 @@
 						<p class="meta">
 							<strong>The ranking</strong> compares watts of owned wind and solar per €1,000 of the whole portfolio entered,
 							holdings outside the transition included, so the size of a portfolio does not show: the owned watts of all
-							holdings, divided by the portfolio’s value in thousands of euros. Makers’ shipments do not count.
+							holdings, divided by the portfolio’s value in thousands of euros. Makers’ shipments do not count. Watts per
+							€1,000 is higher for companies whose shares are cheap compared with what they own, for example because they
+							carry more debt or their price has fallen: it measures capacity per euro, not value for money.
 							<strong>The per-person benchmark</strong> also uses owned wind and solar:
 							the {num(ex.perPerson.targetTw, 1)} TW target<Ref n={[ex.perPerson.targetN]} /> shared among
 							{num(ex.perPerson.population / 1e9, 1)} billion people<Ref n={[ex.perPerson.populationN]} /> is about

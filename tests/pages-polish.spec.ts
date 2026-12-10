@@ -359,6 +359,7 @@ test.describe('sources and methods', () => {
 		// The ranking counts owned capacity only, per €1,000 of everything entered.
 		await expect(ex).toContainText('per €1,000 of the whole portfolio entered');
 		await expect(ex).toContainText('Makers’ shipments do not count');
+		await expect(ex).toContainText('more debt or their price has fallen');
 		await expect(ex).toContainText(`about ${plain(power(perPersonW(worldFigure('target'), worldFigure('population'))))} each`);
 		await expect(ex).toContainText('still counts in the share of the portfolio in the transition');
 		await expect(ex).toContainText('Not split by country');
@@ -377,6 +378,8 @@ test.describe('sources and methods', () => {
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Most wind and solar watts owned per €1,000 invested');
 		await expect(page.getByTestId('ranking-measure')).toContainText('Figures count as each company reports them');
 		await expect(page.getByTestId('ranking-measure')).toContainText('do not follow share prices');
+		// What raises the measure besides capacity, in neutral words (I4-2).
+		await expect(page.getByTestId('ranking-measure')).toContainText('not value for money');
 		await expect(page.getByTestId('ranking-measure')).not.toContainText('left out, and so are consolidated');
 		// A column, not a line across the whole page (D3-3).
 		expect((await page.getByTestId('ranking-measure').boundingBox())!.width).toBeLessThanOrEqual(720);
