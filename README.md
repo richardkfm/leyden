@@ -48,8 +48,10 @@ site. Company capacity comes from the companies' annual reports and fund
 holdings from the issuers' files (`data/company-capacity.csv`, `data/fund-*.csv`);
 figures not found in a primary document show "No data".
 
-Development: `npm install`, then `npm run dev`. See [CLAUDE.md](CLAUDE.md) for
-architecture, commands and the roadmap.
+Development: Node.js 22.21 or later (the data and seed scripts run TypeScript
+directly, and `fetch-data` uses Node's built-in proxy support), then `npm install`
+and `npm run dev`. See [CLAUDE.md](CLAUDE.md) for architecture, commands and
+the roadmap.
 
 ## Data
 
