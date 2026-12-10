@@ -598,10 +598,14 @@ test.describe('accounts', () => {
 		await page.keyboard.press('Enter');
 		await expect(pub).toHaveAttribute('aria-pressed', 'true');
 		await expect(pub).toBeFocused();
+		// Public but nothing saved yet: not in the ranking, and the note does not say otherwise.
+		const note = page.getByTestId('visibility-note');
+		await expect(note).toContainText('You will appear in the ranking as member_');
+		await expect(note).toContainText(' once a portfolio is saved to your account. Your mix stays hidden.');
 		const mix = page.getByLabel('Show my mix by area');
 		await mix.focus();
 		await page.keyboard.press('Space');
-		await expect(page.getByTestId('visibility-note')).toContainText('with your mix by area');
+		await expect(page.getByTestId('visibility-note')).toContainText(', with your mix by area, once a portfolio is saved');
 		await expect(mix).toBeFocused();
 		const priv = page.getByRole('button', { name: 'Private' });
 		await priv.focus();

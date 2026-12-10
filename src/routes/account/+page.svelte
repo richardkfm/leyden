@@ -107,9 +107,11 @@
 			{/if}
 			{#if form?.visibilityError}<p class="error" role="alert">{form.visibilityError}</p>{/if}
 			<p class="meta" data-testid="visibility-note">
-				{#if a.isPublic}
+				{#if a.isPublic && a.saved}
 					You appear in the ranking as {a.handle}{a.showMix ? ', with your mix by area.' : '. Your mix stays hidden.'}
-					{#if !a.saved}Save a portfolio to your account to be ranked.{/if}
+				{:else if a.isPublic}
+					You will appear in the ranking as {a.handle}{a.showMix ? ', with your mix by area,' : ''} once a portfolio is saved to
+					your account.{a.showMix ? '' : ' Your mix stays hidden.'}
 				{:else}
 					Only you can see your portfolio. You are not in the ranking.
 				{/if}
