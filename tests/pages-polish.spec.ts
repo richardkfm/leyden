@@ -342,6 +342,25 @@ test.describe('sources and methods', () => {
 		await expect(page.getByTestId('src-market')).toBeVisible();
 	});
 
+	test('the methods come first, full width and readable, with an index under the lede (D4-3)', async ({ page, isMobile }) => {
+		await page.goto('/sources');
+		const index = page.getByTestId('sources-index');
+		await expect(index.getByRole('link')).toHaveText(['Methods', 'Datasets', 'Company reports', 'Fund holdings', 'Market data']);
+		for (const a of await index.getByRole('link').all()) expect((await a.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+		const methods = page.locator('#methods');
+		const first = page.locator('#sources h2.group').first();
+		expect((await methods.boundingBox())!.y).toBeLessThan((await first.boundingBox())!.y);
+		await expect(methods.locator('> p').first()).toHaveCSS('font-size', '16px');
+		const cards = page.getByTestId('lookthrough-example').locator('.card');
+		await expect(cards.locator('.kicker')).toHaveText(['An owner', 'A maker', 'A fund']);
+		const ys = await cards.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+		// One row on desktop, stacked on phones.
+		if (isMobile) expect(new Set(ys).size).toBe(3);
+		else expect(new Set(ys).size).toBe(1);
+		await index.getByRole('link', { name: 'Fund holdings' }).click();
+		await expect(page.locator('#fund-holdings')).toBeInViewport();
+	});
+
 	test('the look-through method has an anchor and a worked example from sourced figures (I-5)', async ({ page }) => {
 		await page.goto('/sources#methods-lookthrough');
 		await expect(page.getByRole('heading', { name: 'Look-through and ranking' })).toBeInViewport();

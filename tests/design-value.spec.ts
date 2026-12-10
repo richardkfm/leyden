@@ -21,7 +21,7 @@ test('focus ring is navy on light pages and orange only in the dark hero', async
 
 test('sources have their own page; on home a line leads to the portfolio', async ({ page }) => {
 	await page.goto('/sources');
-	await expect(page.locator('#sources .cols')).toHaveCSS('border-top-width', '3px');
+	await expect(page.locator('#sources #methods')).toHaveCSS('border-top-width', '3px');
 	await page.goto('/');
 	await expect(page.locator('#sources')).toHaveCount(0);
 

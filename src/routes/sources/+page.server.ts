@@ -8,7 +8,8 @@ import { sourceNumber } from '#lib/sources.ts';
 const n = (id: string) => sourceNumber(dataset.sources, id);
 
 /** Sources by kind, in the order they are numbered. */
-const groups = () => SOURCE_KINDS.map(({ kind, title }) => ({ title, sources: dataset.sources.filter((s) => s.kind === kind) }));
+const groups = () =>
+	SOURCE_KINDS.map(({ kind, title }) => ({ id: title.toLowerCase().replace(/ /g, '-'), title, sources: dataset.sources.filter((s) => s.kind === kind) }));
 
 /**
  * The worked example's stake: one millionth of a company. It is stated as a stake, not as an amount and a market
