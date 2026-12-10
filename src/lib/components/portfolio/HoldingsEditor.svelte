@@ -104,6 +104,14 @@
 		list?.focus();
 	}
 
+	// The list and its buttons go away, so focus moves to the line that offers Undo.
+	async function removeAll() {
+		rowMsg = null;
+		edits.removeAll();
+		await tick();
+		undoLine?.focus();
+	}
+
 	// The Undo button goes away, so focus moves to the line that says what happened.
 	async function restore() {
 		edits.restore();
@@ -177,6 +185,11 @@
 				</li>
 			{/each}
 		</ul>
+		{#if rows.length > 1}
+			<div class="remove-all">
+				<button type="button" class="link" onclick={removeAll}>Remove all</button>
+			</div>
+		{/if}
 		<p class="fine notes" data-testid="not-in-list-note">
 			Only the companies and funds in Leyden's list are looked through. Anything else counts toward your total but adds 0 W.
 		</p>
@@ -218,6 +231,14 @@
 		font: 600 var(--t-sm) / 1 var(--sans);
 		text-decoration: underline;
 		cursor: pointer;
+	}
+	.remove-all {
+		display: flex;
+		justify-content: flex-end;
+		border-top: 1px solid var(--hair);
+	}
+	.remove-all .link {
+		padding: 0;
 	}
 	.empty {
 		padding: 16px 0;

@@ -170,9 +170,26 @@ test('removing has an undo and keeps focus on the list', async ({ page }) => {
 	await expect(page.getByRole('button', { name: 'Remove Vestas' })).toBeVisible();
 });
 
+test('"Remove all" empties the list in one press, with Undo (U4-4)', async ({ page }) => {
+	await loadDemo(page);
+	const all = page.getByRole('button', { name: 'Remove all' });
+	expect((await all.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+	await all.click();
+	await expect(rows(page)).toHaveCount(0);
+	await expect(page.getByTestId('empty')).toBeVisible();
+	const line = page.getByTestId('undo-status').locator('p');
+	await expect(line).toContainText('Removed all 7 holdings.');
+	await expect(line).toBeFocused();
+	await page.getByTestId('undo-status').getByRole('button', { name: 'Undo' }).click();
+	await expect(rows(page)).toHaveCount(7);
+	await expect(total(page)).toHaveText('€15,300');
+});
+
 test('removing the last holding moves focus to the add form', async ({ page }) => {
 	await page.getByLabel('Add a stock or fund').selectOption('FLNC');
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	// One holding: its own remove button is enough.
+	await expect(page.getByRole('button', { name: 'Remove all' })).toHaveCount(0);
 	await page.getByRole('button', { name: 'Remove Fluence Energy' }).click();
 	await expect(page.getByLabel('Add a stock or fund')).toBeFocused();
 });

@@ -138,6 +138,10 @@ export function createPortfolioEdits(store: PortfolioStore, opts: { companies: (
 			const name = own(Object.fromEntries(opts.companies().map((c) => [c.ticker, c])), h.ticker)?.name ?? otherLabel(h.label);
 			change((l) => removeHolding(l, index), `Removed ${name} (${money(h.amount, currency(), true)}).`);
 		},
+		removeAll() {
+			const n = list().length;
+			if (n) change(() => [], `Removed ${n === 1 ? 'your holding' : `all ${nHoldings(n)}`}.`);
+		},
 		/** Converts the list. A file waiting for a choice was read in the old currency, so it is dropped. */
 		setCurrency(c: Currency) {
 			if (c === currency()) return;
