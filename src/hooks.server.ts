@@ -2,12 +2,17 @@ import { building } from '$app/env';
 import type { Handle, HandleServerError, ServerInit } from '@sveltejs/kit/hooks';
 import { sessionUser } from '#lib/server/auth/index.ts';
 import { clearSessionCookie, sessionSecret } from '#lib/server/auth/cookie.ts';
-import { localOriginServedElsewhere } from '#lib/server/auth/mode.ts';
+import { insecureOrigin, localOriginServedElsewhere } from '#lib/server/auth/mode.ts';
 import { accountsEnabled, ensureMigrated } from '#lib/server/db/index.ts';
 import { logError, logRequestError } from '#lib/server/errorlog.ts';
 
 export const init: ServerInit = async () => {
 	if (building || !accountsEnabled) return;
+	if (insecureOrigin(process.env['ORIGIN']))
+		console.warn(
+			`[config] ORIGIN is ${process.env['ORIGIN']}: browsers drop the Secure sign-in and session cookies over plain http, ` +
+				'so sign-in will fail. Serve the site over HTTPS and set ORIGIN to its https:// URL.'
+		);
 	try {
 		await ensureMigrated();
 	} catch (e) {

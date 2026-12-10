@@ -52,3 +52,13 @@ export function localOriginServedElsewhere(origin: string | undefined, hostHeade
 	const requested = parse(`${configured.protocol}//${hostHeader}`);
 	return requested !== null && (!LOOPBACK.has(requested.hostname) || requested.port !== configured.port);
 }
+
+/**
+ * True when a production server's ORIGIN is plain http on a host other than loopback. Its sign-in and session
+ * cookies are Secure with the __Host- prefix (cookie.ts), which browsers drop there, so sign-in cannot work.
+ */
+export function insecureOrigin(origin: string | undefined, env: Env = process.env, viteDev: boolean = import.meta.env.DEV): boolean {
+	if (!origin || isDevOrTest(env, viteDev)) return false;
+	const configured = parse(origin);
+	return configured !== null && configured.protocol === 'http:' && !LOOPBACK.has(configured.hostname);
+}

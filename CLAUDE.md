@@ -369,7 +369,7 @@ Environment (declared in `src/env.ts`, read from `$app/env/private`):
 | Variable | Needed for |
 | --- | --- |
 | `DATABASE_URL` | accounts, saved portfolios, ranking. Unset: those features are off |
-| `ORIGIN` | public URL, e.g. `https://leyden.example.org`. Sign-in links are always built from it (adapter-node also uses it for CSRF checks). Only the Vite dev server and `NODE_ENV=test` fall back to the request's own origin; any other server without `ORIGIN` refuses to send links. Compose defaults it to `http://localhost:${PORT}` so a local `docker compose up` works; the server logs a warning once when ORIGIN is a loopback address but a request arrives under another host name or port |
+| `ORIGIN` | public URL, e.g. `https://leyden.example.org`. Sign-in links are always built from it (adapter-node also uses it for CSRF checks). Only the Vite dev server and `NODE_ENV=test` fall back to the request's own origin; any other server without `ORIGIN` refuses to send links. Compose defaults it to `http://localhost:${PORT}` so a local `docker compose up` works; the server logs a warning once when ORIGIN is a loopback address but a request arrives under another host name or port, and at start when a production ORIGIN is plain `http://` on another host (its Secure cookies are dropped, so sign-in fails) |
 | `SMTP_URL` | sending sign-in emails, e.g. `smtps://user:pass@host:465`. Unset in dev (`npm run dev`) or with `NODE_ENV=test`: the link is printed to the server log instead. Unset anywhere else: no email is sent, an error is logged and the user is told sign-in is unavailable |
 | `MAIL_FROM` | sender address |
 | `MARKET_PROVIDER` | `mock` (default) or `alphavantage` |
