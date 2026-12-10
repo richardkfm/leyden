@@ -21,15 +21,16 @@
 		account: { href: resolve('/account'), label: 'Account' },
 		sources: { href: resolve('/sources'), label: 'Sources and methods' }
 	};
-	const links = [L.world, L.portfolio, L.pace, L.ranking, L.mix, L.companies];
-	const footer: { title: string; links: { href: string; label: string; external?: boolean }[] }[] = [
+	// Without accounts on this server, the ranking and sign-in would lead to a "not set up" note: they are left out.
+	const links = $derived(data.accounts ? [L.world, L.portfolio, L.pace, L.ranking, L.mix, L.companies] : [L.world, L.portfolio, L.pace, L.mix, L.companies]);
+	const footer: { title: string; links: { href: string; label: string; external?: boolean }[] }[] = $derived([
 		{ title: 'Explore', links: [L.world, L.pace, L.mix, L.companies] },
-		{ title: 'Your money', links: [L.portfolio, L.ranking, L.account] },
+		{ title: 'Your money', links: data.accounts ? [L.portfolio, L.ranking, L.account] : [L.portfolio] },
 		{
 			title: 'About',
 			links: [L.sources, { href: SOURCE_CODE_URL, label: 'Source code', external: true }, { href: LICENCE_URL, label: 'Licence: GNU AGPL v3', external: true }]
 		}
-	];
+	]);
 	const current = (href: string) => !href.includes('#') && page.url.pathname.startsWith(href) ? 'page' : undefined;
 </script>
 
@@ -55,7 +56,7 @@
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
 					<a href={L.account.href} data-testid="header-handle" aria-current={current(L.account.href)}>{data.user.handle}</a> · <button type="submit">Sign out</button>
 				</form>
-			{:else}
+			{:else if data.accounts}
 				<!-- A signed-in user whose account cannot be reached right now is not asked to sign in again. -->
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
 				<a class="acct" href={L.account.href} aria-current={current(L.account.href)}>{data.accountUnreachable ? 'Account' : 'Sign in'}</a>

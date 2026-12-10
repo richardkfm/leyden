@@ -62,7 +62,8 @@ settle them yourself:
 - **SvelteKit 3** (Svelte 5, TypeScript strict, `adapter-node`), server-rendered.
 - **PostgreSQL + Drizzle ORM** (drizzle-kit migrations) for accounts, sessions
   and saved portfolios (`postgres` driver). Optional: without `DATABASE_URL`
-  the app runs and accounts and ranking say they are not set up.
+  the app runs, the menus leave out sign-in and the ranking, and `/account` and
+  `/ranking` (still reachable by URL) say only that accounts are not set up.
 - **Globe:** Canvas 2D with `d3-geo` (orthographic) and Natural Earth 1:110m
   borders, vendored in the repo. No WebGL, no map tiles.
 - **Charts:** hand-written SVG Svelte components, scales and paths in

@@ -70,14 +70,24 @@ test.describe('without a database', () => {
 	test('accounts and ranking say they are not set up, nothing crashes', async ({ page }) => {
 		await page.goto('/account');
 		await expect(page.getByTestId('accounts-off')).toHaveText('Accounts are not set up on this server.');
+		// Still reachable by URL, with the one-line note in place of the method and the ranking.
 		await page.goto('/ranking');
 		await expect(page.getByTestId('accounts-off')).toHaveText('Accounts are not set up on this server.');
+		await expect(page.getByTestId('ranking-measure')).toHaveCount(0);
+		await expect(page.getByTestId('ranking-prices')).toHaveCount(0);
 		await expect(page.getByTestId('disclaimer')).toBeVisible();
 		await page.goto('/auth/request');
 		await expect(page.getByTestId('accounts-off')).toBeVisible();
-		await page.goto('/');
-		await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
 		expect((await page.request.get('/api/portfolio')).status()).toBe(503);
+	});
+
+	test('the menus offer neither sign-in nor the ranking', async ({ page }) => {
+		await page.goto('/');
+		await expect(page.getByRole('banner').getByRole('link', { name: 'Your portfolio' })).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
+		await expect(page.getByRole('link', { name: 'Ranking', exact: true })).toHaveCount(0);
+		await expect(page.getByRole('link', { name: 'Account', exact: true })).toHaveCount(0);
+		await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Your portfolio' })).toBeVisible();
 	});
 });
 

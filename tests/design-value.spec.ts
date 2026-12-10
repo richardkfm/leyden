@@ -76,7 +76,8 @@ test('the dark footer carries the site menu with 44px targets', async ({ page })
 	const footer = page.getByRole('contentinfo');
 	await expect(footer).toHaveCSS('background-color', 'rgb(14, 22, 33)');
 	const menu = footer.getByRole('navigation', { name: 'Footer' });
-	for (const name of ['World', 'Pace', 'Supply and demand', 'Companies', 'Your portfolio', 'Ranking', 'Account', 'Sources and methods', 'Source code'])
+	// The ranking and the account are on the menu only where accounts are set up (a database).
+	for (const name of ['World', 'Pace', 'Supply and demand', 'Companies', 'Your portfolio', ...(DB ? ['Ranking', 'Account'] : []), 'Sources and methods', 'Source code'])
 		await expect(menu.getByRole('link', { name, exact: true })).toBeVisible();
 	await expect(menu.getByRole('link', { name: 'Companies', exact: true })).toHaveAttribute('aria-current', 'page');
 	for (const a of await menu.getByRole('link').all()) expect((await a.boundingBox())!.height).toBeGreaterThanOrEqual(44);

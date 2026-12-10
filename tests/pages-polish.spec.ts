@@ -372,7 +372,9 @@ test.describe('sources and methods', () => {
 		for (const href of await ex.locator('sup a').evaluateAll((as) => as.map((a) => a.getAttribute('href')))) expect(href).toMatch(/^\/sources#src-\d+$/);
 	});
 
-	test('the portfolio and the ranking link to the method (I-5)', async ({ page }) => {
+	test('the ranking links to the method (I-5)', async ({ page }) => {
+		// Without a database the ranking page shows only the "not set up" note.
+		test.skip(!process.env.TEST_DATABASE_URL, 'Set TEST_DATABASE_URL to a Postgres database to run the account specs.');
 		await page.goto('/ranking');
 		// Owned figures are wind and solar only, and the title says so (I4-3).
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Most wind and solar watts owned per €1,000 invested');
@@ -386,6 +388,9 @@ test.describe('sources and methods', () => {
 		await page.getByTestId('ranking-measure').getByTestId('methods-link').click();
 		await expect(page).toHaveURL(/\/sources#methods-lookthrough$/);
 		await expect(page.getByRole('heading', { name: 'Look-through and ranking' })).toBeInViewport();
+	});
+
+	test('the portfolio links to the method (I-5)', async ({ page }) => {
 		await page.goto('/portfolio');
 		await expect(async () => {
 			await page.getByRole('button', { name: 'Load demo portfolio' }).click({ timeout: 1000 });
