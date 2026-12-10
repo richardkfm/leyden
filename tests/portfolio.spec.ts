@@ -211,7 +211,7 @@ test('importing onto a list asks to replace or add, and can be undone', async ({
 test('broker CSV import: a garbage file changes nothing', async ({ page }) => {
 	await loadDemo(page);
 	await importInput(page).setInputFiles({ name: 'photo.csv', mimeType: 'text/csv', buffer: Buffer.from([0, 1, 2, 255, 254, 10, 104, 105]) });
-	await expect(page.getByTestId('import-msg')).toContainText('No rows with a name and an amount above zero were found. Nothing was changed.');
+	await expect(page.getByTestId('import-msg')).toHaveText('This does not look like a CSV file. Export your positions from your broker as CSV, not as Excel or PDF. Nothing was changed.');
 	await expect(rows(page)).toHaveCount(7);
 });
 

@@ -180,7 +180,7 @@ describe('parseBrokerCsv', () => {
 	])('imports nothing from a header with share counts or prices but no value column: %j', (csv) => {
 		const r = parseBrokerCsv(csv, companies);
 		expect(r.holdings).toEqual([]);
-		expect(r.noValueColumn).toBe(true);
+		expect(r.problem).toBe('noValueColumn');
 		expect(importSummary(r, '€1')).toBe(
 			'This file lists share counts or prices but no position values, so nothing was imported. Export your positions with their market value, or add a column named Value with the amount of each holding.'
 		);
@@ -366,6 +366,30 @@ describe('importSummary', () => {
 		expect(importSummary({ ...base, notPositive: 2, overCap: 1, skipped: 1 }, '€1,000,000,000')).toBe(
 			'No rows with a name and an amount above zero were found. Nothing was changed. Left out: 2 rows with an amount of zero or less, 1 row over the limit of €1,000,000,000 per holding, 1 line without a name and an amount.'
 		);
+	});
+});
+
+describe('files that hold no holdings at all', () => {
+	const read = (bytes: number[] | string) => parseBrokerCsv(typeof bytes === 'string' ? bytes : decodeFile(new Uint8Array(bytes)), companies);
+	it.each([
+		['an empty file', '', 'empty', 'The file is empty. Nothing was changed.'],
+		['blank lines only', '\r\n \n;;\n', 'empty', 'The file is empty. Nothing was changed.'],
+		['a header row only', 'Name;Wert\n', 'headerOnly', 'The file has a header row but no holdings. Nothing was changed.'],
+		['binary bytes', [0, 1, 2, 255, 254, 10, 104, 105], 'notCsv', 'This does not look like a CSV file. Export your positions from your broker as CSV, not as Excel or PDF. Nothing was changed.'],
+		['an Excel file', [0x50, 0x4b, 0x03, 0x04, 0x14, 0x00, 0x06, 0x00], 'notCsv', 'This does not look like a CSV file. Export your positions from your broker as CSV, not as Excel or PDF. Nothing was changed.']
+	] as const)('says so for %s', (_, input, problem, text) => {
+		const r = read(input as number[] | string);
+		expect(r.holdings).toEqual([]);
+		expect(r.problem).toBe(problem);
+		expect(importSummary(r, '€1')).toBe(text);
+	});
+	it('keeps the general message when rows were there but none could be used', () => {
+		const r = read('Name;Wert\nVestas;0\n');
+		expect(r.problem).toBeUndefined();
+		expect(importSummary(r, '€1')).toBe('No rows with a name and an amount above zero were found. Nothing was changed. Left out: 1 row with an amount of zero or less.');
+	});
+	it('reads a file with tabs and an old end-of-file mark as text', () => {
+		expect(read('VWS\t1500\r\n\x1a').holdings).toEqual([{ ticker: 'VWS', amount: 1500 }]);
 	});
 });
 
