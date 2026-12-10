@@ -121,7 +121,8 @@ test('currency switch converts amounts with the ECB rate', async ({ page }) => {
 	await expect(page.getByRole('button', { name: 'USD' })).toHaveAttribute('aria-pressed', 'true');
 	const usd = Math.round(DEMO_TOTAL_EUR * USD_PER_EUR).toLocaleString('en-US');
 	await expect(total(page)).toHaveText('$' + usd);
-	await expect(page.getByLabel('Amount in dollars for NextEra Energy')).toHaveValue(String(Math.round(2000 * USD_PER_EUR * 100) / 100));
+	const nee = Math.round(2000 * USD_PER_EUR * 100) / 100;
+	await expect(page.getByLabel('Amount in dollars for NextEra Energy')).toHaveValue(Number.isInteger(nee) ? String(nee) : nee.toFixed(2));
 	await expect(page.getByLabel('Amount, $')).toBeVisible();
 
 	await page.getByRole('button', { name: 'EUR' }).click();
