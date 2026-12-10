@@ -140,7 +140,10 @@ export function createPortfolioEdits(store: PortfolioStore, opts: { companies: (
 		},
 		removeAll() {
 			const n = list().length;
-			if (n) change(() => [], `Removed ${n === 1 ? 'your holding' : `all ${nHoldings(n)}`}.`);
+			if (!n) return;
+			change(() => [], `Removed ${n === 1 ? 'your holding' : `all ${nHoldings(n)}`}.`);
+			// A note about the demo or an earlier import no longer describes the list.
+			if (!pending) message = IMPORT_HINT;
 		},
 		/** Converts the list. A file waiting for a choice was read in the old currency, so it is dropped. */
 		setCurrency(c: Currency) {

@@ -55,6 +55,13 @@ describe('portfolio edits', () => {
 		one.edits.removeAll();
 		expect(one.edits.undo?.text).toBe('Removed your holding.');
 	});
+	it('drops the demo note once every holding is removed', async () => {
+		const { edits } = await setup();
+		edits.loadDemo();
+		expect(edits.message).toContain('Demo portfolio loaded');
+		edits.removeAll();
+		expect(edits.message).toBe(IMPORT_HINT);
+	});
 	it('offers no Undo once the list was changed in another tab, and keeps that change', async () => {
 		const { store, edits, elsewhere } = await setup([{ ticker: 'NEE', amount: 1000 }, { ticker: 'FLNC', amount: 2000 }]);
 		edits.remove(1);
