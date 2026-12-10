@@ -424,6 +424,15 @@ test.describe('accounts', () => {
 		expect(((await (await page.request.get('/api/portfolio')).json()) as { portfolio: unknown }).portfolio).toEqual(PORTFOLIO);
 	});
 
+	test('signed in, the demo portfolio is not offered, so it is never saved or ranked (U4-3)', async ({ page }) => {
+		await signIn(page);
+		await page.goto('/portfolio');
+		await expect(page.getByTestId('empty')).toHaveText('No holdings yet. Add one below or import a broker file.');
+		await expect(page.getByRole('button', { name: 'Load demo portfolio' })).toHaveCount(0);
+		await expect(page.getByTestId('lookthrough-empty')).not.toContainText('demo');
+		expect(await (await page.request.get('/api/portfolio')).json()).toEqual({ portfolio: null, updatedAt: null });
+	});
+
 	test('saving the browser portfolio from the account page takes a button that names the account', async ({ page }) => {
 		const { handle } = await signIn(page);
 		await page.evaluate((p) => localStorage.setItem('leyden-portfolio', JSON.stringify(p)), PORTFOLIO);

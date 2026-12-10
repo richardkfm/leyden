@@ -52,8 +52,10 @@
 		summary: string;
 		/** Under the summary, a one-line note when its figures are mock data. */
 		market: MarketInfo;
+		/** Offer the demo portfolio. Signed out only: in an account it would be saved, and ranked if public. */
+		demo: boolean;
 	}
-	let { rows, currency, companies, funds, edits, with2030, rate, summary, market }: Props = $props();
+	let { rows, currency, companies, funds, edits, with2030, rate, summary, market, demo }: Props = $props();
 
 	let rowMsg = $state<{ key: string; text: string } | null>(null);
 	let list: HTMLUListElement | undefined = $state();
@@ -135,8 +137,12 @@
 
 	{#if rows.length === 0}
 		<div class="empty hair" data-testid="empty">
-			<p>No holdings yet. Add one below, import a broker file or try the demo portfolio.</p>
-			<button type="button" class="btn" onclick={loadDemo}>Load demo portfolio</button>
+			{#if demo}
+				<p>No holdings yet. Add one below, import a broker file or try the demo portfolio.</p>
+				<button type="button" class="btn" onclick={loadDemo}>Load demo portfolio</button>
+			{:else}
+				<p>No holdings yet. Add one below or import a broker file.</p>
+			{/if}
 		</div>
 	{:else}
 		{#if summary}

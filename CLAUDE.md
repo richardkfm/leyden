@@ -137,7 +137,7 @@ src/
                           a fund's holdings (top 8, the rest folded) sit in the main column, and so do the
                           countries of a company without a price chart; splits by country only for
                           the figures its key figures show (groupMetrics)
-    /portfolio            the demo button sits in the holdings column; on phones that column comes first,
+    /portfolio            the demo button (signed out only) sits in the holdings column; on phones that column comes first,
                           led by a result line and, with mock data, a one-line note (`MockBanner short`)
 scripts/http.ts           fetch helpers that throw on HTTP errors
 static/                   favicon.svg, apple-touch-icon.png, og.png
