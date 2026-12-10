@@ -118,8 +118,9 @@ src/
     ranking.ts            public ranking from public accounts' saved portfolios
   lib/chart.ts            scales, ticks and SVG paths for the hand-written charts; one nice-number
                           routine (niceCeil, NICE_STEPS)
-  lib/format.ts           all display formatting: money, shares, power, capacity, dates; numbers and
-                          units are joined with a no-break space (NBSP)
+  lib/format.ts           all display formatting: money, shares, power, capacity, rates, other measures
+                          (measure: TW, billion), dates; numbers and units are joined with a no-break
+                          space (NBSP), negatives take the minus sign (U+2212)
   lib/sources.ts          sourceHref(n), sourceById, sourceNumber, the market data source's number
   lib/home-url.ts         the home page's ?country= and ?layer=, and the country picked before hydration
   lib/portfolio-edits.svelte.ts  every edit of the holdings list: add, edit, remove, broker import, Undo
@@ -272,7 +273,7 @@ page-title clamp (32–44 px) and 48 px for the one key figure (the masthead
 wordmark, 40–56 px, is the logo and sits outside the scale); weights 400 and
 600 only; serif for headings and key figures, sans for everything else; labels
 in sentence case. Shared `.btn`, `.seg`, `.chip`, `.field`, `.kicker`, `.lede`,
-`.meta` and `.fine` (footnote) classes live there too. The footer is dark
+`.meta`, `.fine` (footnote) and `.projection` (the one style of a projection label) classes live there too. The footer is dark
 (`--night`) and carries the site menu. The header nav lists pages only, on one row on phones; the home page
 links its own sections (#pace, #mix) under the lede.
 
