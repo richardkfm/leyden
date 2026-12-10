@@ -6,7 +6,7 @@
 	import BarList from './BarList.svelte';
 	import Donut from './Donut.svelte';
 	import SourceNote from './SourceNote.svelte';
-	import { C } from './palette.ts';
+	import { C, GROUP_COLORS } from './palette.ts';
 	import { resolve } from '$app/paths';
 
 	let { world, sources }: { world: Record<string, Datum>; sources: Source[] } = $props();
@@ -19,7 +19,7 @@
 		});
 
 	const MIX = { solar: 'Solar', wind: 'Wind', hydro: 'Hydro', other: 'Other' };
-	const MIX_COLORS: Record<string, string> = { solar: C.navy, hydro: C.blue, wind: C.teal, other: C.pale };
+	const MIX_COLORS: Record<string, string> = { solar: GROUP_COLORS.sol, hydro: C.blue, wind: GROUP_COLORS.win, other: C.pale };
 	const mix = $derived(pick('mix_', MIX).sort((a, b) => b.d.value - a.d.value));
 	const mixTotal = $derived(mix.reduce((s, m) => s + m.d.value, 0));
 	const mixYear = $derived(mix[0]?.d.year);
