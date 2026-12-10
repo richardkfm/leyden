@@ -258,6 +258,28 @@ test('gaps and amounts show only once the own targets add up to 100% (U4-2)', as
 	expect(await colour('.delta.over')).toBe(await colour('.delta.under'));
 });
 
+test('target steppers keep focus at 0% and 100%, and going back to starting values moves focus to the heading (U4-7)', async ({ page }) => {
+	const lower = page.getByRole('button', { name: 'Lower Grid target' });
+	const grid = page.getByTestId('target-grid').locator('.t');
+	await lower.focus();
+	for (let i = 0; i < 4; i++) await page.keyboard.press('Enter');
+	await expect(grid).toHaveText(/target\s*0%$/);
+	await expect(lower).toBeFocused();
+	await expect(lower).toHaveAttribute('aria-disabled', 'true');
+	await page.keyboard.press('Enter');
+	await expect(grid).toHaveText(/target\s*0%$/);
+	const raise = page.getByRole('button', { name: 'Raise Solar target' });
+	await raise.focus();
+	for (let i = 0; i < 16; i++) await page.keyboard.press('Enter');
+	await expect(page.getByTestId('target-sol').locator('.t')).toHaveText(/target\s*100%$/);
+	await expect(raise).toBeFocused();
+	await expect(raise).toHaveAttribute('aria-disabled', 'true');
+	await page.getByTestId('targets-reset').focus();
+	await page.keyboard.press('Enter');
+	await expect(page.getByTestId('target-sum')).toHaveText('Starting values, not a recommendation');
+	await expect(page.getByRole('heading', { name: 'Your mix by area' })).toBeFocused();
+});
+
 test('portfolio and targets survive a reload', async ({ page }) => {
 	await loadDemo(page);
 	await page.getByRole('button', { name: 'Remove Vestas' }).click();

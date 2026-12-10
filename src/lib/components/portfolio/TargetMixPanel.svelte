@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { GROUP_COLORS } from '#lib/components/palette.ts';
 	import { GROUP_LABELS, type Area } from '#lib/domain/areas.ts';
 	import type { Currency } from '#lib/domain/lookthrough.ts';
@@ -32,6 +33,21 @@
 		onreset: () => void;
 	} = $props();
 
+	let heading: HTMLHeadingElement | undefined = $state();
+
+	// At 0% and 100% the buttons stay enabled (aria-disabled) and do nothing, so keyboard focus stays on them.
+	function step(r: MixRow, dir: 1 | -1) {
+		if (dir < 0 ? r.targetPct <= 0 : r.targetPct >= 100) return;
+		onstep(r.area, dir);
+	}
+
+	// The reset button goes away with the own targets; focus moves to the heading rather than to the page.
+	async function reset() {
+		onreset();
+		await tick();
+		heading?.focus();
+	}
+
 	function delta(r: MixRow): string {
 		const now = 'Now ' + Math.round(r.currentPct) + '%';
 		if (!gaps) return now;
@@ -45,7 +61,7 @@
 
 <div class="panel" data-testid="targetmix">
 	<div class="head">
-		<h2 class="serif">{own ? 'Your mix against your own targets' : 'Your mix by area'}</h2>
+		<h2 class="serif" tabindex="-1" bind:this={heading}>{own ? 'Your mix against your own targets' : 'Your mix by area'}</h2>
 		{#if own}
 			<span class="sum" class:ok={sum === 100} data-testid="target-sum" role="status">
 				{sum === 100 ? 'Targets add up to 100%' : `Targets add up to ${sum}%. Adjust to 100%`}
@@ -65,7 +81,7 @@
 		<p class="meta strong" data-testid="targets-not-100">Set targets that add up to 100% to see how far your mix is from them.</p>
 	{/if}
 	{#if own}
-		<p><button type="button" class="btn" onclick={onreset} data-testid="targets-reset">Back to starting values</button></p>
+		<p><button type="button" class="btn" onclick={reset} data-testid="targets-reset">Back to starting values</button></p>
 	{/if}
 	{#if empty}
 		<p class="meta strong" data-testid="targetmix-empty">Add holdings in listed companies or funds to compare your mix with these targets.</p>
@@ -82,9 +98,9 @@
 				<div class="mark" style:left="{Math.min(100, r.targetPct)}%"></div>
 			</div>
 			<div class="step">
-				<button type="button" class="btn" aria-label="Lower {label} target" disabled={r.targetPct <= 0} onclick={() => onstep(r.area, -1)}>−</button>
+				<button type="button" class="btn" aria-label="Lower {label} target" aria-disabled={r.targetPct <= 0} onclick={() => step(r, -1)}>−</button>
 				<span class="t tnum"><span class="visually-hidden">{label} target </span>{r.targetPct}%</span>
-				<button type="button" class="btn" aria-label="Raise {label} target" disabled={r.targetPct >= 100} onclick={() => onstep(r.area, 1)}>+</button>
+				<button type="button" class="btn" aria-label="Raise {label} target" aria-disabled={r.targetPct >= 100} onclick={() => step(r, 1)}>+</button>
 			</div>
 		</div>
 	{/each}
