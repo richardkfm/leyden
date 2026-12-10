@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { Currency, LookThrough } from '#lib/domain/lookthrough.ts';
-	import { energy, money, nHoldings, power, share } from '#lib/format.ts';
+	import { dayRange, energy, money, nHoldings, power, share } from '#lib/format.ts';
 	import MockBanner from '#lib/components/MockBanner.svelte';
 	import Ref from '#lib/components/Ref.svelte';
 	import type { MarketInfo } from '#lib/market.ts';
@@ -52,10 +52,6 @@
 				of wind and solar capacity owned by the companies you hold: your slice of what they own, by your share of each (amount ÷ market
 				value). <a href="{resolve('/sources')}#methods-lookthrough" data-testid="methods-link">How look-through works</a>
 			</p>
-			<p class="meta" data-testid="amounts-as-entered">
-				Amounts count as you entered them and do not follow share prices: when a company's market value falls, the same amount
-				is a bigger stake, so your owned watts rise.
-			</p>
 			{#if lt.ownedConsolidatedW > 0}
 				<p class="meta" data-testid="owned-consolidated">
 					Of which {power(lt.ownedConsolidatedW)} from consolidated figures, which include partners' shares.
@@ -63,6 +59,16 @@
 			{/if}
 		</div>
 		<MockBanner {market} />
+		<p class="meta" data-testid="amounts-as-entered">
+			{#if lt.marketValueDates}
+				{@const d = lt.marketValueDates}
+				<span data-testid="market-value-dates"
+					>Market values {d.from === d.to ? 'as of' : 'from'} {dayRange(d.from, d.to)}{market.mock ? ', mock data' : ''}.</span
+				>
+			{/if}
+			Amounts count as you entered them and do not follow share prices: when a company's market value falls, the same amount is a
+			bigger stake, so your owned watts rise.
+		</p>
 		<div>
 			<p class="serif mid" data-testid="shipped-w">{power(lt.shippedWPerYear)} a year</p>
 			<p class="meta">

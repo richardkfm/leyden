@@ -389,7 +389,7 @@ on "not production"; `npm start` and the Docker image set `NODE_ENV=production`.
   Starts four servers: one on `PW_PORT` (default 4173) with `NODE_ENV=test` and
   `DATABASE_URL=$TEST_DATABASE_URL`, one on `PW_PORT + 1` without a database,
   one on `PW_PORT + 2` whose database is unreachable (closed port), and one on
-  `PW_PORT + 3` with the Alpha Vantage provider, without a key, reading `tests/fixtures/alphavantage-cache.json` (made-up figures, no calls).
+  `PW_PORT + 3` with the Alpha Vantage provider, without a key, reading a copy of `tests/fixtures/alphavantage-cache.json` whose fetch times are moved to today (made-up figures, no calls; GE Vernova's overview is meant to be too old).
   Without `TEST_DATABASE_URL` the account specs are skipped. A throwaway database:
   `docker run -d --rm --name leyden-test-db -p 55432:5432 -e POSTGRES_PASSWORD=leyden postgres:17-alpine`,
   then `TEST_DATABASE_URL=postgres://postgres:leyden@localhost:55432/postgres npx playwright test`.

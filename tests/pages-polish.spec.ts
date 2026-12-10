@@ -173,7 +173,7 @@ test.describe('number formats', () => {
 
 	test('market value says it is in US dollars next to a price in another currency (D-12)', async ({ page }) => {
 		await page.goto('/companies/VWS');
-		await expect(page.getByTestId('market-value')).toHaveText(/^Market value, USD\s*\$[\d,.]+\sbn$/);
+		await expect(page.getByTestId('market-value')).toHaveText(/^Market value, USD\s*\$[\d,.]+\sbn,\s*as of \d{1,2} \w+ \d{4}$/);
 	});
 
 	test('fund shares use one precision per list (D-11)', async ({ page }) => {

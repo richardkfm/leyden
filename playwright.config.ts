@@ -1,3 +1,6 @@
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 // PW_PORT moves the test servers if 4173 is taken. The main server gets TEST_DATABASE_URL (accounts
@@ -10,6 +13,26 @@ const NO_DB_URL = `http://localhost:${noDbPort}`;
 const DB_DOWN_URL = `http://localhost:${port + 2}`;
 // A fourth on PW_PORT + 3 uses the Alpha Vantage provider with a made-up cache and no API key, so it makes no calls.
 const AV_URL = `http://localhost:${port + 3}`;
+
+/**
+ * A copy of the Alpha Vantage fixture with its fetch times moved forward by whole days, so its `day` is today. Market
+ * values older than MARKET_VALUE_MAX_AGE_DAYS are not served, so the entries keep the age they were written with
+ * (one is meant to be too old) whatever day the tests run.
+ */
+function avCache(): string {
+	const cache = JSON.parse(readFileSync('tests/fixtures/alphavantage-cache.json', 'utf8'));
+	const DAY = 86_400_000;
+	const shift = Math.floor((Date.now() - Date.parse(cache.day)) / DAY) * DAY;
+	for (const kind of ['weekly', 'overview'])
+		for (const e of Object.values(cache[kind]) as { at: string }[]) e.at = new Date(Date.parse(e.at) + shift).toISOString();
+	cache.day = new Date(Date.parse(cache.day) + shift).toISOString().slice(0, 10);
+	const file = join(tmpdir(), `leyden-av-cache-${port}.json`);
+	// Workers load this config too: write whole files only, so the server never reads half of one.
+	const tmp = `${file}.${process.pid}.tmp`;
+	writeFileSync(tmp, JSON.stringify(cache));
+	renameSync(tmp, file);
+	return file;
+}
 
 export default defineConfig({
 	testDir: 'tests',
@@ -68,7 +91,7 @@ export default defineConfig({
 				// No key: the provider reads the cache only, as an instance without a key does.
 				ALPHAVANTAGE_API_KEY: '',
 				ALPHAVANTAGE_DAILY_CALLS: '0',
-				MARKET_CACHE_FILE: 'tests/fixtures/alphavantage-cache.json'
+				MARKET_CACHE_FILE: avCache()
 			}
 		}
 	],
