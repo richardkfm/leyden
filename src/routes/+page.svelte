@@ -11,7 +11,7 @@
 	import { METRIC_TEXT } from '#lib/domain/capacity.ts';
 	import { activeInCountry } from '#lib/domain/countrysplit.ts';
 	import { CAPACITY_METRICS } from '#lib/data.ts';
-	import { capacity } from '#lib/format.ts';
+	import { capacity, num } from '#lib/format.ts';
 	import { describeLens, domain, formatValue, legendEnds, LENSES, lensOf, mix, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
 	import { DEFAULT_LAYER, homeQuery, parseHomeQuery, preHydrationCountry } from '#lib/home-url.ts';
 	import { own } from '#lib/own.ts';
@@ -117,7 +117,7 @@
 		[...new Set(all.flatMap((c) => c.values[lensKey]?.sourceId ?? []))]
 			.flatMap((id) => sourceById(data.sources, id) ?? [])
 	);
-	const builtTw = $derived(data.world.built.value.toFixed(2));
+	const builtTw = $derived(num(data.world.built.value, 2));
 	const targetTw = $derived(data.world.target.value);
 	const targetYear = $derived(data.world.target.year);
 </script>

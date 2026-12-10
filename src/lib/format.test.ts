@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { axisMoney, capacity, count, day, dayRange, energy, money, moneyEntered, num, percents, power, share, signedPct, usdBn } from './format.ts';
+import { axisMoney, capacity, count, day, dayRange, energy, measure, money, moneyEntered, num, percents, power, rate, share, signedPct, tickDecimals, usdBn } from './format.ts';
 
 /** Expected strings are written with ordinary spaces; units are joined with a no-break space. */
 const sp = (s: string) => s.replace(/ /g, '\u00a0');
@@ -12,8 +12,23 @@ describe('format', () => {
 	});
 	it('signs percentages', () => {
 		expect(signedPct(12.34)).toBe('+12.3%');
-		expect(signedPct(-4)).toBe('-4.0%');
+		expect(signedPct(-4)).toBe('\u22124.0%');
 		expect(signedPct(-0.01)).toBe('0.0%');
+	});
+	it('formats rates and measures with a minus sign and a no-break space', () => {
+		expect(rate(0.168)).toBe('16.8%');
+		expect(rate(0.15)).toBe('15.0%');
+		expect(rate(-0.003)).toBe('\u22120.3%');
+		expect(measure(11.2, 'TW')).toBe(sp('11.2 TW'));
+		expect(measure(10.6349, 'TW', 2)).toBe(sp('10.63 TW'));
+		expect(measure(8.2e9 / 1e9, 'billion')).toBe(sp('8.2 billion'));
+		expect(measure(-1.25, 'TWh')).toBe(sp('\u22121.3 TWh'));
+		expect(measure(-0.04, 'TWh')).toBe(sp('0.0 TWh'));
+		expect(capacity(-0.25)).toBe(sp('\u2212250 MW'));
+	});
+	it('gives an axis one precision', () => {
+		expect(tickDecimals([0, 3, 6, 9, 12])).toBe(0);
+		expect(tickDecimals([0, 2.5, 5, 7.5])).toBe(1);
 	});
 	it('formats numbers and dates', () => {
 		expect(num(5155)).toBe('5,155');

@@ -60,7 +60,7 @@ test.describe('layers and panel', () => {
 	test('Demand legend runs from a negative to a positive end', async ({ page }) => {
 		await page.getByRole('button', { name: 'Demand' }).click();
 		const ends = page.getByTestId('legend').locator('.ends span');
-		await expect(ends.first()).toHaveText(/^≤ -\d+\.\d+% a year$/);
+		await expect(ends.first()).toHaveText(/^≤ −\d+\.\d+% a year$/);
 		await expect(ends.last()).toHaveText(/^≥ \+\d+\.\d+% a year$/);
 	});
 

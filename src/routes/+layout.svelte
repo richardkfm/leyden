@@ -6,6 +6,7 @@
 	import '../app.css';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { measure } from '#lib/format.ts';
 	import { LICENCE_URL, SOURCE_CODE_URL } from '#lib/site.ts';
 	import Wordmark from '#lib/components/Wordmark.svelte';
 
@@ -36,6 +37,10 @@
 
 <svelte:head>
 	<title>Leyden: who builds the power shift</title>
+	<meta
+		name="description"
+		content="Where the world builds renewable power, how far it is from {measure(data.target.value, data.target.unit)} by {data.target.year}, and who builds it."
+	/>
 	<meta property="og:type" content="website" />
 	<meta property="og:site_name" content="Leyden" />
 	<meta property="og:title" content="Leyden: who builds the power shift" />

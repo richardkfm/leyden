@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { metricSum, type Currency, type LookThrough } from '#lib/domain/lookthrough.ts';
-	import { dayRange, energy, money, nHoldings, power, share } from '#lib/format.ts';
+	import { dayRange, energy, measure, money, nHoldings, power, share } from '#lib/format.ts';
 	import MockBanner from '#lib/components/MockBanner.svelte';
 	import Ref from '#lib/components/Ref.svelte';
 	import type { MarketInfo } from '#lib/market.ts';
@@ -96,8 +96,8 @@
 					is not owned through listed shares.
 				</p>
 				<p class="meta" data-testid="benchmark-note">
-					{benchmark.targetTw} TW<Ref n={[benchmark.targetRef]} />
-					shared by {(benchmark.population / 1e9).toFixed(1)} billion people<Ref n={[benchmark.populationRef]} />
+					{measure(benchmark.targetTw, 'TW')}<Ref n={[benchmark.targetRef]} />
+					shared by {measure(benchmark.population / 1e9, 'billion')} people<Ref n={[benchmark.populationRef]} />
 					is about {power(benchmark.w)} each.
 				</p>
 			{:else}

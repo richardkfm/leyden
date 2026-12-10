@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Datum, Source } from '#lib/data.ts';
 	import { latestGrowth, requiredRate, verdict } from '#lib/domain/scenario.ts';
+	import { measure, rate } from '#lib/format.ts';
 	import ScenarioChart from './ScenarioChart.svelte';
 	import SourceNote from './SourceNote.svelte';
 	import { C } from './palette.ts';
@@ -15,11 +16,12 @@
 	let touched = $state(false);
 	const shown = $derived(touched ? pct : Math.round(lastGrowth * 1000) / 10);
 	const v = $derived(verdict(base, shown / 100, target));
-	const tw = (x: number) => x.toFixed(1) + ' ' + target.unit;
+	const tw = (x: number) => measure(x, target.unit);
+	const shownRate = $derived(rate(shown / 100));
 	const sentence = $derived(
 		v.onTrack
-			? `At ${shown.toFixed(1)}% a year the world reaches ${target.value} ${target.unit} in ${v.yearReached}.`
-			: `At ${shown.toFixed(1)}% a year the world has ${tw(v.atTargetYear)} in ${target.year}, ${tw(v.shortfall)} short. ` +
+			? `At ${shownRate} a year the world reaches ${tw(target.value)} in ${v.yearReached}.`
+			: `At ${shownRate} a year the world has ${tw(v.atTargetYear)} in ${target.year}, ${tw(v.shortfall)} short. ` +
 					(v.yearReached === null ? 'The target is never reached.' : `The target is reached in ${v.yearReached}.`)
 	);
 </script>
@@ -28,8 +30,8 @@
 	<div class="copy">
 		<p class="kicker">Scenario</p>
 		<h2 id="pace-title" class="serif">How fast does capacity have to grow?</h2>
-		<p class="lede">Capacity grew {(lastGrowth * 100).toFixed(1)}% in {base.year}. <span class="js-only">Move the slider to test other rates.</span></p>
-		<label for="rate" class="rate-label js-only">Annual growth, {base.year + 1}–{target.year}: <span class="serif big" data-testid="rate-value">{shown.toFixed(1)}%</span></label>
+		<p class="lede">Capacity grew {rate(lastGrowth)} in {base.year}. <span class="js-only">Move the slider to test other rates.</span></p>
+		<label for="rate" class="rate-label js-only">Annual growth, {base.year + 1}–{target.year}: <span class="serif big" data-testid="rate-value">{shownRate}</span></label>
 		<input
 			id="rate"
 			class="js-only"
@@ -38,7 +40,7 @@
 			max="30"
 			step="0.1"
 			value={shown}
-			aria-valuetext="{shown.toFixed(1)}% a year"
+			aria-valuetext="{shownRate} a year"
 			oninput={(e) => {
 				pct = Number(e.currentTarget.value);
 				touched = true;
@@ -48,7 +50,7 @@
 			<p class="kicker" style:color={v.onTrack ? C.up : C.rust}>{v.onTrack ? 'On track' : 'Off track'}</p>
 			<p class="serif">{sentence}</p>
 		</div>
-		<p class="meta">Needed: {(required * 100).toFixed(1)}% a year from {base.year} to reach {target.value} {target.unit} in {target.year}.</p>
+		<p class="meta">Needed: {rate(required)} a year from {base.year} to reach {tw(target.value)} in {target.year}.</p>
 		<SourceNote {sources} ids={[...history.map((h) => h.sourceId), target.sourceId]} />
 	</div>
 	<div class="chart">

@@ -15,7 +15,7 @@ describe('MixSection', () => {
 	it('takes the unit of the race figures from the data', () => {
 		const world = { demand_growth: d(500, 'PJ'), clean_growth: d(800, 'PJ') };
 		const { body } = render(MixSection, { props: { world, sources: [src] } });
-		expect(body).toContain('300.0 PJ to spare');
+		expect(body).toContain('300.0\u00a0PJ to spare');
 		expect(body).not.toContain('TWh');
 	});
 });

@@ -13,7 +13,7 @@
 	import { basisAmounts, basisTags, builtMetric, companyBases, METRIC_TEXT } from '#lib/domain/capacity.ts';
 	import { fundLookedThrough } from '#lib/domain/lookthrough.ts';
 	import { CAPACITY_METRICS } from '#lib/data.ts';
-	import { capacity, day, num, percents, usdBn } from '#lib/format.ts';
+	import { capacity, day, measure, percents, usdBn } from '#lib/format.ts';
 	import { MARKET_VALUE_MAX_AGE_DAYS } from '#lib/market.ts';
 
 	let { data } = $props();
@@ -105,8 +105,8 @@
 			title: s.plan.kind === 'production' ? 'Production plan' : 'Build-out plan',
 			note: s.plan.kind === 'production' ? 'Stated yearly output goal against current yearly output.' : 'Stated capacity goal against capacity delivered so far.',
 			rows: [
-				{ label: s.plan.kind === 'production' ? 'Goal, GW a year' : 'Goal, GW', value: s.plan.goalGw, text: num(s.plan.goalGw) + ' GW', color: C.pale },
-				{ label: s.plan.kind === 'production' ? 'Current, GW a year' : 'Delivered, GW', value: s.plan.doneGw, text: num(s.plan.doneGw) + ' GW', color: C.navy }
+				{ label: s.plan.kind === 'production' ? 'Goal, GW a year' : 'Goal, GW', value: s.plan.goalGw, text: measure(s.plan.goalGw, 'GW', 0), color: C.pale },
+				{ label: s.plan.kind === 'production' ? 'Current, GW a year' : 'Delivered, GW', value: s.plan.doneGw, text: measure(s.plan.doneGw, 'GW', 0), color: C.navy }
 			]
 		}
 	);

@@ -52,10 +52,10 @@ test.describe('home page sections', () => {
 		await expect(async () => {
 			await page.getByRole('group', { name: /Scenario chart/ }).focus();
 			await page.keyboard.press('ArrowLeft');
-			await expect(readout).toContainText(/^2024: built \d\.\d\d TW$/, { timeout: 500 });
+			await expect(readout).toContainText(/^2024: built \d\.\d\d\sTW$/, { timeout: 500 });
 		}).toPass();
 		await page.keyboard.press('End');
-		await expect(readout).toContainText(/^2030: your scenario .* path to target 11\.20 TW$/);
+		await expect(readout).toContainText(/^2030: your scenario .* path to target 11\.20\sTW$/);
 	});
 
 	test('supply and demand charts render with sources', async ({ page }) => {

@@ -271,7 +271,7 @@ test.describe('chart readouts on touch', () => {
 test('the scenario axis ends just above the target', async ({ page }) => {
 	await page.goto('/#pace');
 	const ticks = await page.getByTestId('scenario-chart').locator('text.tick').allTextContents();
-	expect(ticks.filter((t) => t.endsWith('TW'))).toEqual(['0 TW', '3 TW', '6 TW', '9 TW', '12 TW']);
+	expect(ticks.filter((t) => t.endsWith('TW'))).toEqual(['0\u00a0TW', '3\u00a0TW', '6\u00a0TW', '9\u00a0TW', '12\u00a0TW']);
 });
 
 test('price axis labels fit in the chart and carry no needless decimals', async ({ page }) => {

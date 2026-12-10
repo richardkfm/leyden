@@ -3,7 +3,7 @@
 	import Ref from '#lib/components/Ref.svelte';
 	import { marketSourceNumber, sourceNumber } from '#lib/sources.ts';
 	import { STARTING_TARGETS } from '#lib/domain/targetmix.ts';
-	import { capacity, num, power } from '#lib/format.ts';
+	import { capacity, measure, num, power } from '#lib/format.ts';
 	import { formatValue, LOG_FLOOR } from '#lib/domain/lenses.ts';
 
 	let { data } = $props();
@@ -137,8 +137,8 @@
 							€1,000 is higher for companies whose shares are cheap compared with what they own, for example because they
 							carry more debt or their price has fallen: it measures capacity per euro, not value for money.
 							<strong>The per-person benchmark</strong> also uses owned wind and solar:
-							the {num(ex.perPerson.targetTw, 1)} TW target<Ref n={[ex.perPerson.targetN]} /> shared among
-							{num(ex.perPerson.population / 1e9, 1)} billion people<Ref n={[ex.perPerson.populationN]} /> is about
+							the {measure(ex.perPerson.targetTw, 'TW')} target<Ref n={[ex.perPerson.targetN]} /> shared among
+							{measure(ex.perPerson.population / 1e9, 'billion')} people<Ref n={[ex.perPerson.populationN]} /> is about
 							{power(ex.perPerson.w)} each. The target and the benchmark count all renewables, hydro, geothermal and
 							bioenergy included, so they are wider than the wind and solar they are compared with.
 						</p>

@@ -1,4 +1,4 @@
-import { capacity, fixed, NBSP, signedPct } from '../format.ts';
+import { capacity, fixed, measure, NBSP, signedPct } from '../format.ts';
 
 export type LensKey = 'built' | 'added' | 'planned' | 'batteries' | 'demand' | 'gap';
 export type Rgb = [number, number, number];
@@ -58,16 +58,25 @@ export function domain(values: number[], log: boolean): [number, number] {
 	return [q(0.02), q(0.98)];
 }
 
-export function formatValue(v: number, unit: Lens['unit']): string {
+/** Decimals for a GW figure of this size: whole GW from 100, one decimal from 10, else two. */
+const gwDigits = (a: number) => (a >= 99.95 ? 0 : a >= 9.995 ? 1 : 2);
+
+/** A value of a lens with its unit; `digits` fixes the GW precision (see formatValues). */
+export function formatValue(v: number, unit: Lens['unit'], digits?: number): string {
 	if (unit === 'GW') {
 		const a = Math.abs(v);
 		// Below 1 GW in MW, as everywhere else on the site.
 		if (a < 0.9995) return v === 0 ? '0' + NBSP + 'GW' : capacity(v);
-		const n = a >= 100 ? Math.round(v).toLocaleString('en-US') : a >= 10 ? fixed(v, 1) : fixed(v, 2);
-		return n + NBSP + 'GW';
+		return measure(v, 'GW', digits ?? gwDigits(a));
 	}
 	if (unit === '% a year') return signedPct(v, Math.abs(v) < 0.1 ? 2 : 1) + ' a year';
 	return fixed(v, 0) + '%';
+}
+
+/** The values of one list (bars, slices) with one precision, chosen from the largest: "440 GW", "46 GW", not "46.0 GW". */
+export function formatValues(vs: number[], unit: Lens['unit']): string[] {
+	const digits = gwDigits(Math.max(0, ...vs.map(Math.abs)));
+	return vs.map((v) => formatValue(v, unit, digits));
 }
 
 export function describeLens(l: Lens, year: number | undefined): string {
