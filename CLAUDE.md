@@ -230,8 +230,9 @@ Rules that hold the design together:
 - **Target mix:** five areas (solar, wind, batteries and storage, grid, builders
   and owners). Targets are null until the user sets them; until then equal 20%
   `STARTING_TARGETS` show, labelled "Starting values, not a recommendation", with
-  no gap or euro amounts. With the user's own targets it shows current share
-  against target and the euro amount by area (never by stock) to match. A fund's
+  no gap or euro amounts. With the user's own targets that add up to 100%
+  (`showsGaps`) it shows current share against target and the euro amount by
+  area (never by stock) to match; until they add up, only the current shares. A fund's
   weight outside the holdings Leyden lists has no area: it shows as "Not classified
   by area" and is left out of the shares (`unclassified` in `lookThrough`).
 - **Ranking:** owned watts per EUR 1,000 of the whole portfolio entered, so

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareMix, shownTargets, STARTING_TARGETS, stepTarget, targetSum } from './targetmix.ts';
+import { compareMix, shownTargets, showsGaps, STARTING_TARGETS, stepTarget, targetSum } from './targetmix.ts';
 
 const DEFAULT_TARGETS = { sol: 25, win: 20, sto: 20, grid: 15, own: 20 };
 
@@ -21,6 +21,16 @@ describe('starting values', () => {
 	it('become the user\'s own with the first step', () => {
 		expect(stepTarget(null, 'sol', 1)).toEqual({ ...STARTING_TARGETS, sol: 25 });
 		expect(STARTING_TARGETS.sol).toBe(20);
+	});
+});
+
+describe('showsGaps (U4-2)', () => {
+	it("only against targets of the user's own that add up to 100%", () => {
+		expect(showsGaps(null)).toBe(false);
+		expect(showsGaps(DEFAULT_TARGETS)).toBe(true);
+		// One step from the starting values: the user's own, but 105%.
+		expect(showsGaps(stepTarget(null, 'sol', 1))).toBe(false);
+		expect(showsGaps({ ...DEFAULT_TARGETS, sol: 20 })).toBe(false);
 	});
 });
 

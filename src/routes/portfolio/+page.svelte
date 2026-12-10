@@ -13,7 +13,7 @@
 	import { HORIZON_LABELS, HORIZON_SHORT, horizon, type Horizon } from '#lib/domain/horizon.ts';
 	import type { Area } from '#lib/domain/areas.ts';
 	import { holdingLine, lookThrough, OTHER, perPersonW } from '#lib/domain/lookthrough.ts';
-	import { compareMix, shownTargets, stepTarget, targetSum } from '#lib/domain/targetmix.ts';
+	import { compareMix, shownTargets, showsGaps, stepTarget, targetSum } from '#lib/domain/targetmix.ts';
 	import { power, share } from '#lib/format.ts';
 	import { own } from '#lib/own.ts';
 	import { createPortfolioEdits } from '#lib/portfolio-edits.svelte.ts';
@@ -172,6 +172,7 @@
 					empty={lt.transition === 0}
 					unclassified={lt.transition > 0 ? lt.unclassified / lt.transition : 0}
 					own={p.targets !== null}
+					gaps={showsGaps(p.targets)}
 					onstep={(a: Area, d) => store.update((x) => ({ ...x, targets: stepTarget(x.targets, a, d) }))}
 					onreset={() => store.update((x) => ({ ...x, targets: null }))}
 				/>

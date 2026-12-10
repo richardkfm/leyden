@@ -242,6 +242,19 @@ test('target steppers move in steps of 5 and check the sum', async ({ page }) =>
 	await expect(page.getByTestId('target-grid')).not.toContainText('below');
 });
 
+test('gaps and amounts show only once the own targets add up to 100% (U4-2)', async ({ page }) => {
+	await loadDemo(page);
+	const mix = page.getByTestId('targetmix');
+	await page.getByRole('button', { name: 'Raise Solar target' }).click();
+	await expect(page.getByTestId('target-sum')).toHaveText('Targets add up to 105%. Adjust to 100%');
+	await expect(page.getByTestId('targets-not-100')).toHaveText('Set targets that add up to 100% to see how far your mix is from them.');
+	await expect(page.getByTestId('target-win').locator('.delta')).toHaveText(/^Now \d+%$/);
+	await expect(mix).not.toContainText(/percentage points|above your own target|below your own target|€/);
+	await page.getByRole('button', { name: 'Lower Wind target' }).click();
+	await expect(page.getByTestId('targets-not-100')).toHaveCount(0);
+	await expect(mix).toContainText(/(above|below) your own target/);
+});
+
 test('portfolio and targets survive a reload', async ({ page }) => {
 	await loadDemo(page);
 	await page.getByRole('button', { name: 'Remove Vestas' }).click();

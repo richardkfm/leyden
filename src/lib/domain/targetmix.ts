@@ -34,6 +34,14 @@ export function targetSum(targets: Record<Area, number>): number {
 }
 
 /**
+ * Gaps and amounts to match are shown only against the user's own targets, and only when they add up to 100%: against
+ * the starting values they would read as advice, and targets that do not add up cannot all be met.
+ */
+export function showsGaps(targets: Record<Area, number> | null): boolean {
+	return targets !== null && targetSum(targets) === 100;
+}
+
+/**
  * Moves one target a step up or down, to the next multiple of the step, within 0..100. Starting from no targets of
  * the user's own, the step applies to the starting values, which then become the user's own.
  */

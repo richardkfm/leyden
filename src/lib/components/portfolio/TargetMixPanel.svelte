@@ -12,6 +12,7 @@
 		empty = false,
 		unclassified = 0,
 		own,
+		gaps,
 		onstep,
 		onreset
 	}: {
@@ -24,15 +25,16 @@
 		unclassified?: number;
 		/** True when the user has set targets of their own; until then the targets are neutral starting values. */
 		own: boolean;
+		/** True when the gaps to the targets and the amounts to match are shown (targetmix.showsGaps). */
+		gaps: boolean;
 		onstep: (area: Area, dir: 1 | -1) => void;
 		/** Goes back to the starting values. */
 		onreset: () => void;
 	} = $props();
 
-	// No gap or amount against starting values: they are not the user's choice, so a gap would read as advice.
 	function delta(r: MixRow): string {
 		const now = 'Now ' + Math.round(r.currentPct) + '%';
-		if (!own) return now;
+		if (!gaps) return now;
 		if (r.status === 'on') return now + ' · on your target';
 		const pts = Math.round(Math.abs(r.deltaPts)) + ' percentage points';
 		return r.status === 'over'
@@ -59,6 +61,9 @@
 			<strong class="strong" data-testid="by-area">by area, not by stock</strong>.{/if} This counts only the part of your portfolio in
 		companies and funds on Leyden's list.
 	</p>
+	{#if own && !gaps && !empty}
+		<p class="meta strong" data-testid="targets-not-100">Set targets that add up to 100% to see how far your mix is from them.</p>
+	{/if}
 	{#if own}
 		<p><button type="button" class="btn" onclick={onreset} data-testid="targets-reset">Back to starting values</button></p>
 	{/if}
@@ -70,7 +75,7 @@
 		<div class="row" data-testid="target-{r.area}">
 			<div class="name">
 				<p class="label">{label}</p>
-				{#if !empty}<p class={['delta', own && r.status]}>{delta(r)}</p>{/if}
+				{#if !empty}<p class={['delta', gaps && r.status]}>{delta(r)}</p>{/if}
 			</div>
 			<div class="track" aria-hidden="true">
 				<div class="fill" style:width="{Math.min(100, r.currentPct)}%" style:background={GROUP_COLORS[r.area]}></div>
