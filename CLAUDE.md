@@ -206,7 +206,9 @@ Rules that hold the design together:
 - **Look-through watts:** stake = amount / company market value. Two headline
   figures, never added: owned W = stake x owned capacity (owners), and W shipped
   a year = stake x yearly shipments (makers); likewise pipeline and battery
-  storage, each shown on its own. Each holding shows what it adds or why it adds
+  storage, each shown on its own; a pipeline or storage sum whose holdings with a
+  figure all lack a market value is "No data", not 0, and a partial one says how
+  many holdings it comes from (`metricSum`). Each holding shows what it adds or why it adds
   0 W. Figures count as reported, in owned W, the benchmark, the ranking and the
   regions; a figure whose report states a basis carries its tag on holding lines
   and company pages (consolidated, which includes partners' shares and is

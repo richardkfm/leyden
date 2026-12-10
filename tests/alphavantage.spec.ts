@@ -123,6 +123,18 @@ test("portfolio: a fund without market data keeps its issuer's area mix and regi
 	await expect(page.getByTestId('region-unsplit')).not.toContainText('100%');
 });
 
+test('portfolio: a pipeline or storage sum without any market value is "No data", and a partial one says how many it comes from (I4-5)', async ({ page }) => {
+	await page.goto(AV + '/portfolio');
+	const file = { name: 'b.csv', mimeType: 'text/csv', buffer: Buffer.from('Ticker;Amount\nFLNC;1000\nFSLR;1000\nNEE;1000\n') };
+	await page.getByLabel(/Import a broker CSV/).setInputFiles(file);
+	await expect(page.getByTestId('storage-wh')).toHaveText('No data');
+	await expect(page.getByTestId('storage-note')).toHaveText('1 holding with a storage figure has no market value.');
+	await expect(page.getByTestId('pipeline-w')).not.toHaveText('No data');
+	await expect(page.getByTestId('pipeline-note')).toHaveText('From 1 of 2 holdings with a pipeline figure; the rest have no market value.');
+	await page.getByRole('button', { name: /Remove NextEra/ }).click();
+	await expect(page.getByTestId('pipeline-note')).toHaveCount(0);
+});
+
 test('portfolio: owned watts from consolidated figures are named under the headline and tagged on the line', async ({ page }) => {
 	await page.goto(AV + '/portfolio');
 	const file = { name: 'b.csv', mimeType: 'text/csv', buffer: Buffer.from('Ticker;Amount\nBEP;1000\nFSLR;1000\n') };

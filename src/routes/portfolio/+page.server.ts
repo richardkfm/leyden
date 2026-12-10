@@ -34,7 +34,8 @@ export async function load() {
 		regionShares: shares,
 		// Bases of the sourced figures, so holding lines can tag them; mock figures have none.
 		basis: marketInfo.capacityMock ? {} : figureBases(capacity),
-		// So a fund's area mix and regions show without market data for the fund.
+		// So a fund's area mix and regions show without market data for the fund, and an unknown pipeline or storage sum
+		// does not read as zero.
 		sourced: sourcedFigures,
 		regionRefs,
 		fx,

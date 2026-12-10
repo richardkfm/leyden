@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import type { Currency, LookThrough } from '#lib/domain/lookthrough.ts';
+	import { metricSum, type Currency, type LookThrough } from '#lib/domain/lookthrough.ts';
 	import { dayRange, energy, money, nHoldings, power, share } from '#lib/format.ts';
 	import MockBanner from '#lib/components/MockBanner.svelte';
 	import Ref from '#lib/components/Ref.svelte';
@@ -23,6 +23,9 @@
 		market,
 		empty = false
 	}: { lt: LookThrough; currency: Currency; benchmark: Benchmark | null; market: MarketInfo; empty?: boolean } = $props();
+
+	const pipeline = $derived(metricSum(lt.cover.pipeline, 'a pipeline figure'));
+	const storage = $derived(metricSum(lt.cover.storage, 'a storage figure'));
 
 	// Owned capacity only: makers' yearly shipments are a flow, not a share of what stands.
 	const ofBenchmark = $derived(benchmark ? lt.ownedW / benchmark.w : 0);
@@ -108,8 +111,16 @@
 			</ul>
 		{/if}
 		<div class="grid hair">
-			<div><p class="serif mid" data-testid="pipeline-w">{power(lt.pipelineW)}</p><p class="meta">in their project pipelines or order backlogs</p></div>
-			<div><p class="serif mid" data-testid="storage-wh">{energy(lt.storageWhPerYear)}</p><p class="meta">of battery storage a year</p></div>
+			<div>
+				<p class="serif mid" data-testid="pipeline-w">{pipeline.noData ? 'No data' : power(lt.pipelineW)}</p>
+				<p class="meta">in their project pipelines or order backlogs</p>
+				{#if pipeline.note}<p class="meta warn" data-testid="pipeline-note">{pipeline.note}</p>{/if}
+			</div>
+			<div>
+				<p class="serif mid" data-testid="storage-wh">{storage.noData ? 'No data' : energy(lt.storageWhPerYear)}</p>
+				<p class="meta">of battery storage a year</p>
+				{#if storage.note}<p class="meta warn" data-testid="storage-note">{storage.note}</p>{/if}
+			</div>
 			<div><p class="serif mid" data-testid="transition-share">{lt.total ? share(lt.transition / lt.total) : '0%'}</p><p class="meta">of your money is in the transition</p></div>
 			<div><p class="serif mid" data-testid="total">{money(lt.total, currency, true)}</p><p class="meta">total entered</p></div>
 		</div>

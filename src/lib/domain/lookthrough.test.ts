@@ -6,7 +6,7 @@ import { regionOf } from './areas.ts';
 import { fundLookThrough } from './capacity.ts';
 import { horizon } from './horizon.ts';
 import { compareMix, STARTING_TARGETS } from './targetmix.ts';
-import { convert, fundLookedThrough, holdingLine, lookThrough, perPersonW } from './lookthrough.ts';
+import { convert, fundLookedThrough, holdingLine, lookThrough, metricSum, perPersonW } from './lookthrough.ts';
 
 const perEur = { EUR: 1, USD: 1.25 };
 // format.ts joins numbers and units with a no-break space.
@@ -275,7 +275,7 @@ describe('area mix of funds (B4-1)', () => {
 		expect(rows.some((x) => x.status === 'over')).toBe(true);
 	});
 	it("uses the issuer's mix and regions without a snapshot of the fund, still adding no watts", () => {
-		const r = lookThrough([{ ticker: 'ICLN', amount: 10_000 }], 'EUR', all, {}, perEur, { sourced: { ICLN: { fund: icln } } });
+		const r = lookThrough([{ ticker: 'ICLN', amount: 10_000 }], 'EUR', all, {}, perEur, { sourced: { ICLN: { fund: icln, pipelineGw: null, storageGwhPerYear: null } } });
 		const priced = lookThrough([{ ticker: 'ICLN', amount: 10_000 }], 'EUR', all, { ICLN: snap('ICLN', { fund: icln }) }, perEur);
 		expect(r.byArea).toEqual(priced.byArea);
 		expect(r.regions).toEqual(priced.regions);
@@ -290,6 +290,31 @@ describe('area mix of funds (B4-1)', () => {
 	});
 	it('a mix that covers the whole fund leaves nothing unclassified', () => {
 		expect(lookThrough([{ ticker: 'F', amount: 1000 }], 'EUR', companies, snaps, perEur).unclassified).toBeCloseTo(0);
+	});
+});
+
+describe('pipeline and storage sums: unknown is not zero (I4-5)', () => {
+	const S = co('S', 'sto', ['840']);
+	const cos = { ...companies, S, T: co('T', 'sto', ['840']) };
+	it('counts holdings with a figure and those of them that add to it, directly and through funds', () => {
+		const s = { ...snaps, S: snap('S', { builtGw: 0, pipelineGw: 0, storageGwhPerYear: 5 }), T: snap('T', { marketCapUsdBn: null, pipelineGw: 0, storageGwhPerYear: 3 }) };
+		const r = lookThrough([{ ticker: 'S', amount: 100 }, { ticker: 'T', amount: 100 }, { ticker: 'A', amount: 100 }, { ticker: 'F', amount: 100 }, { ticker: 'OTHER', amount: 100 }], 'EUR', cos, s, perEur);
+		expect(r.cover.storage).toEqual({ holdings: 2, valued: 1 });
+		// A directly and through F.
+		expect(r.cover.pipeline).toEqual({ holdings: 2, valued: 2 });
+	});
+	it("uses the sourced figure of a holding the provider has no data for, so its storage is not read as none", () => {
+		const r = lookThrough([{ ticker: 'S', amount: 100 }], 'EUR', cos, {}, perEur, { sourced: { S: { fund: null, pipelineGw: 0, storageGwhPerYear: 121 } } });
+		expect(r.storageWhPerYear).toBe(0);
+		expect(r.cover.storage).toEqual({ holdings: 1, valued: 0 });
+		expect(r.cover.pipeline).toEqual({ holdings: 0, valued: 0 });
+	});
+	it('says "No data" when none adds, how many it comes from when some do, and nothing when all do or none has a figure', () => {
+		expect(metricSum({ holdings: 3, valued: 0 }, 'a storage figure')).toEqual({ noData: true, note: '3 holdings with a storage figure have no market value.' });
+		expect(metricSum({ holdings: 1, valued: 0 }, 'a storage figure').note).toBe('1 holding with a storage figure has no market value.');
+		expect(metricSum({ holdings: 3, valued: 1 }, 'a pipeline figure')).toEqual({ noData: false, note: 'From 1 of 3 holdings with a pipeline figure; the rest have no market value.' });
+		expect(metricSum({ holdings: 2, valued: 2 }, 'a storage figure')).toEqual({ noData: false, note: null });
+		expect(metricSum({ holdings: 0, valued: 0 }, 'a storage figure')).toEqual({ noData: false, note: null });
 	});
 });
 

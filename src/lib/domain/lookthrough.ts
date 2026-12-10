@@ -6,7 +6,7 @@ import { own } from '../own.ts';
 import { AREAS, REGIONS, type Area } from './areas.ts';
 import { basisAmounts, basisTags, builtKind, type Bases, type BasisAmounts, type MetricAmounts } from './capacity.ts';
 import { horizon, type Horizon } from './horizon.ts';
-import { energy, power } from '../format.ts';
+import { energy, nHoldings, power } from '../format.ts';
 
 export type Currency = 'EUR' | 'USD';
 
@@ -102,6 +102,11 @@ export interface LookThrough extends Contribution {
 	marketValueDates: { from: string; to: string } | null;
 	/** Owned watts per 1,000 euros of the whole portfolio: the ranking measure. Makers' shipments do not count. */
 	wattsPer1000Eur: number;
+	/**
+	 * For the pipeline and storage sums: holdings with a figure for each, and how many of them have a market value and
+	 * add to it. None added while some have a figure means the sum is unknown, not zero (metricSum).
+	 */
+	cover: { pipeline: MetricCover; storage: MetricCover };
 	/** Each fund held, once, with the share of its weight that is looked through (0..1). */
 	funds: { ticker: string; coverage: number }[];
 	/** One entry per holding, in the order given. */
@@ -111,6 +116,15 @@ export interface LookThrough extends Contribution {
 	 * `uncovered` are on exchanges the provider does not cover at all (named in `exchanges`); the rest may get one later.
 	 */
 	noMarketValue: { count: number; amount: number; uncovered: { count: number; amount: number; exchanges: string[] } };
+}
+
+/** Figures from data/ for a listing the provider has no snapshot for (real providers). */
+export type SourcedFigures = Pick<CompanySnapshot, 'fund' | 'pipelineGw' | 'storageGwhPerYear'>;
+
+/** Holdings with a figure above 0 for a metric (directly or through a fund), and how many of them add to it. */
+export interface MetricCover {
+	holdings: number;
+	valued: number;
 }
 
 export interface LookThroughOptions {
@@ -128,9 +142,10 @@ export interface LookThroughOptions {
 	basis?: Record<string, Bases>;
 	/**
 	 * Sourced figures from data/ by ticker (real providers), for listings the provider has no snapshot for: a fund's area
-	 * mix and regions come from its issuer's files and need no price.
+	 * mix and regions come from its issuer's files and need no price, and a holding's pipeline and storage figures tell
+	 * an unknown sum from a zero one (`cover`).
 	 */
-	sourced?: Record<string, Pick<CompanySnapshot, 'fund'>>;
+	sourced?: Record<string, SourcedFigures>;
 }
 
 /** True when a snapshot gives a market value, so a stake in the company can be computed. */
@@ -203,6 +218,7 @@ export function lookThrough(
 		ownedConsolidatedW: 0,
 		marketValueDates: null,
 		wattsPer1000Eur: 0,
+		cover: { pipeline: { holdings: 0, valued: 0 }, storage: { holdings: 0, valued: 0 } },
 		funds: [],
 		perHolding: [],
 		noMarketValue: { count: 0, amount: 0, uncovered: { count: 0, amount: 0, exchanges: [] } }
@@ -210,6 +226,8 @@ export function lookThrough(
 	const regionAmt = zeros(REGIONS);
 	let unsplitAmt = 0;
 	const uncovered = new Set(opts.uncovered ?? []);
+	const sourced = opts.sourced ?? {};
+	const figures = (t: string): SourcedFigures | undefined => own(snaps, t) ?? own(sourced, t);
 	const bases = opts.basis ?? {};
 	const valued = (s: CompanySnapshot) => {
 		const d = s.marketValueAsOf;
@@ -236,7 +254,7 @@ export function lookThrough(
 		let reason: ZeroReason | null = null;
 		if (c.group === 'fund') {
 			// The mix and regions need only the issuer's files; the watts need the provider's data for the fund.
-			const fund = s?.fund ?? own(opts.sourced ?? {}, h.ticker)?.fund ?? null;
+			const fund = s?.fund ?? own(sourced, h.ticker)?.fund ?? null;
 			let classified = 0, assigned = 0;
 			if (fund) {
 				for (const a of AREAS) {
@@ -288,6 +306,13 @@ export function lookThrough(
 			u.amount += amount;
 			if (!u.exchanges.includes(c.exchange)) u.exchanges.push(c.exchange);
 		}
+		const parts = c.group === 'fund' ? (figures(h.ticker)?.fund?.holdings.map((x) => x.ticker) ?? []) : [c.ticker];
+		const has = (k: 'pipelineGw' | 'storageGwhPerYear') => parts.some((t) => (figures(t)?.[k] ?? 0) > 0);
+		for (const [m, k, w] of [['pipeline', 'pipelineGw', mine.pipelineW], ['storage', 'storageGwhPerYear', mine.storageWhPerYear]] as const)
+			if (has(k)) {
+				res.cover[m].holdings++;
+				if (w > 0) res.cover[m].valued++;
+			}
 		res.ownedW += mine.ownedW;
 		res.shippedWPerYear += mine.shippedWPerYear;
 		res.pipelineW += mine.pipelineW;
@@ -332,6 +357,17 @@ export function holdingLine(h: HoldingLook, exchange = ''): string {
 		h.storageWhPerYear > 0 && `${energy(h.storageWhPerYear)} storage a year${tag('storage_gwh_per_year')}`
 	].filter(Boolean);
 	return parts.length ? parts.join(' · ') : '0 W';
+}
+
+/**
+ * How the pipeline or storage sum is given. When holdings have a figure for it but none of them has a market value,
+ * the sum is unknown, not zero: "No data", with the count. When only some have one, the note says how many it comes
+ * from. `what` names the figure, e.g. "a storage figure".
+ */
+export function metricSum(c: MetricCover, what: string): { noData: boolean; note: string | null } {
+	if (!c.holdings || c.valued >= c.holdings) return { noData: false, note: null };
+	if (!c.valued) return { noData: true, note: `${nHoldings(c.holdings)} with ${what} ${c.holdings === 1 ? 'has' : 'have'} no market value.` };
+	return { noData: false, note: `From ${c.valued} of ${c.holdings} holdings with ${what}; the rest have no market value.` };
 }
 
 /** Share of the 2030 target per person, e.g. 11.2 TW / 8.2 billion people ≈ 1.37 kW. */
