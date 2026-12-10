@@ -5,7 +5,7 @@ import { activeIn, changePct, lastDays, ratingCounts, shortName, yearChangePct }
 import { upsidePct } from './horizon.ts';
 
 const snap = (over: Partial<CompanySnapshot> = {}): CompanySnapshot => ({
-	ticker: 'A', currency: 'USD', price: 100, priceYearAgo: 80, asOf: '2026-12-03', marketCapUsdBn: 10, builtGw: 20, pipelineGw: 40, storageGwhPerYear: 0, plan: null,
+	ticker: 'A', currency: 'USD', price: 100, priceYearAgo: 80, asOf: '2026-12-03', marketCapUsdBn: 10, marketValueAsOf: '2026-12-03', marketValueTooOld: false, builtGw: 20, pipelineGw: 40, storageGwhPerYear: 0, plan: null,
 	consensus: { analysts: 10, buy: 5, hold: 4, sell: 1, targetLow: 80, targetMean: 120, targetHigh: 130 }, gain2030Pct: 30, fund: null, capacitySourceIds: [], ...over
 });
 const co = (ticker: string, countries: string[]): Company => ({ ticker, name: ticker, exchange: 'X', currency: 'USD', group: 'own', role: '', countries, sourceId: 's' });

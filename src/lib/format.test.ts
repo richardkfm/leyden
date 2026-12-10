@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { axisMoney, capacity, count, day, energy, money, num, percents, power, share, signedPct, usdBn } from './format.ts';
+import { axisMoney, capacity, count, day, dayRange, energy, money, num, percents, power, share, signedPct, usdBn } from './format.ts';
 
 /** Expected strings are written with ordinary spaces; units are joined with a no-break space. */
 const sp = (s: string) => s.replace(/ /g, '\u00a0');
@@ -18,6 +18,11 @@ describe('format', () => {
 	it('formats numbers and dates', () => {
 		expect(num(5155)).toBe('5,155');
 		expect(day('2026-12-03')).toBe('3 Dec 2026');
+	});
+	it('gives a range of days, the year once when it is the same', () => {
+		expect(dayRange('2026-11-27', '2026-12-04')).toBe('27 Nov to 4 Dec 2026');
+		expect(dayRange('2026-12-30', '2027-01-02')).toBe('30 Dec 2026 to 2 Jan 2027');
+		expect(dayRange('2026-12-04', '2026-12-04')).toBe('4 Dec 2026');
 	});
 });
 

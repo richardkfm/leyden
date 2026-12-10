@@ -51,7 +51,9 @@ function example() {
 		consensus: null,
 		gain2030Pct: null,
 		...sourcedCapacity(companies[t]),
-		marketCapUsdBn: 1
+		marketCapUsdBn: 1,
+		marketValueAsOf: null,
+		marketValueTooOld: false
 	});
 	const lt = lookThrough(
 		[

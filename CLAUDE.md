@@ -165,7 +165,9 @@ Rules that hold the design together:
    background refresher spreads the daily budget (25 calls on a free key) over
    the day, the job most overdue for its refresh age first (weekly prices, then
    the overview: market value, analyst ratings, mean target); a failing symbol
-   backs off from 1 hour, doubling, to 1 day. With a free key and 27 symbols,
+   backs off from 1 hour, doubling, to 1 day. A market value and analyst figures older than 60 days
+   (`MARKET_VALUE_MAX_AGE_DAYS` in `lib/market.ts`) are not served: the holding adds 0 W and says the market data is
+   too old. With a free key and 27 symbols,
    prices refresh about every 30 hours and overviews about every 10 days (prices
    up to about 3 days old while a fresh cache fills); 40+ calls a day keep prices under a day old.
    `covers(company)` says whether a provider has the listing at all; Alpha

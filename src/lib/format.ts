@@ -94,3 +94,11 @@ export function usdBn(v: number): string {
 export function day(iso: string): string {
 	return new Date(iso + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
+
+/** "27 Nov to 4 Dec 2026", "30 Dec 2026 to 2 Jan 2027", or one day when both are the same, from ISO dates. */
+export function dayRange(from: string, to: string): string {
+	if (from === to) return day(from);
+	if (from.slice(0, 4) !== to.slice(0, 4)) return `${day(from)} to ${day(to)}`;
+	const short = new Date(from + 'T00:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+	return `${short} to ${day(to)}`;
+}

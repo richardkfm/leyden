@@ -1,7 +1,7 @@
 // Look-through watts: a holder's share of the wind and solar capacity the companies they hold own, ship and plan.
 // Pure functions, used in the browser (signed-out portfolios) and on the server (ranking).
 import type { Basis, CapacityMetric, Company } from '../data.ts';
-import type { CompanySnapshot, FundLookThrough, RegionKey } from '../market.ts';
+import { MARKET_VALUE_MAX_AGE_DAYS, type CompanySnapshot, type FundLookThrough, type RegionKey } from '../market.ts';
 import { own } from '../own.ts';
 import { AREAS, REGIONS, type Area } from './areas.ts';
 import { basisAmounts, basisTags, builtKind, type Bases, type BasisAmounts, type MetricAmounts } from './capacity.ts';
@@ -49,11 +49,20 @@ export interface Contribution {
  * - exchange-not-covered: the market data provider does not cover the exchange it is listed on.
  * - no-market-data: listed, but the provider has no data for it (yet).
  * - no-market-value: the provider has a price but no market value, so the stake is unknown.
+ * - market-value-too-old: the provider's market value is older than MARKET_VALUE_MAX_AGE_DAYS, so it is not used.
  * - no-figure: no sourced capacity, pipeline or storage figure.
  * - not-applicable: its kind of company builds no generation or storage (the grid group).
  * - fund-none: a fund none of whose holdings can be looked through.
  */
-export type ZeroReason = 'not-in-list' | 'exchange-not-covered' | 'no-market-data' | 'no-market-value' | 'no-figure' | 'not-applicable' | 'fund-none';
+export type ZeroReason =
+	| 'not-in-list'
+	| 'exchange-not-covered'
+	| 'no-market-data'
+	| 'no-market-value'
+	| 'market-value-too-old'
+	| 'no-figure'
+	| 'not-applicable'
+	| 'fund-none';
 
 export interface HoldingLook extends Contribution {
 	kind: 'company' | 'fund' | 'other';
@@ -84,6 +93,8 @@ export interface LookThrough extends Contribution {
 	 * directly or through funds; 0 without bases.
 	 */
 	ownedConsolidatedW: number;
+	/** Earliest and latest day of the market values the watts use, directly or through funds; null when none is used. */
+	marketValueDates: { from: string; to: string } | null;
 	/** Owned watts per 1,000 euros of the whole portfolio: the ranking measure. Makers' shipments do not count. */
 	wattsPer1000Eur: number;
 	/** Each fund held, once, with the share of its weight that is looked through (0..1). */
@@ -138,10 +149,11 @@ const byMetric = (c: Contribution): MetricAmounts => ({
 
 /**
  * A stake of `amountUsd` in one company, added to `into`; the part from figures stating a basis (`bases`, the
- * company's) is added to `tagged`. Without a market value the stake is unknown and adds nothing.
+ * company's) is added to `tagged`. Without a market value the stake is unknown and adds nothing. Returns whether the
+ * market value was used.
  */
-function stakeIn(c: Company, s: CompanySnapshot, amountUsd: number, into: Contribution, tagged: BasisAmounts, bases: Bases | undefined): void {
-	if (!hasMarketValue(s)) return;
+function stakeIn(c: Company, s: CompanySnapshot, amountUsd: number, into: Contribution, tagged: BasisAmounts, bases: Bases | undefined): boolean {
+	if (!hasMarketValue(s)) return false;
 	const f = (amountUsd / (s.marketCapUsdBn! * 1e9)) * 1e9;
 	// A figure without a sourced value (null) adds nothing.
 	const kind = builtKind(c.group);
@@ -154,6 +166,7 @@ function stakeIn(c: Company, s: CompanySnapshot, amountUsd: number, into: Contri
 	for (const k of Object.keys(d) as (keyof Contribution)[]) into[k] += d[k];
 	for (const [m, parts] of Object.entries(basisAmounts(byMetric(d), bases)) as [CapacityMetric, Partial<Record<Basis, number>>][])
 		for (const [b, v] of Object.entries(parts) as [Basis, number][]) (tagged[m] ??= {})[b] = (tagged[m]?.[b] ?? 0) + v;
+	return true;
 }
 
 /** Why a company with a market value adds nothing: a figure is missing, or none applies to its kind. */
@@ -177,6 +190,7 @@ export function lookThrough(
 		unsplit: 0,
 		byHorizon: { quick: 0, long: 0, steady: 0, other: 0 },
 		ownedConsolidatedW: 0,
+		marketValueDates: null,
 		wattsPer1000Eur: 0,
 		funds: [],
 		perHolding: [],
@@ -186,6 +200,12 @@ export function lookThrough(
 	let unsplitAmt = 0;
 	const uncovered = new Set(opts.uncovered ?? []);
 	const bases = opts.basis ?? {};
+	const valued = (s: CompanySnapshot) => {
+		const d = s.marketValueAsOf;
+		if (!d) return;
+		const r = res.marketValueDates;
+		res.marketValueDates = r ? { from: d < r.from ? d : r.from, to: d > r.to ? d : r.to } : { from: d, to: d };
+	};
 
 	for (const h of holdings) {
 		const amount = Number.isFinite(h.amount) && h.amount > 0 ? h.amount : 0;
@@ -207,7 +227,7 @@ export function lookThrough(
 			if (s?.fund) {
 				for (const { ticker, weight } of s.fund.holdings) {
 					const hc = own(companies, ticker), hs = own(snaps, ticker);
-					if (hc && hs) stakeIn(hc, hs, usd * weight, mine, tagged, own(bases, ticker));
+					if (hc && hs && stakeIn(hc, hs, usd * weight, mine, tagged, own(bases, ticker))) valued(hs);
 				}
 				for (const a of AREAS) res.byArea[a] += amount * (s.fund.mix[a] ?? 0);
 				let assigned = 0;
@@ -234,13 +254,13 @@ export function lookThrough(
 				}
 			unsplitAmt += amount * Math.max(0, 1 - assigned);
 			if (!s) reason = uncovered.has(h.ticker) ? 'exchange-not-covered' : 'no-market-data';
-			else if (!hasMarketValue(s)) reason = 'no-market-value';
+			else if (!hasMarketValue(s)) reason = s.marketValueTooOld ? 'market-value-too-old' : 'no-market-value';
 			else {
-				stakeIn(c, s, usd, mine, tagged, own(bases, c.ticker));
+				if (stakeIn(c, s, usd, mine, tagged, own(bases, c.ticker))) valued(s);
 				if (!adds(mine)) reason = companyZero(c, s);
 			}
 		}
-		if (reason === 'exchange-not-covered' || reason === 'no-market-data' || reason === 'no-market-value') {
+		if (reason === 'exchange-not-covered' || reason === 'no-market-data' || reason === 'no-market-value' || reason === 'market-value-too-old') {
 			res.noMarketValue.count++;
 			res.noMarketValue.amount += amount;
 		}
@@ -278,6 +298,7 @@ export function holdingLine(h: HoldingLook, exchange = ''): string {
 			'exchange-not-covered': `the market data provider does not cover ${exchange || 'this exchange'} listings`,
 			'no-market-data': 'no market data from the market data provider yet',
 			'no-market-value': 'no market value from the market data provider',
+			'market-value-too-old': `market data too old: the market value is more than ${MARKET_VALUE_MAX_AGE_DAYS} days old`,
 			'no-figure': 'no sourced capacity figure',
 			'not-applicable': 'builds no generation or storage of its own',
 			'fund-none': 'none of its holdings can be looked through'

@@ -10,7 +10,7 @@ const perEur = { EUR: 1, USD: 1.25 };
 const sp = (s: string) => s.replace(/\u00a0/g, ' ');
 const co = (ticker: string, group: Company['group'], countries: string[]): Company => ({ ticker, name: ticker, exchange: 'X', currency: 'USD', group, role: '', countries, sourceId: 's' });
 const snap = (ticker: string, over: Partial<CompanySnapshot> = {}): CompanySnapshot => ({
-	ticker, currency: 'USD', price: 100, priceYearAgo: 90, asOf: '2026-12-03', marketCapUsdBn: 10, builtGw: 20, pipelineGw: 40, storageGwhPerYear: 0, plan: null,
+	ticker, currency: 'USD', price: 100, priceYearAgo: 90, asOf: '2026-12-03', marketCapUsdBn: 10, marketValueAsOf: '2026-12-03', marketValueTooOld: false, builtGw: 20, pipelineGw: 40, storageGwhPerYear: 0, plan: null,
 	consensus: { analysts: 10, buy: 5, hold: 4, sell: 1, targetLow: 80, targetMean: 105, targetHigh: 130 }, gain2030Pct: 30, fund: null, capacitySourceIds: [], ...over
 });
 const companies: Record<string, Company> = {
@@ -103,6 +103,23 @@ describe('listed holdings without market data', () => {
 		// Without a snapshot there is no analyst cover: "Neither", not "Not in Leyden's list".
 		expect(r.byHorizon).toEqual({ quick: 0, long: 0, steady: 2000, other: 0 });
 		expect(r.ownedW).toBeCloseTo(2500);
+	});
+	it('a market value too old to use adds nothing, says so and counts as having no market value (I4-4)', () => {
+		const s = { ...snaps, N: snap('N', { marketCapUsdBn: null, consensus: null, marketValueAsOf: '2026-09-01', marketValueTooOld: true }) };
+		const r = lookThrough([{ ticker: 'A', amount: 1000 }, { ticker: 'N', amount: 500 }], 'EUR', companies, s, perEur);
+		expect(r.perHolding[1]).toMatchObject({ reason: 'market-value-too-old', ownedW: 0 });
+		expect(r.noMarketValue.count).toBe(1);
+		expect(holdingLine(r.perHolding[1])).toBe('0 W: market data too old: the market value is more than 60 days old');
+		// Only the market values used count in the range of dates.
+		expect(r.marketValueDates).toEqual({ from: '2026-12-03', to: '2026-12-03' });
+	});
+	it('gives the range of market-value dates used, directly and through funds', () => {
+		const s = { ...snaps, A: snap('A', { marketValueAsOf: '2026-11-27' }), M: snap('M', { marketValueAsOf: '2026-12-04' }), N: snap('N', { marketValueAsOf: '2026-01-01', marketCapUsdBn: null }) };
+		expect(lookThrough([{ ticker: 'F', amount: 100 }, { ticker: 'M', amount: 100 }, { ticker: 'N', amount: 100 }], 'EUR', companies, s, perEur).marketValueDates).toEqual({
+			from: '2026-11-27',
+			to: '2026-12-04'
+		});
+		expect(lookThrough([{ ticker: 'N', amount: 100 }], 'EUR', companies, s, perEur).marketValueDates).toBeNull();
 	});
 	it('a listed fund without data adds nothing and is not split by country', () => {
 		const r = lookThrough([{ ticker: 'F', amount: 100 }], 'EUR', companies, { A: snaps.A }, perEur);

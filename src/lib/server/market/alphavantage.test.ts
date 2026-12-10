@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Company } from '#lib/data.ts';
+import { MARKET_VALUE_MAX_AGE_DAYS } from '#lib/market.ts';
 import { AlphaVantageProvider, type CacheFile, parseOverview, parseWeekly, symbolFor, toConsensus } from './alphavantage.ts';
 
 const co = (ticker: string, exchange: string, over: Partial<Company> = {}): Company => ({ ticker, name: ticker, exchange, currency: 'USD', group: 'sol', role: '', countries: ['840'], sourceId: 's', ...over });
@@ -112,6 +113,19 @@ describe('AlphaVantageProvider', () => {
 		// A restarted server reads the same cache without calling.
 		const again = new AlphaVantageProvider(companies, { ...opts, dailyCalls: 0 });
 		expect(await again.snapshot(companies[0])).toEqual(s);
+	});
+
+	it('dates the market value and leaves out an overview older than the set age, with the reason (I4-4)', async () => {
+		const { p, advance } = setup(respond);
+		while (await p.refreshOne());
+		expect(await p.snapshot(companies[0])).toMatchObject({ marketCapUsdBn: 20, marketValueAsOf: '2026-12-04', marketValueTooOld: false });
+		// No refresh in between, as with a lapsed key: the cached overview ages past the limit, and then gives no market
+		// value and no analyst figures, while the price is still shown.
+		advance(MARKET_VALUE_MAX_AGE_DAYS * 24 - 1);
+		expect(await p.snapshot(companies[0])).toMatchObject({ marketCapUsdBn: 20, marketValueTooOld: false });
+		advance(12);
+		const old = (await p.snapshot(companies[0]))!;
+		expect(old).toMatchObject({ price: 150, marketCapUsdBn: null, consensus: null, marketValueAsOf: '2026-12-04', marketValueTooOld: true });
 	});
 
 	it('converts the market value to dollars, and leaves it out without an exchange rate', async () => {
