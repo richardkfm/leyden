@@ -36,8 +36,10 @@ test('the site works under its CSP and makes no third-party request', async ({ p
 	await page.goto('/portfolio');
 	await page.getByRole('button', { name: 'Load demo portfolio' }).click();
 	await expect(page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem')).toHaveCount(7);
-	await page.goto('/account');
-	await page.evaluate(() => document.fonts.ready);
+	for (const path of ['/companies/VWS', '/sources', '/ranking', '/account']) {
+		await page.goto(path);
+		await page.evaluate(() => document.fonts.ready);
+	}
 	expect(seen.violations).toEqual([]);
 	expect(seen.offsite).toEqual([]);
 });
