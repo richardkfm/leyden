@@ -128,7 +128,7 @@ test('portfolio: coverage per fund, benchmark framing and the demo banner beside
 	const banner = (await panel.getByTestId('mock-banner').boundingBox())!;
 	expect(banner.y - (big.y + big.height)).toBeLessThan(120);
 	await expect(page.getByTestId('benchmark-framing')).toHaveText(
-		"Your look-through share of capacity the companies own, compared with an equal share of the 2030 target per person. Most of the world's capacity is not owned through listed shares."
+		"Your look-through share of the wind and solar the companies own, compared with an equal share of the 2030 target per person, which also counts hydro, geothermal and bioenergy. Most of the world's capacity is not owned through listed shares."
 	);
 
 	await page.getByLabel('Add a stock or fund').selectOption('ICLN');

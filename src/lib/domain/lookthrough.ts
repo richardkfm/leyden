@@ -1,4 +1,4 @@
-// Look-through watts: a holder's share of the clean capacity the companies they hold own, ship and plan.
+// Look-through watts: a holder's share of the wind and solar capacity the companies they hold own, ship and plan.
 // Pure functions, used in the browser (signed-out portfolios) and on the server (ranking).
 import type { Basis, CapacityMetric, Company } from '../data.ts';
 import type { CompanySnapshot, FundLookThrough, RegionKey } from '../market.ts';

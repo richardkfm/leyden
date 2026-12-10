@@ -90,8 +90,9 @@
 				<p class="meta">
 					Look-through turns money into watts. Your stake in a company is the amount you hold divided by the company’s
 					market value, in the same currency; amounts in other currencies are converted at ECB reference rates. Your
-					share of a figure is that stake times the figure, as the company’s own report gives it. Figures count as
-					reported. A tag on company pages and holding lines says when the report states a basis: consolidated (it
+					share of a figure is that stake times the figure, as the company’s own report gives it. Owned capacity is wind and
+					solar only: hydro, geothermal and bioenergy are left out, while the 2030 target and the per-person benchmark
+					include them. Figures count as reported. A tag on company pages and holding lines says when the report states a basis: consolidated (it
 					includes partners’ shares, so it can overstate a holder’s share), pro rata (the company’s own share) or a
 					lower bound (the report says “more than”). A fund’s line says “partly” when only some of its holdings’ figures
 					have that basis.
@@ -103,7 +104,7 @@
 							<strong>An owner.</strong> Suppose your holding is one millionth of {ex.owner.name}: Leyden works out that
 							share from the amount you enter and the market value its market data provider gives.
 							{ex.owner.name} owns {capacity(ex.owner.ownedGw)} of wind and solar,<Ref n={[ex.owner.ownedN]} /> so your
-							share is {power(r.owner.ownedW)} of owned capacity. Its {capacity(ex.owner.pipelineGw)}
+							share is {power(r.owner.ownedW)} of owned wind and solar. Its {capacity(ex.owner.pipelineGw)}
 							pipeline<Ref n={[ex.owner.pipelineN]} /> gives {power(r.owner.pipelineW)} of pipeline, shown on its own.
 						</p>
 						<p class="meta">
@@ -128,13 +129,14 @@
 							share of the portfolio in the transition, in the mix by area and in the regions, which need only the amount.
 						</p>
 						<p class="meta">
-							<strong>The ranking</strong> compares watts of owned capacity per €1,000 of the whole portfolio entered,
+							<strong>The ranking</strong> compares watts of owned wind and solar per €1,000 of the whole portfolio entered,
 							holdings outside the transition included, so the size of a portfolio does not show: the owned watts of all
 							holdings, divided by the portfolio’s value in thousands of euros. Makers’ shipments do not count.
-							<strong>The per-person benchmark</strong> also uses owned capacity:
+							<strong>The per-person benchmark</strong> also uses owned wind and solar:
 							the {num(ex.perPerson.targetTw, 1)} TW target<Ref n={[ex.perPerson.targetN]} /> shared among
 							{num(ex.perPerson.population / 1e9, 1)} billion people<Ref n={[ex.perPerson.populationN]} /> is about
-							{power(ex.perPerson.w)} each.
+							{power(ex.perPerson.w)} each. The target and the benchmark count all renewables, hydro, geothermal and
+							bioenergy included, so they are wider than the wind and solar they are compared with.
 						</p>
 						<p class="meta">
 							<strong>Regions.</strong> The split by region shares out the amount in each company by the figures its report

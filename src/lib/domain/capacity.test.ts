@@ -55,6 +55,8 @@ describe('builtMetric and builtKind', () => {
 	});
 	it('name every metric', () => {
 		expect(METRIC_TEXT.owned_gw.short).toBe('owned');
+		// Owned figures are wind and solar only (data/company-capacity.csv): hydro is left out, so the label says so.
+		expect(METRIC_TEXT.owned_gw.label).toBe('Wind and solar owned');
 		expect(METRIC_TEXT.shipped_gw_per_year.label).toBe('Shipped a year');
 		expect(METRIC_TEXT.pipeline_gw.caption('31 Dec 2025')).toBe('Pipeline or backlog on 31 Dec 2025, by country');
 	});

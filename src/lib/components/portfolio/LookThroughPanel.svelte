@@ -42,14 +42,14 @@
 	<h2 class="kicker">Your look-through share</h2>
 	{#if empty}
 		<div class="empty" data-testid="lookthrough-empty">
-			<p>Add a holding or load the demo portfolio to see your slice of the clean capacity the companies you hold own.</p>
+			<p>Add a holding or load the demo portfolio to see your slice of the wind and solar capacity the companies you hold own.</p>
 		</div>
 		<MockBanner {market} />
 	{:else}
 		<div>
 			<p class="serif big" data-testid="owned-w">{power(lt.ownedW)}</p>
 			<p class="meta">
-				of clean capacity owned by the companies you hold: your slice of what they own, by your share of each (amount ÷ market
+				of wind and solar capacity owned by the companies you hold: your slice of what they own, by your share of each (amount ÷ market
 				value). <a href="{resolve('/sources')}#methods-lookthrough" data-testid="methods-link">How look-through works</a>
 			</p>
 			{#if lt.ownedConsolidatedW > 0}
@@ -71,14 +71,15 @@
 		{/if}
 		<div class="bench">
 			{#if benchmark}
-				<div class="row"><span>Your stake in owned capacity, against the {benchmark.targetYear} target per person</span><strong data-testid="benchmark-pct">{share(ofBenchmark)} of {power(benchmark.w)}</strong></div>
+				<div class="row"><span>Your stake in wind and solar owned, against the {benchmark.targetYear} target per person</span><strong data-testid="benchmark-pct">{share(ofBenchmark)} of {power(benchmark.w)}</strong></div>
 				<div class="track" role="img" aria-label="{share(ofBenchmark)} of the per-person share of the {benchmark.targetYear} target{ofBenchmark > 1 ? ', above an equal share' : ''}">
 					<div class="fill" style:width="{Math.min(100, ofBenchmark * 100)}%"></div>
 				</div>
 				{#if ofBenchmark > 1}<p class="meta" data-testid="benchmark-above">Above an equal share.</p>{/if}
 				<p class="meta" data-testid="benchmark-framing">
-					Your look-through share of capacity the companies own, compared with an equal share of the {benchmark.targetYear} target
-					per person. Most of the world's capacity is not owned through listed shares.
+					Your look-through share of the wind and solar the companies own, compared with an equal share of the
+					{benchmark.targetYear} target per person, which also counts hydro, geothermal and bioenergy. Most of the world's capacity
+					is not owned through listed shares.
 				</p>
 				<p class="meta" data-testid="benchmark-note">
 					{benchmark.targetTw} TW<Ref n={[benchmark.targetRef]} />

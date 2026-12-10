@@ -45,7 +45,7 @@ export function builtKind(group: Group): 'owned' | 'shipped' | null {
 
 /** How each figure is named: a label for a fact list, a short word after a value, a caption for a split by country. */
 export const METRIC_TEXT: Record<CapacityMetric, { label: string; short: string; caption: (when: string) => string }> = {
-	owned_gw: { label: 'Clean capacity owned', short: 'owned', caption: (w) => `Clean capacity owned on ${w}, by country` },
+	owned_gw: { label: 'Wind and solar owned', short: 'owned', caption: (w) => `Wind and solar owned on ${w}, by country` },
 	shipped_gw_per_year: { label: 'Shipped a year', short: 'shipped a year', caption: (w) => `Shipped in the year to ${w}, by country` },
 	pipeline_gw: { label: 'Pipeline or backlog', short: 'pipeline', caption: (w) => `Pipeline or backlog on ${w}, by country` },
 	storage_gwh_per_year: { label: 'Storage a year', short: 'storage a year', caption: (w) => `Storage shipped in the year to ${w}, by country` }

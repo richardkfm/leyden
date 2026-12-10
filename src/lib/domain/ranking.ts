@@ -7,7 +7,7 @@ import type { LookThrough } from './lookthrough.ts';
 
 export interface PublicRankingEntry {
 	handle: string;
-	/** Owned clean watts per EUR 1,000 of the whole portfolio, rounded to whole watts. */
+	/** Wind and solar watts owned per EUR 1,000 of the whole portfolio, rounded to whole watts. */
 	wattsPer1000Eur: number;
 	/** Share of the transition holdings by area, in whole percent adding up to 100, or null if kept private. */
 	mix: Record<Area, number> | null;

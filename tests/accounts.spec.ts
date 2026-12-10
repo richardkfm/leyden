@@ -353,7 +353,7 @@ test.describe('accounts', () => {
 		await expect(page.getByTestId('you')).toContainText('Your value:');
 		await expect(page.getByTestId('mock-banner')).toBeVisible();
 		await expect(page.getByTestId('disclaimer')).toBeVisible();
-		await expect(page.getByTestId('source-note')).toContainText('Owned watts per €1,000');
+		await expect(page.getByTestId('source-note')).toContainText('Wind and solar watts owned per €1,000');
 		await expect(page.getByTestId('ranking-table').getByRole('columnheader')).toHaveText(['#', 'Name', 'Mix', 'W per €1k']);
 		const row = page.getByTestId('ranking-row').filter({ hasText: pub });
 		await expect(row.getByRole('img')).toHaveAttribute('aria-label', /^Mix: Solar \d+%, Wind \d+%/);

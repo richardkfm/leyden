@@ -350,7 +350,9 @@ test.describe('sources and methods', () => {
 		await expect(ex).toContainText('one millionth of NextEra Energy');
 		// One millionth of the company: GW of the company are kW of the stake.
 		await expect(ex).toContainText(`NextEra Energy owns ${plain(capacity(companyFigure('NEE', 'owned_gw')))}`);
-		await expect(ex).toContainText(`${plain(power(companyFigure('NEE', 'owned_gw') * 1000))} of owned capacity`);
+		await expect(ex).toContainText(`${plain(power(companyFigure('NEE', 'owned_gw') * 1000))} of owned wind and solar`);
+		// Owned capacity is wind and solar only; the target and the benchmark count all renewables (I4-3).
+		await expect(page.locator('.methods')).toContainText('hydro, geothermal and bioenergy are left out');
 		await expect(ex).toContainText(`${plain(power(companyFigure('FSLR', 'shipped_gw_per_year') * 1000))} shipped a year`);
 		await expect(ex).not.toContainText('hypothetical');
 		await expect(ex).toContainText('never added');
@@ -370,6 +372,8 @@ test.describe('sources and methods', () => {
 
 	test('the portfolio and the ranking link to the method (I-5)', async ({ page }) => {
 		await page.goto('/ranking');
+		// Owned figures are wind and solar only, and the title says so (I4-3).
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Most wind and solar watts owned per €1,000 invested');
 		await expect(page.getByTestId('ranking-measure')).toContainText('Figures count as each company reports them');
 		await expect(page.getByTestId('ranking-measure')).not.toContainText('left out, and so are consolidated');
 		// A column, not a line across the whole page (D3-3).
