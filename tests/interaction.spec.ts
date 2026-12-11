@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { NO_DATA } from '../src/lib/domain/lenses.ts';
 import { frames, globeReady } from './ready.ts';
 
 // The rows of sources.csv plus the market data provider, which is listed last.
@@ -60,7 +61,7 @@ test.describe('layers and panel', () => {
 	test('Demand legend runs from a negative to a positive end', async ({ page }) => {
 		await page.getByRole('button', { name: 'Demand' }).click();
 		const ends = page.getByTestId('legend').locator('.ends span');
-		await expect(ends.first()).toHaveText(/^≤ -\d+\.\d+% a year$/);
+		await expect(ends.first()).toHaveText(/^≤ −\d+\.\d+% a year$/);
 		await expect(ends.last()).toHaveText(/^≥ \+\d+\.\d+% a year$/);
 	});
 
@@ -197,11 +198,14 @@ test.describe('globe motion', () => {
 			await expect.poll(() => painted(canvas)).toBeGreaterThan(1000);
 			// 45.5°E 9.6°N, inside Somaliland, which world-atlas ships without an id.
 			const { x, y } = await at(canvas, -0.409, 0.119);
-			const rgb = await canvas.evaluate((c: HTMLCanvasElement, [x, y]) => {
-				const k = c.width / c.clientWidth;
-				return [...c.getContext('2d')!.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data.slice(0, 3)];
-			}, [x, y]);
-			expect(rgb).toEqual([0x2b, 0x3a, 0x4a]);
+			// One hatch tile around the point: the no-data ground and its lines, which are lighter.
+			const px = await canvas.evaluate((c: HTMLCanvasElement, [x, y, step]) => {
+				const k = c.width / c.clientWidth, n = Math.round(step * k);
+				const d = c.getContext('2d')!.getImageData(Math.round(x * k), Math.round(y * k), n, n).data;
+				return Array.from({ length: n * n }, (_, i) => [d[i * 4], d[i * 4 + 1], d[i * 4 + 2]].map((v) => v.toString(16).padStart(2, '0')).join(''));
+			}, [x, y, NO_DATA.step]);
+			expect(px).toContain(NO_DATA.ground.slice(1).toLowerCase());
+			expect(px.some((h) => parseInt(h.slice(4), 16) > parseInt(NO_DATA.ground.slice(5), 16) + 16)).toBe(true);
 			await canvas.click({ position: { x, y } });
 			await expect(page.locator('.tip')).toHaveCount(0);
 			await expect(page.getByTestId('selected-name')).toHaveText('China');

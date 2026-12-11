@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { axisMoney, capacity, count, day, energy, money, num, percents, power, share, signedPct, usdBn } from './format.ts';
+import { axisMoney, capacity, count, day, dayRange, energy, measure, money, moneyEntered, num, percents, power, rate, share, signedPct, tickDecimals, usdBn } from './format.ts';
 
 /** Expected strings are written with ordinary spaces; units are joined with a no-break space. */
 const sp = (s: string) => s.replace(/ /g, '\u00a0');
@@ -12,12 +12,32 @@ describe('format', () => {
 	});
 	it('signs percentages', () => {
 		expect(signedPct(12.34)).toBe('+12.3%');
-		expect(signedPct(-4)).toBe('-4.0%');
+		expect(signedPct(-4)).toBe('\u22124.0%');
 		expect(signedPct(-0.01)).toBe('0.0%');
+	});
+	it('formats rates and measures with a minus sign and a no-break space', () => {
+		expect(rate(0.168)).toBe('16.8%');
+		expect(rate(0.15)).toBe('15.0%');
+		expect(rate(-0.003)).toBe('\u22120.3%');
+		expect(measure(11.2, 'TW')).toBe(sp('11.2 TW'));
+		expect(measure(10.6349, 'TW', 2)).toBe(sp('10.63 TW'));
+		expect(measure(8.2e9 / 1e9, 'billion')).toBe(sp('8.2 billion'));
+		expect(measure(-1.25, 'TWh')).toBe(sp('\u22121.3 TWh'));
+		expect(measure(-0.04, 'TWh')).toBe(sp('0.0 TWh'));
+		expect(capacity(-0.25)).toBe(sp('\u2212250 MW'));
+	});
+	it('gives an axis one precision', () => {
+		expect(tickDecimals([0, 3, 6, 9, 12])).toBe(0);
+		expect(tickDecimals([0, 2.5, 5, 7.5])).toBe(1);
 	});
 	it('formats numbers and dates', () => {
 		expect(num(5155)).toBe('5,155');
 		expect(day('2026-12-03')).toBe('3 Dec 2026');
+	});
+	it('gives a range of days, the year once when it is the same', () => {
+		expect(dayRange('2026-11-27', '2026-12-04')).toBe('27 Nov to 4 Dec 2026');
+		expect(dayRange('2026-12-30', '2027-01-02')).toBe('30 Dec 2026 to 2 Jan 2027');
+		expect(dayRange('2026-12-04', '2026-12-04')).toBe('4 Dec 2026');
 	});
 });
 
@@ -73,6 +93,9 @@ describe('usdBn', () => {
 	it('gives billions of dollars with one decimal', () => {
 		expect(usdBn(15.94)).toBe(sp('$15.9 bn'));
 		expect(usdBn(1234.5)).toBe(sp('$1,234.5 bn'));
+		expect(usdBn(1.249)).toBe(sp('$1.2 bn'));
+		expect(usdBn(0.04)).toBe(sp('$0.04 bn'));
+		expect(usdBn(0.096)).toBe(sp('$0.1 bn'));
 	});
 });
 
@@ -100,6 +123,18 @@ describe('energy', () => {
 	it('uses watt-hour units', () => {
 		expect(energy(12)).toBe(sp('12 Wh'));
 		expect(energy(1500)).toBe(sp('1.50 kWh'));
+	});
+});
+
+describe('moneyEntered', () => {
+	it('shows cents only when the amount has them', () => {
+		expect(moneyEntered(2500.5, 'EUR')).toBe('€2,500.50');
+		expect(moneyEntered(0.49, 'EUR')).toBe('€0.49');
+		expect(moneyEntered(1.5, 'USD')).toBe('$1.50');
+		expect(moneyEntered(2502, 'EUR')).toBe('€2,502');
+		// A converted amount is rounded to cents first.
+		expect(moneyEntered(1082.7000000001, 'USD')).toBe('$1,082.70');
+		expect(moneyEntered(99.999, 'EUR')).toBe('€100');
 	});
 });
 

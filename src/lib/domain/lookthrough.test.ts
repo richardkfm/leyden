@@ -1,16 +1,19 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { Company } from '../data.ts';
+import { buildDataset, type Company } from '../data.ts';
 import type { CompanySnapshot } from '../market.ts';
 import { regionOf } from './areas.ts';
+import { fundLookThrough } from './capacity.ts';
 import { horizon } from './horizon.ts';
-import { convert, fundLookedThrough, holdingLine, lookThrough, perPersonW } from './lookthrough.ts';
+import { compareMix, STARTING_TARGETS } from './targetmix.ts';
+import { convert, fundLookedThrough, holdingLine, lookThrough, metricSum, perPersonW } from './lookthrough.ts';
 
 const perEur = { EUR: 1, USD: 1.25 };
 // format.ts joins numbers and units with a no-break space.
 const sp = (s: string) => s.replace(/\u00a0/g, ' ');
 const co = (ticker: string, group: Company['group'], countries: string[]): Company => ({ ticker, name: ticker, exchange: 'X', currency: 'USD', group, role: '', countries, sourceId: 's' });
 const snap = (ticker: string, over: Partial<CompanySnapshot> = {}): CompanySnapshot => ({
-	ticker, currency: 'USD', price: 100, priceYearAgo: 90, asOf: '2026-12-03', marketCapUsdBn: 10, builtGw: 20, pipelineGw: 40, storageGwhPerYear: 0, plan: null,
+	ticker, currency: 'USD', price: 100, priceYearAgo: 90, asOf: '2026-12-03', marketCapUsdBn: 10, marketValueAsOf: '2026-12-03', marketValueTooOld: false, builtGw: 20, pipelineGw: 40, storageGwhPerYear: 0, plan: null,
 	consensus: { analysts: 10, buy: 5, hold: 4, sell: 1, targetLow: 80, targetMean: 105, targetHigh: 130 }, gain2030Pct: 30, fund: null, capacitySourceIds: [], ...over
 });
 const companies: Record<string, Company> = {
@@ -103,6 +106,23 @@ describe('listed holdings without market data', () => {
 		// Without a snapshot there is no analyst cover: "Neither", not "Not in Leyden's list".
 		expect(r.byHorizon).toEqual({ quick: 0, long: 0, steady: 2000, other: 0 });
 		expect(r.ownedW).toBeCloseTo(2500);
+	});
+	it('a market value too old to use adds nothing, says so and counts as having no market value (I4-4)', () => {
+		const s = { ...snaps, N: snap('N', { marketCapUsdBn: null, consensus: null, marketValueAsOf: '2026-09-01', marketValueTooOld: true }) };
+		const r = lookThrough([{ ticker: 'A', amount: 1000 }, { ticker: 'N', amount: 500 }], 'EUR', companies, s, perEur);
+		expect(r.perHolding[1]).toMatchObject({ reason: 'market-value-too-old', ownedW: 0 });
+		expect(r.noMarketValue.count).toBe(1);
+		expect(holdingLine(r.perHolding[1])).toBe('0 W: market data too old: the market value is more than 60 days old');
+		// Only the market values used count in the range of dates.
+		expect(r.marketValueDates).toEqual({ from: '2026-12-03', to: '2026-12-03' });
+	});
+	it('gives the range of market-value dates used, directly and through funds', () => {
+		const s = { ...snaps, A: snap('A', { marketValueAsOf: '2026-11-27' }), M: snap('M', { marketValueAsOf: '2026-12-04' }), N: snap('N', { marketValueAsOf: '2026-01-01', marketCapUsdBn: null }) };
+		expect(lookThrough([{ ticker: 'F', amount: 100 }, { ticker: 'M', amount: 100 }, { ticker: 'N', amount: 100 }], 'EUR', companies, s, perEur).marketValueDates).toEqual({
+			from: '2026-11-27',
+			to: '2026-12-04'
+		});
+		expect(lookThrough([{ ticker: 'N', amount: 100 }], 'EUR', companies, s, perEur).marketValueDates).toBeNull();
 	});
 	it('a listed fund without data adds nothing and is not split by country', () => {
 		const r = lookThrough([{ ticker: 'F', amount: 100 }], 'EUR', companies, { A: snaps.A }, perEur);
@@ -226,6 +246,75 @@ describe('regions', () => {
 	it('is all zero with nothing in the transition', () => {
 		const r = lookThrough([{ ticker: 'OTHER', amount: 10 }], 'EUR', companies, snaps, perEur);
 		expect(r.unsplit).toBe(0);
+	});
+});
+
+describe('area mix of funds (B4-1)', () => {
+	const read = (f: string) => readFileSync(new URL(`../../../data/${f}`, import.meta.url), 'utf8');
+	const ds = buildDataset({
+		sources: read('sources.csv'), countries: read('countries.csv'), world: read('world.csv'), fx: read('fx.csv'), companies: read('companies.csv'),
+		capacity: read('company-capacity.csv'), companyCountries: read('company-countries.csv'), fundHoldings: read('fund-holdings.csv'), fundCountries: read('fund-countries.csv')
+	});
+	const all = Object.fromEntries(ds.companies.map((c) => [c.ticker, c]));
+	const icln = fundLookThrough(ds.funds.ICLN, all);
+	const listed = Object.values(icln.mix).reduce((a, b) => a + b, 0);
+
+	it("keeps the part of ICLN outside Leyden's list apart as not classified by area", () => {
+		expect(listed).toBeGreaterThan(0.1);
+		expect(listed).toBeLessThan(0.9);
+		const r = lookThrough([{ ticker: 'ICLN', amount: 10_000 }], 'EUR', all, { ICLN: snap('ICLN', { fund: icln }) }, perEur);
+		expect(r.unclassified).toBeCloseTo(10_000 * (1 - listed));
+		const areas = Object.values(r.byArea).reduce((a, b) => a + b, 0);
+		expect(areas + r.unclassified).toBeCloseTo(r.transition);
+	});
+	it('compares the mix with targets over the classified part only, so shares add up to 100% and amounts balance', () => {
+		const r = lookThrough([{ ticker: 'ICLN', amount: 10_000 }], 'EUR', all, { ICLN: snap('ICLN', { fund: icln }) }, perEur);
+		const rows = compareMix(r.byArea, r.transition, STARTING_TARGETS, r.unclassified);
+		expect(rows.reduce((a, x) => a + x.currentPct, 0)).toBeCloseTo(100);
+		expect(rows.reduce((a, x) => a + x.toMatch, 0)).toBeCloseTo(0);
+		expect(rows.some((x) => x.status === 'over')).toBe(true);
+	});
+	it("uses the issuer's mix and regions without a snapshot of the fund, still adding no watts", () => {
+		const r = lookThrough([{ ticker: 'ICLN', amount: 10_000 }], 'EUR', all, {}, perEur, { sourced: { ICLN: { fund: icln, pipelineGw: null, storageGwhPerYear: null } } });
+		const priced = lookThrough([{ ticker: 'ICLN', amount: 10_000 }], 'EUR', all, { ICLN: snap('ICLN', { fund: icln }) }, perEur);
+		expect(r.byArea).toEqual(priced.byArea);
+		expect(r.regions).toEqual(priced.regions);
+		expect(r.unsplit).toBeCloseTo(priced.unsplit);
+		expect(r.unclassified).toBeCloseTo(priced.unclassified);
+		expect(r.perHolding[0]).toMatchObject({ kind: 'fund', reason: 'no-market-data', ownedW: 0 });
+	});
+	it('counts a fund without any holdings data as not classified by area', () => {
+		const r = lookThrough([{ ticker: 'F', amount: 100 }, { ticker: 'A', amount: 100 }], 'EUR', companies, { A: snaps.A }, perEur);
+		expect(r.unclassified).toBe(100);
+		expect(r.byArea.own).toBe(100);
+	});
+	it('a mix that covers the whole fund leaves nothing unclassified', () => {
+		expect(lookThrough([{ ticker: 'F', amount: 1000 }], 'EUR', companies, snaps, perEur).unclassified).toBeCloseTo(0);
+	});
+});
+
+describe('pipeline and storage sums: unknown is not zero (I4-5)', () => {
+	const S = co('S', 'sto', ['840']);
+	const cos = { ...companies, S, T: co('T', 'sto', ['840']) };
+	it('counts holdings with a figure and those of them that add to it, directly and through funds', () => {
+		const s = { ...snaps, S: snap('S', { builtGw: 0, pipelineGw: 0, storageGwhPerYear: 5 }), T: snap('T', { marketCapUsdBn: null, pipelineGw: 0, storageGwhPerYear: 3 }) };
+		const r = lookThrough([{ ticker: 'S', amount: 100 }, { ticker: 'T', amount: 100 }, { ticker: 'A', amount: 100 }, { ticker: 'F', amount: 100 }, { ticker: 'OTHER', amount: 100 }], 'EUR', cos, s, perEur);
+		expect(r.cover.storage).toEqual({ holdings: 2, valued: 1 });
+		// A directly and through F.
+		expect(r.cover.pipeline).toEqual({ holdings: 2, valued: 2 });
+	});
+	it("uses the sourced figure of a holding the provider has no data for, so its storage is not read as none", () => {
+		const r = lookThrough([{ ticker: 'S', amount: 100 }], 'EUR', cos, {}, perEur, { sourced: { S: { fund: null, pipelineGw: 0, storageGwhPerYear: 121 } } });
+		expect(r.storageWhPerYear).toBe(0);
+		expect(r.cover.storage).toEqual({ holdings: 1, valued: 0 });
+		expect(r.cover.pipeline).toEqual({ holdings: 0, valued: 0 });
+	});
+	it('says "No data" when none adds, how many it comes from when some do, and nothing when all do or none has a figure', () => {
+		expect(metricSum({ holdings: 3, valued: 0 }, 'a storage figure')).toEqual({ noData: true, note: '3 holdings with a storage figure have no market value.' });
+		expect(metricSum({ holdings: 1, valued: 0 }, 'a storage figure').note).toBe('1 holding with a storage figure has no market value.');
+		expect(metricSum({ holdings: 3, valued: 1 }, 'a pipeline figure')).toEqual({ noData: false, note: 'From 1 of 3 holdings with a pipeline figure; the rest have no market value.' });
+		expect(metricSum({ holdings: 2, valued: 2 }, 'a storage figure')).toEqual({ noData: false, note: null });
+		expect(metricSum({ holdings: 0, valued: 0 }, 'a storage figure')).toEqual({ noData: false, note: null });
 	});
 });
 

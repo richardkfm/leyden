@@ -1,6 +1,7 @@
 import { ALPHAVANTAGE_API_KEY, ALPHAVANTAGE_DAILY_CALLS, MARKET_CACHE_FILE, MARKET_PROVIDER } from '$app/env/private';
 import type { Company } from '#lib/data.ts';
 import { companyCapacity, fundLookThrough } from '#lib/domain/capacity.ts';
+import type { SourcedFigures } from '#lib/domain/lookthrough.ts';
 import { companyByTicker, dataset } from '#lib/server/dataset.ts';
 import type { CompanySnapshot, MarketInfo } from '#lib/market.ts';
 import { AlphaVantageProvider } from './alphavantage.ts';
@@ -36,6 +37,20 @@ function create(): MarketDataProvider {
 }
 
 export const market = create();
+
+/**
+ * Sourced figures by ticker for the look-through (its `sourced` option), for listings the provider has no data for: a
+ * fund's look-through from its issuer's files, and the pipeline and storage figures. Empty with mock figures, which
+ * come with every snapshot.
+ */
+export const sourcedFigures: Record<string, SourcedFigures> = market.capacityMock
+	? {}
+	: Object.fromEntries(
+			dataset.companies.map((c) => {
+				const { fund, pipelineGw, storageGwhPerYear } = sourcedCapacity(c);
+				return [c.ticker, { fund, pipelineGw, storageGwhPerYear }];
+			})
+		);
 
 export const marketInfo: MarketInfo = { provider: market.name, mock: market.mock, capacityMock: market.capacityMock, priceInterval: market.priceInterval, projection2030: market.projection2030 };
 

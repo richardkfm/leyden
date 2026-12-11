@@ -6,35 +6,45 @@
 	import '../app.css';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { measure } from '#lib/format.ts';
 	import { LICENCE_URL, SOURCE_CODE_URL } from '#lib/site.ts';
 	import Wordmark from '#lib/components/Wordmark.svelte';
 
 	let { data, children } = $props();
 
 	const L = {
-		world: { href: resolve('/') + '#map', label: 'World' },
+		world: { href: resolve('/'), label: 'World' },
 		pace: { href: resolve('/') + '#pace', label: 'Pace' },
 		mix: { href: resolve('/') + '#mix', label: 'Supply and demand' },
 		companies: { href: resolve('/companies'), label: 'Companies' },
-		portfolio: { href: resolve('/portfolio'), label: 'Your portfolio' },
+		portfolio: { href: resolve('/portfolio'), label: 'Your portfolio', short: 'Portfolio' },
 		ranking: { href: resolve('/ranking'), label: 'Ranking' },
 		account: { href: resolve('/account'), label: 'Account' },
 		sources: { href: resolve('/sources'), label: 'Sources and methods' }
 	};
-	const links = [L.world, L.portfolio, L.pace, L.ranking, L.mix, L.companies];
-	const footer: { title: string; links: { href: string; label: string; external?: boolean }[] }[] = [
+	// Pages only, so the header fits one row on a phone and always shows where the user is; the home page's sections
+	// (Pace, Supply and demand) are in its own index and the footer. Without accounts on this server, the ranking
+	// and sign-in would lead to a "not set up" note: they are left out.
+	const links = $derived([L.world, L.companies, L.portfolio, ...(data.accounts ? [L.ranking] : []), { ...L.sources, label: 'Sources' }]);
+	const footer: { title: string; links: { href: string; label: string; external?: boolean }[] }[] = $derived([
 		{ title: 'Explore', links: [L.world, L.pace, L.mix, L.companies] },
-		{ title: 'Your money', links: [L.portfolio, L.ranking, L.account] },
+		{ title: 'Your money', links: data.accounts ? [L.portfolio, L.ranking, L.account] : [L.portfolio] },
 		{
 			title: 'About',
 			links: [L.sources, { href: SOURCE_CODE_URL, label: 'Source code', external: true }, { href: LICENCE_URL, label: 'Licence: GNU AGPL v3', external: true }]
 		}
-	];
-	const current = (href: string) => !href.includes('#') && page.url.pathname.startsWith(href) ? 'page' : undefined;
+	]);
+	const home = resolve('/');
+	const current = (href: string) =>
+		!href.includes('#') && (href === home ? page.url.pathname === home : page.url.pathname.startsWith(href)) ? 'page' : undefined;
 </script>
 
 <svelte:head>
 	<title>Leyden: who builds the power shift</title>
+	<meta
+		name="description"
+		content="Where the world builds renewable power, how far it is from {measure(data.target.value, data.target.unit)} by {data.target.year}, and who builds it."
+	/>
 	<meta property="og:type" content="website" />
 	<meta property="og:site_name" content="Leyden" />
 	<meta property="og:title" content="Leyden: who builds the power shift" />
@@ -55,7 +65,7 @@
 					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
 					<a href={L.account.href} data-testid="header-handle" aria-current={current(L.account.href)}>{data.user.handle}</a> · <button type="submit">Sign out</button>
 				</form>
-			{:else}
+			{:else if data.accounts}
 				<!-- A signed-in user whose account cannot be reached right now is not asked to sign in again. -->
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
 				<a class="acct" href={L.account.href} aria-current={current(L.account.href)}>{data.accountUnreachable ? 'Account' : 'Sign in'}</a>
@@ -65,8 +75,13 @@
 		<a class="title" href={resolve('/')}><Wordmark /></a>
 		<nav class="rule" aria-label="Sections">
 			{#each links as l (l.label)}
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
-				<a href={l.href} aria-current={current(l.href)}>{l.label}</a>
+				{#if 'short' in l}
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
+					<a href={l.href} aria-current={current(l.href)} aria-label={l.label}><span class="label-long">{l.label}</span><span class="label-short">{l.short}</span></a>
+				{:else}
+					<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
+					<a href={l.href} aria-current={current(l.href)}>{l.label}</a>
+				{/if}
 			{/each}
 		</nav>
 	</header>
@@ -202,8 +217,21 @@
 		.title {
 			padding: 0 0 8px;
 		}
+		/* One row: the five pages fit at 390 px; on a narrower screen the row scrolls rather than wraps. */
 		header nav {
-			gap: 0 20px;
+			gap: 0 12px;
+			flex-wrap: nowrap;
+			justify-content: space-between;
+			overflow-x: auto;
+			scrollbar-width: none;
+		}
+		header nav a {
+			flex: none;
+		}
+	}
+	@media (max-width: 370px) {
+		header nav {
+			gap: 0 8px;
 		}
 	}
 

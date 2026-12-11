@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareMix, shownTargets, STARTING_TARGETS, stepTarget, targetSum } from './targetmix.ts';
+import { compareMix, shownTargets, showsGaps, STARTING_TARGETS, stepTarget, targetSum } from './targetmix.ts';
 
 const DEFAULT_TARGETS = { sol: 25, win: 20, sto: 20, grid: 15, own: 20 };
 
@@ -21,6 +21,16 @@ describe('starting values', () => {
 	it('become the user\'s own with the first step', () => {
 		expect(stepTarget(null, 'sol', 1)).toEqual({ ...STARTING_TARGETS, sol: 25 });
 		expect(STARTING_TARGETS.sol).toBe(20);
+	});
+});
+
+describe('showsGaps (U4-2)', () => {
+	it("only against targets of the user's own that add up to 100%", () => {
+		expect(showsGaps(null)).toBe(false);
+		expect(showsGaps(DEFAULT_TARGETS)).toBe(true);
+		// One step from the starting values: the user's own, but 105%.
+		expect(showsGaps(stepTarget(null, 'sol', 1))).toBe(false);
+		expect(showsGaps({ ...DEFAULT_TARGETS, sol: 20 })).toBe(false);
 	});
 });
 
@@ -54,6 +64,12 @@ describe('compareMix', () => {
 		expect(win).toMatchObject({ currentPct: 0, targetPct: 20, toMatch: 200, status: 'under' });
 		expect(rows.find((r) => r.area === 'sto')!.status).toBe('on');
 		expect(rows.map((r) => r.area)).toEqual(['sol', 'win', 'sto', 'grid', 'own']);
+	});
+	it('leaves the unclassified part out of the shares and the amounts to match (B4-1)', () => {
+		// 700 of 1000 is in fund holdings no area can be given to; the 300 classified is split equally.
+		const rows = compareMix({ sol: 60, win: 60, sto: 60, grid: 60, own: 60 }, 1000, STARTING_TARGETS, 700);
+		expect(rows.every((r) => r.currentPct === 20 && r.status === 'on' && Math.abs(r.toMatch) < 1e-9)).toBe(true);
+		expect(compareMix({ ...zero }, 100, STARTING_TARGETS, 100).every((r) => r.currentPct === 0 && r.toMatch === 0)).toBe(true);
 	});
 	it('counts less than one point away as on target', () => {
 		const rows = compareMix({ sol: 255, win: 195, sto: 200, grid: 150, own: 200 }, 1000, DEFAULT_TARGETS);

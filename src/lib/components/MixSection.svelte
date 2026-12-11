@@ -1,12 +1,12 @@
 <script lang="ts">
 	import type { Datum, Source } from '#lib/data.ts';
-	import { formatValue } from '#lib/domain/lenses.ts';
-	import { num, share } from '#lib/format.ts';
+	import { formatValue, formatValues } from '#lib/domain/lenses.ts';
+	import { measure, percents } from '#lib/format.ts';
 	import { own } from '#lib/own.ts';
 	import BarList from './BarList.svelte';
 	import Donut from './Donut.svelte';
 	import SourceNote from './SourceNote.svelte';
-	import { C } from './palette.ts';
+	import { C, GROUP_COLORS } from './palette.ts';
 	import { resolve } from '$app/paths';
 
 	let { world, sources }: { world: Record<string, Datum>; sources: Source[] } = $props();
@@ -19,29 +19,31 @@
 		});
 
 	const MIX = { solar: 'Solar', wind: 'Wind', hydro: 'Hydro', other: 'Other' };
-	const MIX_COLORS: Record<string, string> = { solar: C.navy, hydro: C.blue, wind: C.teal, other: C.pale };
+	const MIX_COLORS: Record<string, string> = { solar: GROUP_COLORS.sol, hydro: C.blue, wind: GROUP_COLORS.win, other: C.pale };
 	const mix = $derived(pick('mix_', MIX).sort((a, b) => b.d.value - a.d.value));
 	const mixTotal = $derived(mix.reduce((s, m) => s + m.d.value, 0));
 	const mixYear = $derived(mix[0]?.d.year);
+	const mixTexts = $derived(formatValues(mix.map((m) => m.d.value), 'GW'));
 
 	const REGIONS = { china: 'China', eu: 'European Union', usa: 'United States', india: 'India', rest: 'Rest of world' };
 	const added = $derived(pick('added_', REGIONS).sort((a, b) => (a.key === 'rest' ? 1 : b.key === 'rest' ? -1 : b.d.value - a.d.value)));
 	const addedWorld = $derived(own(world, 'added_world'));
 	let mode: 'gw' | 'share' = $state('gw');
-	const addedRows = $derived(
-		added.map((r) => ({
+	const addedRows = $derived.by(() => {
+		const texts = mode === 'gw' || !addedWorld ? formatValues(added.map((r) => r.d.value), 'GW') : percents(added.map((r) => r.d.value / addedWorld.value));
+		return added.map((r, i) => ({
 			label: r.label,
 			value: r.d.value,
-			text: mode === 'gw' || !addedWorld ? gw(r.d.value) : share(r.d.value / addedWorld.value),
+			text: texts[i],
 			color: r.key === 'china' ? C.navy : r.key === 'rest' ? C.pale : C.blue
-		}))
-	);
+		}));
+	});
 
 	const RACE = { demand_growth: 'New electricity demand', clean_growth: 'New clean generation (renewables and nuclear)', wind_solar_growth: 'of which wind and solar' };
 	const race = $derived(
 		Object.entries(RACE).flatMap(([k, label]) => {
 			const d = own(world, k);
-			return d ? [{ label: `${label}, ${d.year}`, value: d.value, text: num(d.value, 1) + ' ' + d.unit, color: k === 'demand_growth' ? C.rust : C.navy, d }] : [];
+			return d ? [{ label: `${label}, ${d.year}`, value: d.value, text: measure(d.value, d.unit), color: k === 'demand_growth' ? C.rust : C.navy, d }] : [];
 		})
 	);
 	const clean = $derived(own(world, 'clean_growth'));
@@ -59,7 +61,7 @@
 			<h3 class="serif">Installed capacity by technology</h3>
 			{#if mix.length}
 				<Donut
-					slices={mix.map((m) => ({ label: m.label, value: m.d.value, text: gw(m.d.value), color: MIX_COLORS[m.key] }))}
+					slices={mix.map((m, i) => ({ label: m.label, value: m.d.value, text: mixTexts[i], color: MIX_COLORS[m.key] }))}
 					totalLabel="Total, end of {mixYear}"
 					totalText={gw(mixTotal)}
 					title="Donut chart of renewable capacity at the end of {mixYear} by technology"
@@ -102,8 +104,8 @@
 			{#if spare}
 				<p class="note">
 					{spare.value >= 0
-						? `Clean power covered ${spare.year}'s new demand with ${num(spare.value, 1)} ${spare.unit} to spare.`
-						: `Clean power fell ${num(-spare.value, 1)} ${spare.unit} short of ${spare.year}'s new demand.`}
+						? `Clean power covered ${spare.year}'s new demand with ${measure(spare.value, spare.unit)} to spare.`
+						: `Clean power fell ${measure(-spare.value, spare.unit)} short of ${spare.year}'s new demand.`}
 				</p>
 			{/if}
 			{#if race.length}<SourceNote {sources} ids={race.map((r) => r.d.sourceId)} />{/if}

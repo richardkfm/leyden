@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STARTING_TARGETS } from './domain/targetmix.ts';
-import { emptyPortfolio, parsePortfolio, salvagePortfolio } from './portfolio.ts';
+import { emptyPortfolio, MAX_AMOUNT, MAX_HOLDINGS, parsePortfolio, salvagePortfolio } from './portfolio.ts';
 
 describe('parsePortfolio', () => {
 	it('accepts a valid portfolio and fills missing targets with the starting values', () => {
@@ -40,6 +40,35 @@ describe('parsePortfolio', () => {
 		['unknown version', { v: 3, currency: 'EUR', holdings: [] }]
 	])('rejects %s', (_n, v) => {
 		expect(parsePortfolio(v)).toBeNull();
+	});
+});
+
+describe('repeated tickers', () => {
+	const holdings = [
+		{ ticker: 'NEE', amount: 1000 },
+		{ ticker: 'OTHER', amount: 10, label: 'Fund X' },
+		{ ticker: 'VWS', amount: 5 },
+		{ ticker: 'NEE', amount: 500.5 },
+		{ ticker: 'OTHER', amount: 20, label: 'Fund X' }
+	];
+	const merged = [
+		{ ticker: 'NEE', amount: 1500.5 },
+		{ ticker: 'OTHER', amount: 10, label: 'Fund X' },
+		{ ticker: 'VWS', amount: 5 },
+		{ ticker: 'OTHER', amount: 20, label: 'Fund X' }
+	];
+	it('adds them up in both parsers, keeping holdings outside the list apart', () => {
+		expect(parsePortfolio({ currency: 'EUR', holdings })?.holdings).toEqual(merged);
+		expect(salvagePortfolio({ currency: 'EUR', holdings })).toEqual({ portfolio: { v: 2, currency: 'EUR', holdings: merged, targets: null }, dropped: 0 });
+	});
+	it('caps the sum, but never below a converted amount already over the cap', () => {
+		const cap = (a: number, b: number) => parsePortfolio({ currency: 'EUR', holdings: [{ ticker: 'NEE', amount: a }, { ticker: 'NEE', amount: b }] })?.holdings;
+		expect(cap(MAX_AMOUNT - 1, 5)).toEqual([{ ticker: 'NEE', amount: MAX_AMOUNT }]);
+		expect(cap(1.5 * MAX_AMOUNT, 5)).toEqual([{ ticker: 'NEE', amount: 1.5 * MAX_AMOUNT }]);
+	});
+	it('merges before the salvage parser keeps the first MAX_HOLDINGS', () => {
+		const many = Array.from({ length: MAX_HOLDINGS + 1 }, () => ({ ticker: 'NEE', amount: 1 }));
+		expect(salvagePortfolio({ currency: 'EUR', holdings: many })).toMatchObject({ portfolio: { holdings: [{ ticker: 'NEE', amount: MAX_HOLDINGS + 1 }] }, dropped: 0 });
 	});
 });
 

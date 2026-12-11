@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { otherLabel, parseMoneyInput } from '#lib/domain/brokercsv.ts';
+	import { decimalStyleOf, otherLabel, parseMoneyInput, type DecimalStyle } from '#lib/domain/brokercsv.ts';
 	import { amountProblem, amountText, checkAmount } from '#lib/domain/holdings.ts';
 	import { OTHER, type Currency } from '#lib/domain/lookthrough.ts';
-	import { money } from '#lib/format.ts';
+	import { money, moneyEntered } from '#lib/format.ts';
 	import { MAX_AMOUNT, MAX_LABEL } from '#lib/portfolio.ts';
 
 	interface Option {
@@ -20,8 +20,10 @@
 		onadd: (ticker: string, amount: number, label?: string) => { capped: boolean; now: number };
 		/** Counts changes to the list; the messages here are about the last add and are cleared by any later change. */
 		edits: number;
+		/** The decimal style amounts show in, the one the user last typed. */
+		style: DecimalStyle;
 	}
-	let { currency, companies, funds, held, onadd, edits }: Props = $props();
+	let { currency, companies, funds, held, onadd, edits, style = $bindable() }: Props = $props();
 
 	const byName = (a: Option, b: Option) => a.name.localeCompare(b.name, 'en');
 	const sortedCompanies = $derived([...companies].sort(byName));
@@ -66,7 +68,8 @@
 			addMsg = amountProblem(c, currency) + ' Nothing was added.';
 			return;
 		}
-		addAmount = amountText(c.amount);
+		style = decimalStyleOf(addAmount) ?? style;
+		addAmount = amountText(c.amount, style);
 		const label = addTicker === OTHER ? addLabel.trim().slice(0, MAX_LABEL) || undefined : undefined;
 		const existed = addTicker !== OTHER && held.includes(addTicker);
 		const r = onadd(addTicker, c.amount, label);
@@ -77,7 +80,7 @@
 			: c.capped
 				? `Amounts are capped at ${cap} per holding, so ${cap} was added.`
 				: '';
-		addDone = existed ? `Added ${money(c.amount, currency, true)} to ${name} (now ${money(r.now, currency, true)}).` : `Added ${name}, ${money(r.now, currency, true)}.`;
+		addDone = existed ? `Added ${moneyEntered(c.amount, currency)} to ${name} (now ${moneyEntered(r.now, currency)}).` : `Added ${name}, ${moneyEntered(r.now, currency)}.`;
 		addLabel = '';
 	}
 </script>

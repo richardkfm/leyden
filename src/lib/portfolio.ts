@@ -1,6 +1,6 @@
 // The portfolio as the user owns it. Private: never part of any public response.
 import { AREAS, type Area } from './domain/areas.ts';
-import type { Currency, Holding } from './domain/lookthrough.ts';
+import { OTHER, type Currency, type Holding } from './domain/lookthrough.ts';
 import { STARTING_TARGETS } from './domain/targetmix.ts';
 
 export interface Portfolio {
@@ -46,6 +46,27 @@ function parseHolding(h: unknown): Holding | null {
 	return label === undefined ? { ticker, amount } : { ticker, amount, label };
 }
 
+/**
+ * Adds up holdings of the same company, so each ticker appears once (the page keys its rows by ticker). The sum is
+ * capped at MAX_AMOUNT, or at the larger part when a converted amount is already above it. Holdings outside the list
+ * (OTHER) stay apart.
+ */
+function mergeRepeated(list: Holding[]): Holding[] {
+	const out: Holding[] = [];
+	const at = new Map<string, number>();
+	for (const h of list) {
+		const i = h.ticker === OTHER ? undefined : at.get(h.ticker);
+		if (i === undefined) {
+			at.set(h.ticker, out.length);
+			out.push(h);
+			continue;
+		}
+		const prev = out[i].amount;
+		out[i] = { ...out[i], amount: Math.min(prev + h.amount, Math.max(MAX_AMOUNT, prev, h.amount)) };
+	}
+	return out;
+}
+
 const isTarget = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 100;
 /**
  * Reads stored targets: null when none were set. `strict` rejects the whole input (undefined) on a bad value;
@@ -87,7 +108,7 @@ export function parsePortfolio(input: unknown): Portfolio | null {
 	}
 	const targets = parseTargets(o.targets, true, o.v === undefined);
 	if (targets === undefined) return null;
-	return { v: VERSION, currency, holdings, targets };
+	return { v: VERSION, currency, holdings: mergeRepeated(holdings), targets };
 }
 
 export interface Salvaged {
@@ -108,9 +129,11 @@ export function salvagePortfolio(input: unknown): Salvaged | null {
 	const list = Array.isArray(o.holdings) ? o.holdings : [];
 	// Without a known currency the amounts cannot be trusted, so they count as unreadable.
 	if (!currency) return list.length ? { portfolio: emptyPortfolio(), dropped: list.length } : null;
-	const holdings = list.flatMap((h) => parseHolding(h) ?? []).slice(0, MAX_HOLDINGS);
+	const read = list.flatMap((h) => parseHolding(h) ?? []);
+	const merged = mergeRepeated(read);
+	const holdings = merged.slice(0, MAX_HOLDINGS);
 	const targets = parseTargets(o.targets, false, o.v === undefined) ?? null;
-	return { portfolio: { v: VERSION, currency, holdings, targets }, dropped: list.length - holdings.length };
+	return { portfolio: { v: VERSION, currency, holdings, targets }, dropped: list.length - read.length + merged.length - holdings.length };
 }
 
 export const STORAGE_KEY = 'leyden-portfolio';

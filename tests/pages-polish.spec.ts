@@ -173,7 +173,7 @@ test.describe('number formats', () => {
 
 	test('market value says it is in US dollars next to a price in another currency (D-12)', async ({ page }) => {
 		await page.goto('/companies/VWS');
-		await expect(page.getByTestId('market-value')).toHaveText(/^Market value, USD\s*\$[\d,.]+\sbn$/);
+		await expect(page.getByTestId('market-value')).toHaveText(/^Market value, USD\s*\$[\d,.]+\sbn,\s*as of \d{1,2} \w+ \d{4}$/);
 	});
 
 	test('fund shares use one precision per list (D-11)', async ({ page }) => {
@@ -342,6 +342,25 @@ test.describe('sources and methods', () => {
 		await expect(page.getByTestId('src-market')).toBeVisible();
 	});
 
+	test('the methods come first, full width and readable, with an index under the lede (D4-3)', async ({ page, isMobile }) => {
+		await page.goto('/sources');
+		const index = page.getByTestId('sources-index');
+		await expect(index.getByRole('link')).toHaveText(['Methods', 'Datasets', 'Company reports', 'Fund holdings', 'Market data']);
+		for (const a of await index.getByRole('link').all()) expect((await a.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+		const methods = page.locator('#methods');
+		const first = page.locator('#sources h2.group').first();
+		expect((await methods.boundingBox())!.y).toBeLessThan((await first.boundingBox())!.y);
+		await expect(methods.locator('> p').first()).toHaveCSS('font-size', '16px');
+		const cards = page.getByTestId('lookthrough-example').locator('.card');
+		await expect(cards.locator('.kicker')).toHaveText(['An owner', 'A maker', 'A fund']);
+		const ys = await cards.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+		// One row on desktop, stacked on phones.
+		if (isMobile) expect(new Set(ys).size).toBe(3);
+		else expect(new Set(ys).size).toBe(1);
+		await index.getByRole('link', { name: 'Fund holdings' }).click();
+		await expect(page.locator('#fund-holdings')).toBeInViewport();
+	});
+
 	test('the look-through method has an anchor and a worked example from sourced figures (I-5)', async ({ page }) => {
 		await page.goto('/sources#methods-lookthrough');
 		await expect(page.getByRole('heading', { name: 'Look-through and ranking' })).toBeInViewport();
@@ -350,13 +369,16 @@ test.describe('sources and methods', () => {
 		await expect(ex).toContainText('one millionth of NextEra Energy');
 		// One millionth of the company: GW of the company are kW of the stake.
 		await expect(ex).toContainText(`NextEra Energy owns ${plain(capacity(companyFigure('NEE', 'owned_gw')))}`);
-		await expect(ex).toContainText(`${plain(power(companyFigure('NEE', 'owned_gw') * 1000))} of owned capacity`);
+		await expect(ex).toContainText(`${plain(power(companyFigure('NEE', 'owned_gw') * 1000))} of owned wind and solar`);
+		// Owned capacity is wind and solar only; the target and the benchmark count all renewables (I4-3).
+		await expect(page.locator('.methods')).toContainText('hydro, geothermal and bioenergy are left out');
 		await expect(ex).toContainText(`${plain(power(companyFigure('FSLR', 'shipped_gw_per_year') * 1000))} shipped a year`);
 		await expect(ex).not.toContainText('hypothetical');
 		await expect(ex).toContainText('never added');
 		// The ranking counts owned capacity only, per €1,000 of everything entered.
 		await expect(ex).toContainText('per €1,000 of the whole portfolio entered');
 		await expect(ex).toContainText('Makers’ shipments do not count');
+		await expect(ex).toContainText('more debt or their price has fallen');
 		await expect(ex).toContainText(`about ${plain(power(perPersonW(worldFigure('target'), worldFigure('population'))))} each`);
 		await expect(ex).toContainText('still counts in the share of the portfolio in the transition');
 		await expect(ex).toContainText('Not split by country');
@@ -364,19 +386,30 @@ test.describe('sources and methods', () => {
 		await expect(page.locator('.methods')).toContainText('not a recommendation');
 		// Figures count as reported; the basis tag only informs.
 		await expect(page.locator('.methods')).toContainText('Figures count as reported');
+		await expect(page.locator('.methods')).toContainText('do not follow share prices');
 		await expect(page.locator('.methods')).toContainText('consolidated (it includes partners’ shares, so it can overstate a holder’s share)');
 		for (const href of await ex.locator('sup a').evaluateAll((as) => as.map((a) => a.getAttribute('href')))) expect(href).toMatch(/^\/sources#src-\d+$/);
 	});
 
-	test('the portfolio and the ranking link to the method (I-5)', async ({ page }) => {
+	test('the ranking links to the method (I-5)', async ({ page }) => {
+		// Without a database the ranking page shows only the "not set up" note.
+		test.skip(!process.env.TEST_DATABASE_URL, 'Set TEST_DATABASE_URL to a Postgres database to run the account specs.');
 		await page.goto('/ranking');
+		// Owned figures are wind and solar only, and the title says so (I4-3).
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Most wind and solar watts owned per €1,000 invested');
 		await expect(page.getByTestId('ranking-measure')).toContainText('Figures count as each company reports them');
+		await expect(page.getByTestId('ranking-prices')).toContainText('do not follow share prices');
+		// What raises the measure besides capacity, in neutral words (I4-2).
+		await expect(page.getByTestId('ranking-prices')).toContainText('not value for money');
 		await expect(page.getByTestId('ranking-measure')).not.toContainText('left out, and so are consolidated');
 		// A column, not a line across the whole page (D3-3).
 		expect((await page.getByTestId('ranking-measure').boundingBox())!.width).toBeLessThanOrEqual(720);
 		await page.getByTestId('ranking-measure').getByTestId('methods-link').click();
 		await expect(page).toHaveURL(/\/sources#methods-lookthrough$/);
 		await expect(page.getByRole('heading', { name: 'Look-through and ranking' })).toBeInViewport();
+	});
+
+	test('the portfolio links to the method (I-5)', async ({ page }) => {
 		await page.goto('/portfolio');
 		await expect(async () => {
 			await page.getByRole('button', { name: 'Load demo portfolio' }).click({ timeout: 1000 });

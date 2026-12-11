@@ -31,23 +31,29 @@
 	<div class="head">
 		<div>
 			<p class="kicker">Ranking</p>
-			<h1 class="serif page-title">Most owned clean watts per €1,000 invested</h1>
+			<h1 class="serif page-title">Most wind and solar watts owned per €1,000 invested</h1>
 		</div>
 	</div>
-	<MockBanner market={data.marketInfo} />
-	<p class="meta measure" data-testid="ranking-measure">
-		Ranks the clean capacity each euro owns through the companies held, by stake, so no one's wealth is visible. Only capacity
-		the companies own counts: makers' yearly shipments (solar modules, wind turbines) are a different measure and are left
-		out. Figures count as each company reports them; a tag on company pages and holding lines says when a figure is
-		consolidated (it includes partners' shares, so it can overstate a holder's share), pro rata or a lower bound. Holdings the
-		market data provider gives no market value for add 0 W but still count in the euros, so they lower a portfolio's value.
-		Only public accounts with a saved portfolio appear. Values use the market data shown on company pages{data.marketInfo.mock ? ', which is mock data for now' : data.marketInfo.capacityMock ? '; company capacity is mock data for now' : ''}.
-		<a href="{resolve('/sources')}#methods-lookthrough" data-testid="methods-link">How the ranking is worked out</a>
-	</p>
-
 	{#if !data.enabled}
 		<p class="lede" data-testid="accounts-off">{NOT_SET_UP}</p>
 	{:else}
+		<MockBanner market={data.marketInfo} />
+		<p class="meta measure" data-testid="ranking-measure">
+			Ranks the wind and solar capacity each euro owns through the companies held, by stake, so no one's wealth is visible. Only
+			capacity the companies own counts: makers' yearly shipments (solar modules, wind turbines) are a different measure and are left
+			out. Figures count as each company reports them; a tag on company pages and holding lines says when a figure is
+			consolidated (it includes partners' shares, so it can overstate a holder's share), pro rata or a lower bound. Holdings the
+			market data provider gives no market value for add 0 W but still count in the euros, so they lower a portfolio's value.
+			Only public accounts with a saved portfolio appear. Values use the market data shown on company pages{data.marketInfo.mock ? ', which is mock data for now' : data.marketInfo.capacityMock ? '; company capacity is mock data for now' : ''}.
+			<a href="{resolve('/sources')}#methods-lookthrough" data-testid="methods-link">How the ranking is worked out</a>
+		</p>
+		<p class="meta measure" data-testid="ranking-prices">
+			Amounts count as entered and do not follow share prices: when a company's market value falls, the same euros are a bigger
+			stake, so the value of a portfolio holding it rises. Watts per €1,000 is also higher for companies whose shares are cheap
+			compared with what they own, for example because they carry more debt or their price has fallen: it measures capacity per
+			euro, not value for money.
+		</p>
+
 		{#if data.viewer}
 			<p class="you" data-testid="you">
 				{#if me}
@@ -86,7 +92,7 @@
 		{:else}
 			<figure class="hist">
 				{#if me}<span class="you-label" style:left="{pct(me.wattsPer1000Eur)}%">You</span>{/if}
-				<svg viewBox="0 0 640 100" preserveAspectRatio="none" role="img" aria-label="Histogram of {data.count} public portfolios by owned watts per 1,000 euros{me ? ', with your position marked' : ''}">
+				<svg viewBox="0 0 640 100" preserveAspectRatio="none" role="img" aria-label="Histogram of {data.count} public portfolios by wind and solar watts owned per 1,000 euros{me ? ', with your position marked' : ''}">
 					{#each data.hist.counts as c, i (i)}
 						<rect x={X0 + i * bw} y={BASE - (c / cmax) * H} width={bw - 1} height={(c / cmax) * H} fill={C.pale} />
 					{/each}
@@ -99,14 +105,14 @@
 						<span class:first={i === 0} class:last={i === ticks.length - 1} class:minor={i % 2 === 1} style:left="{pct(t)}%">{fmt(t)} W</span>
 					{/each}
 				</div>
-				<SourceNote sources={data.sources} ids={data.sourceIds} market={data.marketInfo} lead="Owned watts per €1,000 of each public portfolio." />
+				<SourceNote sources={data.sources} ids={data.sourceIds} market={data.marketInfo} lead="Wind and solar watts owned per €1,000 of each public portfolio." />
 			</figure>
 
 			<table data-testid="ranking-table">
-				<caption class="visually-hidden">Public portfolios by owned watts per €1,000, highest first</caption>
+				<caption class="visually-hidden">Public portfolios by wind and solar watts owned per €1,000, highest first</caption>
 				<colgroup><col class="c-rank" /><col /><col class="c-mix" /><col class="c-num" /></colgroup>
 				<thead>
-					<tr><th scope="col">#</th><th scope="col">Name</th><th scope="col">Mix</th><th scope="col" class="num"><abbr title="Owned watts per €1,000">W per €1k</abbr></th></tr>
+					<tr><th scope="col">#</th><th scope="col">Name</th><th scope="col">Mix</th><th scope="col" class="num"><abbr title="Wind and solar watts owned per €1,000">W per €1k</abbr></th></tr>
 				</thead>
 				<tbody>
 					{#each rows as r (r.entry.handle)}

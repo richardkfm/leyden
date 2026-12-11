@@ -1352,6 +1352,23 @@
      "close": 34.17
     }
    ]
+  },
+  "GEV": {
+   "at": "2026-12-04T06:00:00.000Z",
+   "data": [
+    {
+     "date": "2025-11-28",
+     "close": 600.0
+    },
+    {
+     "date": "2026-05-29",
+     "close": 640.0
+    },
+    {
+     "date": "2026-11-27",
+     "close": 700.0
+    }
+   ]
   }
  },
  "overview": {
@@ -1381,6 +1398,21 @@
     "marketCap": 20000000000,
     "targetMean": null,
     "ratings": null
+   }
+  },
+  "GEV": {
+   "at": "2026-09-01T06:00:00.000Z",
+   "data": {
+    "currency": "USD",
+    "marketCap": 190000000000,
+    "targetMean": 720,
+    "ratings": {
+     "strongBuy": 5,
+     "buy": 10,
+     "hold": 8,
+     "sell": 1,
+     "strongSell": 0
+    }
    }
   }
  }

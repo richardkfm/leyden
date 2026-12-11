@@ -171,6 +171,11 @@ a:hover {
 	color: var(--muted);
 	line-height: 1.45;
 }
+/* A projection label (Analyst target ≥15%, 2030 ≥60%, Neither): one neutral style wherever it shows, so none reads as a signal. */
+.projection {
+	font-weight: 600;
+	color: var(--ink);
+}
 
 .rule {
 	border-top: 1px solid var(--ink);
@@ -207,9 +212,14 @@ a:hover {
 	color: #fff;
 }
 
-.btn:disabled {
+.btn:disabled,
+.btn[aria-disabled='true'] {
 	opacity: 0.4;
 	cursor: default;
+}
+
+.btn[aria-disabled='true']:hover {
+	background: #fff;
 }
 
 /* A row of buttons that act as one switch. */

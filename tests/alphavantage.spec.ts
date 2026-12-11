@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test';
 import { capacity } from '../src/lib/format.ts';
-import { companyFigure, plain } from './data.ts';
+import { companyFigure, fundListedShare, plain } from './data.ts';
 
 // This server reads tests/fixtures/alphavantage-cache.json, made-up prices in the Alpha Vantage cache format:
-// FSLR has prices, market value and analysts; BEP has prices and a market value; ENR has prices only; the other listings
-// have no prices.
+// FSLR has prices, market value and analysts; BEP has prices and a market value; ENR has prices only; GEV has prices and
+// an overview too old to use; the other listings have no prices. The config moves the fetch times to today.
 // Capacity and fund holdings come from the committed, sourced CSVs in data/.
 const AV = `http://localhost:${Number(process.env.PW_PORT ?? 4173) + 3}`;
 
@@ -33,7 +33,25 @@ test('a company shows sourced capacity with its report, and the mean target with
 	await expect(page.getByTestId('targets')).toContainText('Mean $260');
 	await expect(page.getByTestId('targets')).not.toContainText('Low');
 	await expect(page.getByTestId('ratings')).toContainText('28 analysts');
+	// Market value and targets carry their date, which can differ from the price's (I4-4).
+	await expect(page.getByTestId('market-value-asof')).toHaveText(/^as of \d{1,2} \w+ \d{4}$/);
+	await expect(page.getByTestId('targets-asof')).toHaveText(/^Ratings and targets as of \d{1,2} \w+ \d{4}; price as of 27 Nov 2026\.$/);
 	await expect(page.getByTestId('source-note').first()).toContainText('Weekly closing prices');
+});
+
+test('a market value too old to use is "No data" with the reason, and its holding adds no watts (I4-4)', async ({ page }) => {
+	await page.goto(AV + '/companies/GEV');
+	await expect(page.getByTestId('market-value')).toContainText('No data');
+	await expect(page.getByTestId('market-value-asof')).toHaveText(/^market data too old: from \d{1,2} \w+ \d{4}, more than 60 days ago$/);
+	await expect(page.getByTestId('analysts-too-old')).toBeVisible();
+	await expect(page.getByTestId('ratings')).toHaveCount(0);
+	await page.goto(AV + '/portfolio');
+	const file = { name: 'b.csv', mimeType: 'text/csv', buffer: Buffer.from('Ticker;Amount\nGEV;1000\nBEP;1000\n') };
+	await page.getByLabel(/Import a broker CSV/).setInputFiles(file);
+	const row = page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem').filter({ hasText: 'GE Vernova' });
+	await expect(row.getByTestId('holding-watts')).toHaveText('0 W: market data too old: the market value is more than 60 days old');
+	// Only Brookfield's market value is used, so the range is one day.
+	await expect(page.getByTestId('market-value-dates')).toHaveText(/^Market values as of \d{1,2} \w+ \d{4}\.$/);
 });
 
 test('a company without sourced figures says "No data" for each', async ({ page }) => {
@@ -92,6 +110,29 @@ test('portfolio: listings without market data stay in the transition, with the r
 	await expect(page.getByTestId('owned-w')).toHaveText('0 W');
 	await expect(page.getByTestId('shipped-w')).not.toHaveText('0 W a year');
 	await expect(page.getByTestId('horizon').getByRole('img')).toHaveAttribute('aria-label', /Not in Leyden's list 0%/);
+});
+
+test("portfolio: a fund without market data keeps its issuer's area mix and regions, and the rest is not classified by area (B4-1)", async ({ page }) => {
+	await page.goto(AV + '/portfolio');
+	const file = { name: 'b.csv', mimeType: 'text/csv', buffer: Buffer.from('Ticker;Amount\nICLN;10000\n') };
+	await page.getByLabel(/Import a broker CSV/).setInputFiles(file);
+	const row = page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem').filter({ hasText: 'iShares Global Clean Energy' });
+	await expect(row.getByTestId('holding-watts')).toHaveText('0 W: no market data from the market data provider yet');
+	await expect(page.getByTestId('target-unclassified')).toContainText(`${Math.round((1 - fundListedShare('ICLN')) * 100)}% of what you hold on Leyden's list is in fund holdings Leyden does not list`);
+	await expect(page.getByTestId('target-sol')).not.toContainText('Now 0%');
+	await expect(page.getByTestId('region-unsplit')).not.toContainText('100%');
+});
+
+test('portfolio: a pipeline or storage sum without any market value is "No data", and a partial one says how many it comes from (I4-5)', async ({ page }) => {
+	await page.goto(AV + '/portfolio');
+	const file = { name: 'b.csv', mimeType: 'text/csv', buffer: Buffer.from('Ticker;Amount\nFLNC;1000\nFSLR;1000\nNEE;1000\n') };
+	await page.getByLabel(/Import a broker CSV/).setInputFiles(file);
+	await expect(page.getByTestId('storage-wh')).toHaveText('No data');
+	await expect(page.getByTestId('storage-note')).toHaveText('1 holding with a storage figure has no market value.');
+	await expect(page.getByTestId('pipeline-w')).not.toHaveText('No data');
+	await expect(page.getByTestId('pipeline-note')).toHaveText('From 1 of 2 holdings with a pipeline figure; the rest have no market value.');
+	await page.getByRole('button', { name: /Remove NextEra/ }).click();
+	await expect(page.getByTestId('pipeline-note')).toHaveCount(0);
 });
 
 test('portfolio: owned watts from consolidated figures are named under the headline and tagged on the line', async ({ page }) => {

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { linear, linePath, ticksUpTo } from '#lib/chart.ts';
 	import { project, type Point } from '#lib/domain/scenario.ts';
+	import { measure, rate as pct, tickDecimals } from '#lib/format.ts';
 	import { C } from './palette.ts';
 
 	interface Props {
@@ -27,6 +28,7 @@
 	// The axis ends at the first round value just above the target and the data (12 TW for 11.2 TW), so the curves use the height.
 	const yTicks = $derived(ticksUpTo(Math.max(target.value, ...history.map((p) => p.value)) * 1.03));
 	const yMax = $derived(yTicks[yTicks.length - 1]);
+	const yDigits = $derived(tickDecimals(yTicks));
 	const x = $derived(linear([first, target.year], [m.l, w - m.r]));
 	const y = $derived(linear([0, yMax], [h - m.b, m.t]));
 	const xTicks = $derived([...new Set([first, ...history.filter((p) => p.year % 5 === 0).map((p) => p.year), base.year, target.year])]);
@@ -34,7 +36,7 @@
 
 	const path = (pts: Point[]) => linePath(pts.map((p) => [x(p.year), y(p.value)]));
 	const end = $derived(proj[proj.length - 1].value);
-	const fmt = (v: number) => v.toFixed(2) + ' ' + unit;
+	const fmt = (v: number) => measure(v, unit, 2);
 
 	let hy: number | null = $state(null);
 	const valueAt = (yr: number) => (yr <= base.year ? history.find((p) => p.year === yr)?.value : proj.find((p) => p.year === yr)?.value);
@@ -69,8 +71,8 @@
 	});
 	const summary = $derived(
 		`Line chart of world renewable capacity. Built ${fmt(history[0].value)} in ${first}, ${fmt(base.value)} in ${base.year}. ` +
-			`At ${(rate * 100).toFixed(1)}% a year it reaches ${fmt(end)} in ${target.year}; the target is ${fmt(target.value)}, ` +
-			`which needs ${(required * 100).toFixed(1)}% a year.`
+			`At ${pct(rate)} a year it reaches ${fmt(end)} in ${target.year}; the target is ${fmt(target.value)}, ` +
+			`which needs ${pct(required)} a year.`
 	);
 </script>
 
@@ -93,19 +95,19 @@
 		</defs>
 		{#each yTicks as t (t)}
 			<line x1={m.l} x2={w - m.r} y1={y(t)} y2={y(t)} stroke={C.grid} />
-			<text x={m.l - 6} y={y(t) + 4} class="tick" text-anchor="end">{t} {unit}</text>
+			<text x={m.l - 6} y={y(t) + 4} class="tick" text-anchor="end">{measure(t, unit, yDigits)}</text>
 		{/each}
 		{#each xTicks as t (t)}
 			<text x={x(t)} y={h - 6} class="tick" text-anchor="middle">{t}</text>
 		{/each}
 		<line x1={m.l} x2={w - m.r} y1={y(target.value)} y2={y(target.value)} stroke={C.rust} stroke-dasharray="6 4" stroke-width="1.5" />
-		<text x={w - m.r + 4} y={y(target.value) + 4} class="end" fill={C.rust}>{target.value} {unit}</text>
+		<text x={w - m.r + 4} y={y(target.value) + 4} class="end" fill={C.rust}>{measure(target.value, unit)}</text>
 		<g clip-path="url(#{uid}-clip)" fill="none">
 			<path d={path(need)} stroke={C.grey} stroke-width="1.5" stroke-dasharray="3 3" data-testid="path-needed" />
 			<path d={path(proj)} stroke={C.blue} stroke-width="2.5" stroke-dasharray="8 4" data-testid="path-scenario" />
 			<path d={path(history)} stroke={C.navy} stroke-width="3" />
 		</g>
-		<text x={w - m.r + 4} y={endY + 4} class="end" fill={C.blue}>{end.toFixed(1)} {unit}</text>
+		<text x={w - m.r + 4} y={endY + 4} class="end" fill={C.blue}>{measure(end, unit)}</text>
 		{#if hy !== null}
 			{@const v = valueAt(hy)!}
 			<line x1={x(hy)} x2={x(hy)} y1={m.t} y2={h - m.b} stroke={C.ink} />

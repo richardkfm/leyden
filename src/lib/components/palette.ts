@@ -30,3 +30,14 @@ export const C = {
 
 // A neutral mid grey, about 2:1 on paper, so the bar stays visible and reads as grey.
 export const PRIVATE_MIX_COLOR = '#ABABAB';
+
+/**
+ * The projections bar: a neutral sand ramp with no group colour, so no label reads as a signal; the darkest is 3.5:1
+ * on paper. Holdings outside Leyden's list are hatched on the track colour.
+ */
+export const PROJECTION_COLORS = {
+	quick: '#8C8577',
+	long: '#B5AE9F',
+	steady: '#DAD6CC',
+	other: `repeating-linear-gradient(135deg, ${C.grey} 0 1px, ${C.track} 1px 4px)`
+};

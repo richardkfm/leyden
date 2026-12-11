@@ -1,9 +1,19 @@
 import { parseCsv, parseCsvObjects } from './domain/csv.ts';
 import { LENS_KEYS, lensOf, type LensKey } from './domain/lenses.ts';
 
+/** How /sources groups a source: the open datasets the charts use, the companies' own reports, the issuers' fund files. */
+export type SourceKind = 'dataset' | 'report' | 'fund';
+export const SOURCE_KINDS: { kind: SourceKind; title: string }[] = [
+	{ kind: 'dataset', title: 'Datasets' },
+	{ kind: 'report', title: 'Company reports' },
+	{ kind: 'fund', title: 'Fund holdings' }
+];
+
 export interface Source {
 	id: string;
+	/** Number on /sources, in the order the list shows: by kind, then as in sources.csv. */
 	n: number;
+	kind: SourceKind;
 	publisher: string;
 	title: string;
 	year: string;
@@ -150,7 +160,7 @@ export function buildDataset(files: {
 		if (!r.id || !r.publisher || !r.title) throw new Error(`sources.csv row ${i + 2}: id, publisher and title are required`);
 		for (const k of ['url', 'licence_url'])
 			if (!/^https:\/\//.test(r[k])) throw new Error(`sources.csv row ${i + 2}: ${k} must start with https://`);
-		return { id: r.id, n: i + 1, publisher: r.publisher, title: r.title, year: r.year, licence: r.licence, licenceUrl: r.licence_url, url: r.url, usedFor: r.used_for };
+		return { id: r.id, n: 0, kind: 'report' as SourceKind, publisher: r.publisher, title: r.title, year: r.year, licence: r.licence, licenceUrl: r.licence_url, url: r.url, usedFor: r.used_for };
 	});
 	const ids = new Set(sources.map((s) => s.id));
 	if (ids.size !== sources.length) throw new Error('sources.csv: duplicate id');
@@ -298,6 +308,21 @@ export function buildDataset(files: {
 		// Issuer files round each weight, so the country split may miss 100% by a little.
 		if (f.countries.length && Math.abs(sum(f.countries) - 1) > 0.02) throw new Error(`fund-countries.csv: weights of ${t} must add up to 100%`);
 	}
+
+	// Sources are numbered in the order /sources lists them, so a footnote [n] is found in sequence.
+	const datasets = new Set([
+		...Object.values(world).map((d) => d.sourceId),
+		...history.map((d) => d.sourceId),
+		...Object.values(countries).flatMap((c) => Object.values(c.values).map((d) => d!.sourceId)),
+		...companies.map((c) => c.sourceId),
+		fxSource,
+		'natural-earth'
+	]);
+	const fundFiles = new Set(Object.values(funds).map((f) => f.sourceId));
+	for (const src of sources) src.kind = datasets.has(src.id) ? 'dataset' : fundFiles.has(src.id) ? 'fund' : 'report';
+	const order = SOURCE_KINDS.map((k) => k.kind);
+	sources.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+	sources.forEach((src, i) => (src.n = i + 1));
 
 	return { sources, countries, world, history, fx: { perEur, date: fxDate, sourceId: fxSource }, companies, capacity, countryFigures, funds };
 }

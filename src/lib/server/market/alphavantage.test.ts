@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Company } from '#lib/data.ts';
+import { MARKET_VALUE_MAX_AGE_DAYS } from '#lib/market.ts';
 import { AlphaVantageProvider, type CacheFile, parseOverview, parseWeekly, symbolFor, toConsensus } from './alphavantage.ts';
 
 const co = (ticker: string, exchange: string, over: Partial<Company> = {}): Company => ({ ticker, name: ticker, exchange, currency: 'USD', group: 'sol', role: '', countries: ['840'], sourceId: 's', ...over });
@@ -114,6 +115,19 @@ describe('AlphaVantageProvider', () => {
 		expect(await again.snapshot(companies[0])).toEqual(s);
 	});
 
+	it('dates the market value and leaves out an overview older than the set age, with the reason (I4-4)', async () => {
+		const { p, advance } = setup(respond);
+		while (await p.refreshOne());
+		expect(await p.snapshot(companies[0])).toMatchObject({ marketCapUsdBn: 20, marketValueAsOf: '2026-12-04', marketValueTooOld: false });
+		// No refresh in between, as with a lapsed key: the cached overview ages past the limit, and then gives no market
+		// value and no analyst figures, while the price is still shown.
+		advance(MARKET_VALUE_MAX_AGE_DAYS * 24 - 1);
+		expect(await p.snapshot(companies[0])).toMatchObject({ marketCapUsdBn: 20, marketValueTooOld: false });
+		advance(12);
+		const old = (await p.snapshot(companies[0]))!;
+		expect(old).toMatchObject({ price: 150, marketCapUsdBn: null, consensus: null, marketValueAsOf: '2026-12-04', marketValueTooOld: true });
+	});
+
 	it('converts the market value to dollars, and leaves it out without an exchange rate', async () => {
 		const cap = async (currency: string) => {
 			const { p } = setup((url) => (url.searchParams.get('function') === 'OVERVIEW' ? { ...overviewJson, Currency: currency } : weeklyJson(closes)));
@@ -122,6 +136,16 @@ describe('AlphaVantageProvider', () => {
 		};
 		expect(await cap('EUR')).toBe(22);
 		expect(await cap('XYZ')).toBeNull();
+	});
+
+	it('keeps the market value unrounded, so the stake is exact and a small company keeps its value (B4-4)', async () => {
+		const cap = async (marketCap: string) => {
+			const { p } = setup((url) => (url.searchParams.get('function') === 'OVERVIEW' ? { ...overviewJson, MarketCapitalization: marketCap } : weeklyJson(closes)));
+			while (await p.refreshOne());
+			return (await p.snapshot(companies[0]))?.marketCapUsdBn;
+		};
+		expect(await cap('1249000000')).toBeCloseTo(1.249, 9);
+		expect(await cap('40000000')).toBeCloseTo(0.04, 9);
 	});
 
 	it('stops for the day when the API reports its limit', async () => {

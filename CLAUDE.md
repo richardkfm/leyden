@@ -62,7 +62,8 @@ settle them yourself:
 - **SvelteKit 3** (Svelte 5, TypeScript strict, `adapter-node`), server-rendered.
 - **PostgreSQL + Drizzle ORM** (drizzle-kit migrations) for accounts, sessions
   and saved portfolios (`postgres` driver). Optional: without `DATABASE_URL`
-  the app runs and accounts and ranking say they are not set up.
+  the app runs, the menus leave out sign-in and the ranking, and `/account` and
+  `/ranking` (still reachable by URL) say only that accounts are not set up.
 - **Globe:** Canvas 2D with `d3-geo` (orthographic) and Natural Earth 1:110m
   borders, vendored in the repo. No WebGL, no map tiles.
 - **Charts:** hand-written SVG Svelte components, scales and paths in
@@ -117,8 +118,9 @@ src/
     ranking.ts            public ranking from public accounts' saved portfolios
   lib/chart.ts            scales, ticks and SVG paths for the hand-written charts; one nice-number
                           routine (niceCeil, NICE_STEPS)
-  lib/format.ts           all display formatting: money, shares, power, capacity, dates; numbers and
-                          units are joined with a no-break space (NBSP)
+  lib/format.ts           all display formatting: money, shares, power, capacity, rates, other measures
+                          (measure: TW, billion), dates; numbers and units are joined with a no-break
+                          space (NBSP), negatives take the minus sign (U+2212)
   lib/sources.ts          sourceHref(n), sourceById, sourceNumber, the market data source's number
   lib/home-url.ts         the home page's ?country= and ?layer=, and the country picked before hydration
   lib/portfolio-edits.svelte.ts  every edit of the holdings list: add, edit, remove, broker import, Undo
@@ -130,13 +132,14 @@ src/
                           palette.ts holds the chart colours (CSS colours are custom properties in app.css)
   routes/                 pages and endpoints; +error.svelte is the site error page
     /                     hero globe (?country=ISO numeric, ?layer=, built by default), #pace, #mix
-    /sources              numbered sources (#src-n) by kind, methods (#methods-lookthrough) with a worked example
+    /sources              sources by kind (datasets, company reports, fund holdings, market data), numbered
+                          (#src-n) in that order by data.ts; methods (#methods-lookthrough) with a worked example
     /companies            scatter and watchlist, ?country= filter
     /companies/[ticker]   price chart, analyst figures or fund look-through, plan, countries; 404 if unknown;
                           a fund's holdings (top 8, the rest folded) sit in the main column, and so do the
                           countries of a company without a price chart; splits by country only for
                           the figures its key figures show (groupMetrics)
-    /portfolio            the demo button sits in the holdings column; on phones that column comes first,
+    /portfolio            the demo button (signed out only) sits in the holdings column; on phones that column comes first,
                           led by a result line and, with mock data, a one-line note (`MockBanner short`)
 scripts/http.ts           fetch helpers that throw on HTTP errors
 static/                   favicon.svg, apple-touch-icon.png, og.png
@@ -165,7 +168,9 @@ Rules that hold the design together:
    background refresher spreads the daily budget (25 calls on a free key) over
    the day, the job most overdue for its refresh age first (weekly prices, then
    the overview: market value, analyst ratings, mean target); a failing symbol
-   backs off from 1 hour, doubling, to 1 day. With a free key and 27 symbols,
+   backs off from 1 hour, doubling, to 1 day. A market value and analyst figures older than 60 days
+   (`MARKET_VALUE_MAX_AGE_DAYS` in `lib/market.ts`) are not served: the holding adds 0 W and says the market data is
+   too old. With a free key and 27 symbols,
    prices refresh about every 30 hours and overviews about every 10 days (prices
    up to about 3 days old while a fresh cache fills); 40+ calls a day keep prices under a day old.
    `covers(company)` says whether a provider has the listing at all; Alpha
@@ -175,7 +180,8 @@ Rules that hold the design together:
    holdings come from `data/` for real providers (`sourcedCapacity` in
    `market/index.ts`, rules in `domain/capacity.ts`: which figure is each
    group's capacity figure, owned or shipped, never added together; null = no
-   sourced figure, 0 = does not apply). The mock provider keeps generating them
+   sourced figure, 0 = does not apply; `sourcedFigures` gives the look-through a fund's issuer mix and regions when
+   the provider has no data for the fund). The mock provider keeps generating them
    (`capacityMock`), through the same group rules (`companyCapacity`). Plans
    (goal against done) are not sourced yet and are hidden with real providers.
 4. **Privacy by construction.**
@@ -191,7 +197,9 @@ Rules that hold the design together:
      handle, watts per EUR 1,000 and, if the user opts in, the mix by area in
      percent. Nothing else leaves the server. A test asserts that public
      responses contain no amounts, holdings, totals or email.
-   - No analytics, no third-party scripts, no portfolio data in logs or URLs.
+   - No analytics, no third-party scripts, no portfolio data in logs or URLs. A Content-Security-Policy
+     (`csp` in `vite.config.ts`: same origin only, no framing) enforces it; `hooks.server.ts` adds `nosniff`
+     and `Referrer-Policy: same-origin`.
 5. **Disclaimer and mock labels are components**, not copy pasted per page, and
    Playwright checks that every investment view renders them.
 
@@ -203,7 +211,9 @@ Rules that hold the design together:
 - **Look-through watts:** stake = amount / company market value. Two headline
   figures, never added: owned W = stake x owned capacity (owners), and W shipped
   a year = stake x yearly shipments (makers); likewise pipeline and battery
-  storage, each shown on its own. Each holding shows what it adds or why it adds
+  storage, each shown on its own; a pipeline or storage sum whose holdings with a
+  figure all lack a market value is "No data", not 0, and a partial one says how
+  many holdings it comes from (`metricSum`). Each holding shows what it adds or why it adds
   0 W. Figures count as reported, in owned W, the benchmark, the ranking and the
   regions; a figure whose report states a basis carries its tag on holding lines
   and company pages (consolidated, which includes partners' shares and is
@@ -227,8 +237,11 @@ Rules that hold the design together:
 - **Target mix:** five areas (solar, wind, batteries and storage, grid, builders
   and owners). Targets are null until the user sets them; until then equal 20%
   `STARTING_TARGETS` show, labelled "Starting values, not a recommendation", with
-  no gap or euro amounts. With the user's own targets it shows current share
-  against target and the euro amount by area (never by stock) to match.
+  no gap or euro amounts. With the user's own targets that add up to 100%
+  (`showsGaps`) it shows current share against target and the euro amount by
+  area (never by stock) to match; until they add up, only the current shares. A fund's
+  weight outside the holdings Leyden lists has no area: it shows as "Not classified
+  by area" and is left out of the shares (`unclassified` in `lookThrough`).
 - **Ranking:** owned watts per EUR 1,000 of the whole portfolio entered, so
   wealth is not visible; makers' shipments do not count. Holdings without a
   market value add 0 W but count in the euros, so they lower watts per EUR
@@ -260,8 +273,9 @@ page-title clamp (32–44 px) and 48 px for the one key figure (the masthead
 wordmark, 40–56 px, is the logo and sits outside the scale); weights 400 and
 600 only; serif for headings and key figures, sans for everything else; labels
 in sentence case. Shared `.btn`, `.seg`, `.chip`, `.field`, `.kicker`, `.lede`,
-`.meta` and `.fine` (footnote) classes live there too. The footer is dark
-(`--night`) and carries the site menu.
+`.meta`, `.fine` (footnote) and `.projection` (the one style of a projection label) classes live there too. The footer is dark
+(`--night`) and carries the site menu. The header nav lists pages only, on one row on phones; the home page
+links its own sections (#pace, #mix) under the lede.
 
 **Logo:** the lowercase wordmark "leyden" in Gloock (SIL Open Font Licence) at
 -0.03em tracking, outlined to an SVG path in `lib/components/Wordmark.svelte`,
@@ -361,7 +375,7 @@ Environment (declared in `src/env.ts`, read from `$app/env/private`):
 | Variable | Needed for |
 | --- | --- |
 | `DATABASE_URL` | accounts, saved portfolios, ranking. Unset: those features are off |
-| `ORIGIN` | public URL, e.g. `https://leyden.example.org`. Sign-in links are always built from it (adapter-node also uses it for CSRF checks). Only the Vite dev server and `NODE_ENV=test` fall back to the request's own origin; any other server without `ORIGIN` refuses to send links. Compose defaults it to `http://localhost:${PORT}` so a local `docker compose up` works; the server logs a warning once when ORIGIN is a loopback address but a request arrives under another host name or port |
+| `ORIGIN` | public URL, e.g. `https://leyden.example.org`. Sign-in links are always built from it (adapter-node also uses it for CSRF checks). Only the Vite dev server and `NODE_ENV=test` fall back to the request's own origin; any other server without `ORIGIN` refuses to send links. Compose defaults it to `http://localhost:${PORT}` so a local `docker compose up` works; the server logs a warning once when ORIGIN is a loopback address but a request arrives under another host name or port, and at start when a production ORIGIN is plain `http://` on another host (its Secure cookies are dropped, so sign-in fails) |
 | `SMTP_URL` | sending sign-in emails, e.g. `smtps://user:pass@host:465`. Unset in dev (`npm run dev`) or with `NODE_ENV=test`: the link is printed to the server log instead. Unset anywhere else: no email is sent, an error is logged and the user is told sign-in is unavailable |
 | `MAIL_FROM` | sender address |
 | `MARKET_PROVIDER` | `mock` (default) or `alphavantage` |
@@ -387,12 +401,14 @@ on "not production"; `npm start` and the Docker image set `NODE_ENV=production`.
   Starts four servers: one on `PW_PORT` (default 4173) with `NODE_ENV=test` and
   `DATABASE_URL=$TEST_DATABASE_URL`, one on `PW_PORT + 1` without a database,
   one on `PW_PORT + 2` whose database is unreachable (closed port), and one on
-  `PW_PORT + 3` with the Alpha Vantage provider, without a key, reading `tests/fixtures/alphavantage-cache.json` (made-up figures, no calls).
+  `PW_PORT + 3` with the Alpha Vantage provider, without a key, reading a copy of `tests/fixtures/alphavantage-cache.json` whose fetch times are moved to today (made-up figures, no calls; GE Vernova's overview is meant to be too old).
   Without `TEST_DATABASE_URL` the account specs are skipped. A throwaway database:
   `docker run -d --rm --name leyden-test-db -p 55432:5432 -e POSTGRES_PASSWORD=leyden postgres:17-alpine`,
   then `TEST_DATABASE_URL=postgres://postgres:leyden@localhost:55432/postgres npx playwright test`.
   With `NODE_ENV=test` the server answers `GET /auth/test-link?email=` with the
   last sign-in link (404 otherwise); the specs use it instead of reading mail.
+- CI (`.github/workflows/ci.yml`, GitHub Actions) runs lint, `npm test` and the Playwright suite with a
+  `postgres:17-alpine` service as `TEST_DATABASE_URL`, on pushes to `main` and on pull requests.
 - `npm run seed:dev`: dev only. Adds 24 `dev_seed_*` accounts (needs `DATABASE_URL`,
   refuses `NODE_ENV=production`); `npm run seed:dev -- --remove` deletes them.
 - `npm run fetch-data`: refreshes `data/*.csv` from IRENA, Ember, ECB, World Bank and the fund issuers. Review the diff before committing. Both fetch scripts stop on an HTTP error or too few rows rather than write a partial CSV, and write all their files together (`writeAll` in `scripts/http.ts`) only after every source succeeded.

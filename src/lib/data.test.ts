@@ -86,8 +86,20 @@ describe('buildDataset: more malformed input', () => {
 		expect(() => buildDataset({ ...files, world: files.world + 'target,2030,99,TW,irena-cop31-2026\n' })).toThrow(/duplicate/);
 	});
 
-	it('numbers sources in file order', () => {
-		expect(buildDataset(files).sources.map((s) => s.n)).toEqual(buildDataset(files).sources.map((_, i) => i + 1));
+	it('numbers sources in the order /sources lists them: datasets, company reports, fund files, each in file order', () => {
+		const sources = buildDataset(files).sources;
+		expect(sources.map((s) => s.n)).toEqual(sources.map((_, i) => i + 1));
+		const kinds = sources.map((s) => s.kind);
+		expect(kinds).toEqual([...kinds].sort((a, b) => ['dataset', 'report', 'fund'].indexOf(a) - ['dataset', 'report', 'fund'].indexOf(b)));
+		expect(new Set(kinds)).toEqual(new Set(['dataset', 'report', 'fund']));
+		const fileOrder = files.sources.trim().split('\n').slice(1).map((l) => l.split(',')[0]);
+		for (const k of ['dataset', 'report', 'fund']) {
+			const ids = sources.filter((s) => s.kind === k).map((s) => s.id);
+			expect(ids).toEqual(fileOrder.filter((id) => ids.includes(id)));
+		}
+		const byId = Object.fromEntries(sources.map((s) => [s.id, s]));
+		expect(byId['natural-earth'].kind).toBe('dataset');
+		expect(byId[buildDataset(files).funds.ICLN.sourceId].kind).toBe('fund');
 	});
 
 	it('keeps partial country data partial', () => {

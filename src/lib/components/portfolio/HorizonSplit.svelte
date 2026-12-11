@@ -1,17 +1,16 @@
 <script lang="ts">
-	import { C } from '#lib/components/palette.ts';
+	import { PROJECTION_COLORS as P } from '#lib/components/palette.ts';
 	import { HORIZON_DEFS, HORIZON_LABELS } from '#lib/domain/horizon.ts';
 	import { NOT_IN_LIST_NAME, type LookThrough } from '#lib/domain/lookthrough.ts';
 	import { share } from '#lib/format.ts';
 
 	let { byHorizon, total, with2030 = true }: { byHorizon: LookThrough['byHorizon']; total: number; with2030?: boolean } = $props();
 
-	// Shades of one neutral blue, so no label stands out as better than another.
 	const SEGMENTS = [
-		{ key: 'quick', label: HORIZON_LABELS.quick, col: C.navy, def: HORIZON_DEFS.quick },
-		{ key: 'long', label: HORIZON_LABELS.long, col: C.slate, def: HORIZON_DEFS.long },
-		{ key: 'steady', label: HORIZON_LABELS.steady, col: C.pale, def: HORIZON_DEFS.steady },
-		{ key: 'other', label: NOT_IN_LIST_NAME, col: C.sand, def: 'Counted as 0 W: not looked through.' }
+		{ key: 'quick', label: HORIZON_LABELS.quick, col: P.quick, def: HORIZON_DEFS.quick },
+		{ key: 'long', label: HORIZON_LABELS.long, col: P.long, def: HORIZON_DEFS.long },
+		{ key: 'steady', label: HORIZON_LABELS.steady, col: P.steady, def: HORIZON_DEFS.steady },
+		{ key: 'other', label: NOT_IN_LIST_NAME, col: P.other, def: 'Counted as 0 W: not looked through.' }
 	] as const;
 
 	const segs = $derived(SEGMENTS.filter((s) => with2030 || s.key !== 'long').map((s) => ({ ...s, share: total ? byHorizon[s.key] / total : 0 })));

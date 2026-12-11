@@ -43,6 +43,25 @@ describe('portfolio edits', () => {
 		expect(store.portfolio.holdings).toEqual([{ ticker: 'NEE', amount: 1000 }, { ticker: 'FLNC', amount: 2000 }]);
 		expect(edits.undo).toEqual({ text: 'Undone: your list is back as it was.', canUndo: false });
 	});
+	it('removes every holding at once, with Undo', async () => {
+		const start = [{ ticker: 'NEE', amount: 1000 }, { ticker: 'OTHER', amount: 5, label: 'Cash' }, { ticker: 'FLNC', amount: 2000 }];
+		const { store, edits } = await setup(start);
+		edits.removeAll();
+		expect(store.portfolio.holdings).toEqual([]);
+		expect(edits.undo).toEqual({ text: 'Removed all 3 holdings.', canUndo: true });
+		edits.restore();
+		expect(store.portfolio.holdings).toEqual(start);
+		const one = await setup([{ ticker: 'NEE', amount: 1000 }]);
+		one.edits.removeAll();
+		expect(one.edits.undo?.text).toBe('Removed your holding.');
+	});
+	it('drops the demo note once every holding is removed', async () => {
+		const { edits } = await setup();
+		edits.loadDemo();
+		expect(edits.message).toContain('Demo portfolio loaded');
+		edits.removeAll();
+		expect(edits.message).toBe(IMPORT_HINT);
+	});
 	it('offers no Undo once the list was changed in another tab, and keeps that change', async () => {
 		const { store, edits, elsewhere } = await setup([{ ticker: 'NEE', amount: 1000 }, { ticker: 'FLNC', amount: 2000 }]);
 		edits.remove(1);

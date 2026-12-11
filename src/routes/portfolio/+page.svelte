@@ -2,7 +2,6 @@
 	import { onMount, untrack } from 'svelte';
 	import AccountNotice from '#lib/components/AccountNotice.svelte';
 	import Disclaimer from '#lib/components/Disclaimer.svelte';
-	import { C } from '#lib/components/palette.ts';
 	import HoldingsEditor, { type HoldingRow } from '#lib/components/portfolio/HoldingsEditor.svelte';
 	import HorizonSplit from '#lib/components/portfolio/HorizonSplit.svelte';
 	import LookThroughPanel from '#lib/components/portfolio/LookThroughPanel.svelte';
@@ -13,7 +12,7 @@
 	import { HORIZON_LABELS, HORIZON_SHORT, horizon, type Horizon } from '#lib/domain/horizon.ts';
 	import type { Area } from '#lib/domain/areas.ts';
 	import { holdingLine, lookThrough, OTHER, perPersonW } from '#lib/domain/lookthrough.ts';
-	import { compareMix, shownTargets, stepTarget, targetSum } from '#lib/domain/targetmix.ts';
+	import { compareMix, shownTargets, showsGaps, stepTarget, targetSum } from '#lib/domain/targetmix.ts';
 	import { power, share } from '#lib/format.ts';
 	import { own } from '#lib/own.ts';
 	import { createPortfolioEdits } from '#lib/portfolio-edits.svelte.ts';
@@ -61,9 +60,9 @@
 	const p = $derived(store.portfolio);
 	const perEur = $derived(data.fx.perEur);
 	const byTicker = $derived(Object.fromEntries(data.companies.map((c) => [c.ticker, c])));
-	const lt = $derived(lookThrough(p.holdings, p.currency, byTicker, data.snapshots, perEur, { regionShares: data.regionShares, uncovered: data.uncovered, basis: data.basis }));
+	const lt = $derived(lookThrough(p.holdings, p.currency, byTicker, data.snapshots, perEur, { regionShares: data.regionShares, uncovered: data.uncovered, basis: data.basis, sourced: data.sourced }));
 	const targets = $derived(shownTargets(p.targets));
-	const mixRows = $derived(compareMix(lt.byArea, lt.transition, targets));
+	const mixRows = $derived(compareMix(lt.byArea, lt.transition, targets, lt.unclassified));
 	const sum = $derived(targetSum(targets));
 	// Sources of the regions shown: each held company's split by country, or a held fund's country weights.
 	const regionRefs = $derived([...new Set(p.holdings.flatMap((h) => own(data.regionRefs, h.ticker) ?? []))].sort((a, b) => a - b));
@@ -82,20 +81,20 @@
 			: null
 	);
 
-	// Neutral text colours: the labels describe projections and must not read as signals.
-	const BADGES: Record<Horizon | 'other' | 'nodata', [string, string, string]> = {
-		quick: [HORIZON_LABELS.quick, HORIZON_SHORT.quick, C.navy],
-		long: [HORIZON_LABELS.long, HORIZON_SHORT.long, C.navy],
-		steady: [HORIZON_LABELS.steady, HORIZON_SHORT.steady, C.muted],
+	// The projection labels share one neutral style (`.projection`); the two states without a label stay muted.
+	const BADGES: Record<Horizon | 'other' | 'nodata', [string, string, boolean]> = {
+		quick: [HORIZON_LABELS.quick, HORIZON_SHORT.quick, true],
+		long: [HORIZON_LABELS.long, HORIZON_SHORT.long, true],
+		steady: [HORIZON_LABELS.steady, HORIZON_SHORT.steady, true],
 		// In the list, but the market data provider has nothing for it: not the same as not being in the list.
-		nodata: ["In Leyden's list, no market data", 'No market data', C.muted],
-		other: [...NOT_IN_LIST, C.muted]
+		nodata: ["In Leyden's list, no market data", 'No market data', false],
+		other: [...NOT_IN_LIST, false]
 	};
 	const rows: HoldingRow[] = $derived.by(() => {
 		let others = 0;
 		return p.holdings.map((h, i) => {
 			const c = own(byTicker, h.ticker), s = own(data.snapshots, h.ticker);
-			const [badge, badgeShort, badgeCol] = BADGES[!c ? 'other' : s ? horizon(s) : 'nodata'];
+			const [badge, badgeShort, projection] = BADGES[!c ? 'other' : s ? horizon(s) : 'nodata'];
 			const look = lt.perHolding[i];
 			return {
 				key: h.ticker === OTHER ? `${OTHER}-${++others}` : h.ticker,
@@ -103,7 +102,7 @@
 				name: c ? c.name : otherLabel(h.label),
 				badge,
 				badgeShort,
-				badgeCol,
+				projection,
 				share: lt.total ? share(h.amount / lt.total) + ' of portfolio' : '',
 				// The badge already says a holding outside the list adds 0 W.
 				watts: c ? holdingLine(look, c.exchange) : '',
@@ -145,10 +144,10 @@
 		{#if store.notice}<p class="meta warn" role="alert" data-testid="store-notice">{store.notice}</p>{/if}
 		<div class="cols">
 			<div class="col c1">
-				<LookThroughPanel {lt} currency={p.currency} {benchmark} market={data.market} empty={rows.length === 0} />
+				<LookThroughPanel {lt} currency={p.currency} {benchmark} market={data.market} empty={rows.length === 0} demo={!account} />
 			</div>
 			<div class="col c2">
-				<HoldingsEditor {rows} currency={p.currency} {companies} {funds} {edits} with2030={data.market.projection2030} {rate} {summary} market={data.market} />
+				<HoldingsEditor {rows} currency={p.currency} {companies} {funds} {edits} with2030={data.market.projection2030} {rate} {summary} market={data.market} demo={!account} />
 				{#if data.user && sync}
 					<p class={['meta', (sync.kind === 'error' || sync.kind === 'conflict') && 'warn']} role="status" data-testid="sync-status">
 						{syncText(sync)} <a href={resolve('/account')}>Account</a>
@@ -170,7 +169,9 @@
 					{sum}
 					currency={p.currency}
 					empty={lt.transition === 0}
+					unclassified={lt.transition > 0 ? lt.unclassified / lt.transition : 0}
 					own={p.targets !== null}
+					gaps={showsGaps(p.targets)}
 					onstep={(a: Area, d) => store.update((x) => ({ ...x, targets: stepTarget(x.targets, a, d) }))}
 					onreset={() => store.update((x) => ({ ...x, targets: null }))}
 				/>

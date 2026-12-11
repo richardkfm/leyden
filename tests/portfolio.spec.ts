@@ -32,7 +32,7 @@ test('first visit starts empty with mock label, disclaimer and a demo button', a
 	await expect(total(page)).toHaveCount(0);
 	await expect(page.getByTestId('horizon')).toHaveCount(0);
 	await loadDemo(page);
-	await expect(page.getByTestId('benchmark-note')).toContainText(/11\.2 TW\[\d+\] shared by 8\.\d billion people\[\d+\] is about 1\.\d\d\skW each/);
+	await expect(page.getByTestId('benchmark-note')).toContainText(/11\.2\sTW\[\d+\] shared by 8\.\d\sbillion people\[\d+\] is about 1\.\d\d\skW each/);
 });
 
 test('demo portfolio fills the look-through panels', async ({ page }) => {
@@ -40,6 +40,10 @@ test('demo portfolio fills the look-through panels', async ({ page }) => {
 	await expect(total(page)).toHaveText('€15,300');
 	await expect(page.getByTestId('transition-share')).toHaveText('61%');
 	await expect(page.getByTestId('owned-w')).toHaveText(/^\d[\d.]*\s(W|kW|MW)$/);
+	// Amounts are fixed, so the headline moves against prices; the panel says so (I4-1).
+	await expect(page.getByTestId('amounts-as-entered')).toContainText('do not follow share prices');
+	// The day of the market values used, and that they are mock (I4-4).
+	await expect(page.getByTestId('market-value-dates')).toHaveText(/^Market values as of \d{1,2} \w+ \d{4}, mock data\.$/);
 	await expect(page.getByTestId('shipped-w')).toHaveText(/^\d[\d.]*\s(W|kW|MW) a year$/);
 	await expect(page.getByTestId('pipeline-w')).toHaveText(/^\d[\d.]*\s(W|kW|MW)$/);
 	await expect(page.getByTestId('storage-wh')).toHaveText(/^\d[\d.]*\s(Wh|kWh|MWh)$/);
@@ -117,7 +121,8 @@ test('currency switch converts amounts with the ECB rate', async ({ page }) => {
 	await expect(page.getByRole('button', { name: 'USD' })).toHaveAttribute('aria-pressed', 'true');
 	const usd = Math.round(DEMO_TOTAL_EUR * USD_PER_EUR).toLocaleString('en-US');
 	await expect(total(page)).toHaveText('$' + usd);
-	await expect(page.getByLabel('Amount in dollars for NextEra Energy')).toHaveValue(String(Math.round(2000 * USD_PER_EUR * 100) / 100));
+	const nee = Math.round(2000 * USD_PER_EUR * 100) / 100;
+	await expect(page.getByLabel('Amount in dollars for NextEra Energy')).toHaveValue(Number.isInteger(nee) ? String(nee) : nee.toFixed(2));
 	await expect(page.getByLabel('Amount, $')).toBeVisible();
 
 	await page.getByRole('button', { name: 'EUR' }).click();
@@ -166,9 +171,26 @@ test('removing has an undo and keeps focus on the list', async ({ page }) => {
 	await expect(page.getByRole('button', { name: 'Remove Vestas' })).toBeVisible();
 });
 
+test('"Remove all" empties the list in one press, with Undo (U4-4)', async ({ page }) => {
+	await loadDemo(page);
+	const all = page.getByRole('button', { name: 'Remove all' });
+	expect((await all.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+	await all.click();
+	await expect(rows(page)).toHaveCount(0);
+	await expect(page.getByTestId('empty')).toBeVisible();
+	const line = page.getByTestId('undo-status').locator('p');
+	await expect(line).toContainText('Removed all 7 holdings.');
+	await expect(line).toBeFocused();
+	await page.getByTestId('undo-status').getByRole('button', { name: 'Undo' }).click();
+	await expect(rows(page)).toHaveCount(7);
+	await expect(total(page)).toHaveText('€15,300');
+});
+
 test('removing the last holding moves focus to the add form', async ({ page }) => {
 	await page.getByLabel('Add a stock or fund').selectOption('FLNC');
 	await page.getByRole('button', { name: 'Add', exact: true }).click();
+	// One holding: its own remove button is enough.
+	await expect(page.getByRole('button', { name: 'Remove all' })).toHaveCount(0);
 	await page.getByRole('button', { name: 'Remove Fluence Energy' }).click();
 	await expect(page.getByLabel('Add a stock or fund')).toBeFocused();
 });
@@ -207,8 +229,18 @@ test('importing onto a list asks to replace or add, and can be undone', async ({
 test('broker CSV import: a garbage file changes nothing', async ({ page }) => {
 	await loadDemo(page);
 	await importInput(page).setInputFiles({ name: 'photo.csv', mimeType: 'text/csv', buffer: Buffer.from([0, 1, 2, 255, 254, 10, 104, 105]) });
-	await expect(page.getByTestId('import-msg')).toContainText('No rows with a name and an amount above zero were found. Nothing was changed.');
+	await expect(page.getByTestId('import-msg')).toHaveText('This does not look like a CSV file. Export your positions from your broker as CSV, not as Excel or PDF. Nothing was changed.');
 	await expect(rows(page)).toHaveCount(7);
+});
+
+test('a stored copy with the same ticker twice shows one holding with both amounts (B4-3)', async ({ page }) => {
+	await page.evaluate(() =>
+		localStorage.setItem('leyden-portfolio', JSON.stringify({ v: 2, currency: 'EUR', holdings: [{ ticker: 'NEE', amount: 1000 }, { ticker: 'NEE', amount: 500 }], targets: null }))
+	);
+	await page.reload();
+	await expect(rows(page)).toHaveCount(1);
+	await expect(rows(page).getByRole('textbox')).toHaveValue('1500');
+	await expect(total(page)).toHaveText('€1,500');
 });
 
 test('the target mix starts on neutral values with no gap to them', async ({ page }) => {
@@ -236,6 +268,44 @@ test('target steppers move in steps of 5 and check the sum', async ({ page }) =>
 	await page.getByTestId('targets-reset').click();
 	await expect(sum).toHaveText('Starting values, not a recommendation');
 	await expect(page.getByTestId('target-grid')).not.toContainText('below');
+});
+
+test('gaps and amounts show only once the own targets add up to 100% (U4-2)', async ({ page }) => {
+	await loadDemo(page);
+	const mix = page.getByTestId('targetmix');
+	await page.getByRole('button', { name: 'Raise Solar target' }).click();
+	await expect(page.getByTestId('target-sum')).toHaveText('Targets add up to 105%. Adjust to 100%');
+	await expect(page.getByTestId('targets-not-100')).toHaveText('Set targets that add up to 100% to see how far your mix is from them.');
+	await expect(page.getByTestId('target-win').locator('.delta')).toHaveText(/^Now \d+%$/);
+	await expect(mix).not.toContainText(/percentage points|above your own target|below your own target|€/);
+	await page.getByRole('button', { name: 'Lower Wind target' }).click();
+	await expect(page.getByTestId('targets-not-100')).toHaveCount(0);
+	await expect(mix).toContainText(/(above|below) your own target/);
+	// Over and under in the same neutral colour; the words carry the direction (D4-10).
+	const colour = (sel: string) => mix.locator(sel).first().evaluate((e) => getComputedStyle(e).color);
+	expect(await colour('.delta.over')).toBe(await colour('.delta.under'));
+});
+
+test('target steppers keep focus at 0% and 100%, and going back to starting values moves focus to the heading (U4-7)', async ({ page }) => {
+	const lower = page.getByRole('button', { name: 'Lower Grid target' });
+	const grid = page.getByTestId('target-grid').locator('.t');
+	await lower.focus();
+	for (let i = 0; i < 4; i++) await page.keyboard.press('Enter');
+	await expect(grid).toHaveText(/target\s*0%$/);
+	await expect(lower).toBeFocused();
+	await expect(lower).toHaveAttribute('aria-disabled', 'true');
+	await page.keyboard.press('Enter');
+	await expect(grid).toHaveText(/target\s*0%$/);
+	const raise = page.getByRole('button', { name: 'Raise Solar target' });
+	await raise.focus();
+	for (let i = 0; i < 16; i++) await page.keyboard.press('Enter');
+	await expect(page.getByTestId('target-sol').locator('.t')).toHaveText(/target\s*100%$/);
+	await expect(raise).toBeFocused();
+	await expect(raise).toHaveAttribute('aria-disabled', 'true');
+	await page.getByTestId('targets-reset').focus();
+	await page.keyboard.press('Enter');
+	await expect(page.getByTestId('target-sum')).toHaveText('Starting values, not a recommendation');
+	await expect(page.getByRole('heading', { name: 'Your mix by area' })).toBeFocused();
 });
 
 test('portfolio and targets survive a reload', async ({ page }) => {
@@ -284,6 +354,20 @@ test('no request carries portfolio data', async ({ page }) => {
 test('the currency switch says it converts, at which rate', async ({ page }) => {
 	await expect(page.getByTestId('currency-note')).toContainText(`Switching converts your amounts at the ECB reference rate (1 € = $${USD_PER_EUR})`);
 	await expect(page.getByTestId('currency-note').getByRole('link')).toHaveAttribute('href', /\/sources#src-\d+$/);
+	// The source mark stays on the line of the rate (D4-16): at these widths "[5]." used to wrap alone.
+	for (const width of [840, 450]) {
+		await page.setViewportSize({ width, height: 900 });
+		const gap = await page.getByTestId('currency-note').evaluate((note) => {
+			const walk = document.createTreeWalker(note, NodeFilter.SHOW_TEXT);
+			let rateText: Node | null = null;
+			while (walk.nextNode()) if (walk.currentNode.textContent!.includes('$')) rateText = walk.currentNode;
+			const r = document.createRange();
+			r.selectNodeContents(rateText!);
+			const lines = [...r.getClientRects()];
+			return Math.abs(lines[lines.length - 1].bottom - note.querySelector('a')!.getBoundingClientRect().bottom);
+		});
+		expect(gap).toBeLessThan(9);
+	}
 });
 
 test('on phones the holdings come first, with the add form and the demo on the first screen and a result line above the list', async ({ page }) => {

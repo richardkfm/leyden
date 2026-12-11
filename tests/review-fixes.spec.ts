@@ -69,14 +69,26 @@ test.describe('amount entry', () => {
 		await page.getByLabel('Add a stock or fund').selectOption('NEE');
 	});
 
-	test('reads a decimal comma and grouped thousands', async ({ page }) => {
+	test('reads a decimal comma and grouped thousands, and echoes cents in the style typed (U4-9)', async ({ page }) => {
 		await addAmount(page).fill('12,5');
 		await addButton(page).click();
 		await expect(holdings(page)).toHaveCount(1);
-		await expect(holdings(page).first().getByRole('textbox')).toHaveValue('12.5');
+		await expect(page.getByTestId('add-done')).toHaveText('Added NextEra Energy, €12.50.');
+		await expect(addAmount(page)).toHaveValue('12,50');
+		await expect(holdings(page).first().getByRole('textbox')).toHaveValue('12,50');
 		await addAmount(page).fill('1.234,56');
 		await addButton(page).click();
-		await expect(holdings(page).first().getByRole('textbox')).toHaveValue('1247.06');
+		await expect(page.getByTestId('add-done')).toHaveText('Added €1,234.56 to NextEra Energy (now €1,247.06).');
+		await expect(holdings(page).first().getByRole('textbox')).toHaveValue('1247,06');
+		await addAmount(page).fill('0,49');
+		await addButton(page).click();
+		await expect(page.getByTestId('add-done')).toHaveText('Added €0.49 to NextEra Energy (now €1,247.55).');
+		// A decimal point switches the fields back.
+		const field = holdings(page).first().getByRole('textbox');
+		await field.fill('2500.5');
+		await field.blur();
+		await expect(field).toHaveValue('2500.50');
+		await expect(page.getByTestId('total')).toHaveText('€2,501');
 	});
 
 	test('says why an amount was not added or was capped', async ({ page }) => {
@@ -259,7 +271,7 @@ test.describe('chart readouts on touch', () => {
 test('the scenario axis ends just above the target', async ({ page }) => {
 	await page.goto('/#pace');
 	const ticks = await page.getByTestId('scenario-chart').locator('text.tick').allTextContents();
-	expect(ticks.filter((t) => t.endsWith('TW'))).toEqual(['0 TW', '3 TW', '6 TW', '9 TW', '12 TW']);
+	expect(ticks.filter((t) => t.endsWith('TW'))).toEqual(['0\u00a0TW', '3\u00a0TW', '6\u00a0TW', '9\u00a0TW', '12\u00a0TW']);
 });
 
 test('price axis labels fit in the chart and carry no needless decimals', async ({ page }) => {

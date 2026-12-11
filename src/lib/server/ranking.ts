@@ -7,12 +7,12 @@ import { parsePortfolio, type Portfolio } from '#lib/portfolio.ts';
 import { companyByTicker, dataset } from '#lib/server/dataset.ts';
 import { db } from '#lib/server/db/index.ts';
 import { portfolios, users } from '#lib/server/db/schema.ts';
-import { allSnapshots } from '#lib/server/market/index.ts';
+import { allSnapshots, sourcedFigures } from '#lib/server/market/index.ts';
 import { ttlCache } from '#lib/server/ttlcache.ts';
 
 /** The look-through the ranking measures a portfolio by. */
 export function rankingLookThrough(p: Portfolio, snaps: Record<string, CompanySnapshot>): LookThrough {
-	return lookThrough(p.holdings, p.currency, companyByTicker, snaps, dataset.fx.perEur);
+	return lookThrough(p.holdings, p.currency, companyByTicker, snaps, dataset.fx.perEur, { sourced: sourcedFigures });
 }
 
 async function computeRanking(): Promise<PublicRankingEntry[]> {

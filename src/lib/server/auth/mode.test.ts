@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isDevOrTest, isTest, linkOrigin, localOriginServedElsewhere } from './mode.ts';
+import { insecureOrigin, isDevOrTest, isTest, linkOrigin, localOriginServedElsewhere } from './mode.ts';
 
 describe('localOriginServedElsewhere', () => {
 	it('flags a localhost ORIGIN reached under another host name', () => {
@@ -67,5 +67,23 @@ describe('linkOrigin', () => {
 
 	it('treats an unparsable ORIGIN as not configured, without falling back', () => {
 		expect(linkOrigin(attacker, { ORIGIN: 'not a url' }, true)).toBeNull();
+	});
+});
+
+describe('insecureOrigin', () => {
+	const prod = { NODE_ENV: 'production' };
+	it('a production server on plain http under a real host name or address: sign-in cookies would be dropped', () => {
+		expect(insecureOrigin('http://192.168.1.10:3000', prod, false)).toBe(true);
+		expect(insecureOrigin('http://leyden.lan', {}, false)).toBe(true);
+	});
+	it('https, loopback, dev, test or no ORIGIN: no warning', () => {
+		expect(insecureOrigin('https://leyden.example.org', prod, false)).toBe(false);
+		expect(insecureOrigin('http://localhost:3000', prod, false)).toBe(false);
+		expect(insecureOrigin('http://127.0.0.1:3000', prod, false)).toBe(false);
+		expect(insecureOrigin('http://[::1]:3000', prod, false)).toBe(false);
+		expect(insecureOrigin('http://leyden.lan', { NODE_ENV: 'test' }, false)).toBe(false);
+		expect(insecureOrigin('http://leyden.lan', prod, true)).toBe(false);
+		expect(insecureOrigin(undefined, prod, false)).toBe(false);
+		expect(insecureOrigin('not a url', prod, false)).toBe(false);
 	});
 });

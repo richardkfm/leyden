@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 const DB = process.env.TEST_DATABASE_URL;
 const NAVY = 'rgb(18, 50, 79)';
@@ -21,7 +21,7 @@ test('focus ring is navy on light pages and orange only in the dark hero', async
 
 test('sources have their own page; on home a line leads to the portfolio', async ({ page }) => {
 	await page.goto('/sources');
-	await expect(page.locator('#sources .cols')).toHaveCSS('border-top-width', '3px');
+	await expect(page.locator('#sources #methods')).toHaveCSS('border-top-width', '3px');
 	await page.goto('/');
 	await expect(page.locator('#sources')).toHaveCount(0);
 
@@ -69,14 +69,27 @@ test('one type scale: only the shared sizes and weights 400 and 600', async ({ p
 
 test('the dark footer carries the site menu with 44px targets', async ({ page }) => {
 	await page.goto('/companies');
-	await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Sources' })).toHaveCount(0);
+	// The header lists pages only, on one row; the home page's sections are in its own index and in the footer.
+	const nav = page.getByRole('navigation', { name: 'Sections' });
+	await expect(nav.getByRole('link')).toHaveText(['World', 'Companies', /^(Your portfolio|Portfolio)$/, ...(DB ? ['Ranking'] : []), 'Sources'], { useInnerText: true });
+	await expect(nav.getByRole('link', { name: 'Your portfolio' })).toHaveCount(1);
+	await expect(nav.getByRole('link', { name: 'Companies' })).toHaveAttribute('aria-current', 'page');
+	await expect(nav.getByRole('link', { name: 'World' })).not.toHaveAttribute('aria-current', 'page');
+	const tops = await nav.getByRole('link').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+	expect(new Set(tops).size).toBe(1);
+	for (const a of await nav.getByRole('link').all()) expect((await a.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+	expect(await nav.evaluate((n) => n.scrollWidth - n.clientWidth)).toBeLessThanOrEqual(0);
+	// On a phone the header takes under a fifth of the first screen (it was 190 of 839 px).
+	const header = (await page.getByRole('banner').boundingBox())!;
+	if (page.viewportSize()!.width <= 480) expect(header.y + header.height).toBeLessThanOrEqual(150);
 	// Header, page and footer share one width.
 	const pageW = (await page.locator('main .page').first().boundingBox())!.width;
 	expect((await page.getByRole('banner').boundingBox())!.width).toBeCloseTo(pageW - (page.viewportSize()!.width <= 480 ? 32 : 48), 0);
 	const footer = page.getByRole('contentinfo');
 	await expect(footer).toHaveCSS('background-color', 'rgb(14, 22, 33)');
 	const menu = footer.getByRole('navigation', { name: 'Footer' });
-	for (const name of ['World', 'Pace', 'Supply and demand', 'Companies', 'Your portfolio', 'Ranking', 'Account', 'Sources and methods', 'Source code'])
+	// The ranking and the account are on the menu only where accounts are set up (a database).
+	for (const name of ['World', 'Pace', 'Supply and demand', 'Companies', 'Your portfolio', ...(DB ? ['Ranking', 'Account'] : []), 'Sources and methods', 'Source code'])
 		await expect(menu.getByRole('link', { name, exact: true })).toBeVisible();
 	await expect(menu.getByRole('link', { name: 'Companies', exact: true })).toHaveAttribute('aria-current', 'page');
 	for (const a of await menu.getByRole('link').all()) expect((await a.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -105,6 +118,23 @@ test('horizon labels are neutral and defined where they are used', async ({ page
 	for (const b of badges) expect(b.replace(/\s+/g, ' ').trim()).toMatch(allowed);
 });
 
+test('projection labels look the same on holding lines, the watchlist and company facts', async ({ page }) => {
+	const style = (l: Locator) => l.evaluateAll((els) => [...new Set(els.map((e) => `${getComputedStyle(e).color} ${getComputedStyle(e).fontWeight}`))]);
+	await page.goto('/companies');
+	const watchlist = await style(page.getByTestId('horizon-badge'));
+	expect(watchlist).toHaveLength(1);
+	await page.goto('/companies/VWS');
+	expect(await style(page.locator('.facts dd.projection'))).toEqual(watchlist);
+	await page.goto('/portfolio');
+	await page.getByRole('button', { name: 'Load demo portfolio' }).click();
+	const labels = page.getByTestId('holding-badge').filter({ hasText: /Analyst target|Target ≥15%|2030|Neither/ });
+	await expect(labels).not.toHaveCount(0);
+	expect(await style(labels)).toEqual(watchlist);
+	// The projections bar uses no group colour and not the link navy.
+	const fills = await page.getByTestId('horizon').locator('.bar > div').evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
+	expect(fills).not.toContain(NAVY);
+});
+
 test('the donut centre text stays on the type scale at any width', async ({ page }) => {
 	await page.goto('/#mix');
 	const mix = page.getByTestId('chart-mix');
@@ -128,7 +158,7 @@ test('portfolio: coverage per fund, benchmark framing and the demo banner beside
 	const banner = (await panel.getByTestId('mock-banner').boundingBox())!;
 	expect(banner.y - (big.y + big.height)).toBeLessThan(120);
 	await expect(page.getByTestId('benchmark-framing')).toHaveText(
-		"Your look-through share of capacity the companies own, compared with an equal share of the 2030 target per person. Most of the world's capacity is not owned through listed shares."
+		"Your look-through share of the wind and solar the companies own, compared with an equal share of the 2030 target per person, which also counts hydro, geothermal and bioenergy. Most of the world's capacity is not owned through listed shares."
 	);
 
 	await page.getByLabel('Add a stock or fund').selectOption('ICLN');

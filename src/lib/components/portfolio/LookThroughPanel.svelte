@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import type { Currency, LookThrough } from '#lib/domain/lookthrough.ts';
-	import { energy, money, nHoldings, power, share } from '#lib/format.ts';
+	import { metricSum, type Currency, type LookThrough } from '#lib/domain/lookthrough.ts';
+	import { dayRange, energy, measure, money, nHoldings, power, share } from '#lib/format.ts';
 	import MockBanner from '#lib/components/MockBanner.svelte';
 	import Ref from '#lib/components/Ref.svelte';
 	import type { MarketInfo } from '#lib/market.ts';
@@ -21,8 +21,12 @@
 		currency,
 		benchmark,
 		market,
-		empty = false
-	}: { lt: LookThrough; currency: Currency; benchmark: Benchmark | null; market: MarketInfo; empty?: boolean } = $props();
+		empty = false,
+		demo = true
+	}: { lt: LookThrough; currency: Currency; benchmark: Benchmark | null; market: MarketInfo; empty?: boolean; demo?: boolean } = $props();
+
+	const pipeline = $derived(metricSum(lt.cover.pipeline, 'a pipeline figure'));
+	const storage = $derived(metricSum(lt.cover.storage, 'a storage figure'));
 
 	// Owned capacity only: makers' yearly shipments are a flow, not a share of what stands.
 	const ofBenchmark = $derived(benchmark ? lt.ownedW / benchmark.w : 0);
@@ -42,14 +46,14 @@
 	<h2 class="kicker">Your look-through share</h2>
 	{#if empty}
 		<div class="empty" data-testid="lookthrough-empty">
-			<p>Add a holding or load the demo portfolio to see your slice of the clean capacity the companies you hold own.</p>
+			<p>{demo ? 'Add a holding or load the demo portfolio' : 'Add a holding'} to see your slice of the wind and solar capacity the companies you hold own.</p>
 		</div>
 		<MockBanner {market} />
 	{:else}
 		<div>
 			<p class="serif big" data-testid="owned-w">{power(lt.ownedW)}</p>
 			<p class="meta">
-				of clean capacity owned by the companies you hold: your slice of what they own, by your share of each (amount ÷ market
+				of wind and solar capacity owned by the companies you hold: your slice of what they own, by your share of each (amount ÷ market
 				value). <a href="{resolve('/sources')}#methods-lookthrough" data-testid="methods-link">How look-through works</a>
 			</p>
 			{#if lt.ownedConsolidatedW > 0}
@@ -59,6 +63,16 @@
 			{/if}
 		</div>
 		<MockBanner {market} />
+		<p class="meta" data-testid="amounts-as-entered">
+			{#if lt.marketValueDates}
+				{@const d = lt.marketValueDates}
+				<span data-testid="market-value-dates"
+					>Market values {d.from === d.to ? 'as of' : 'from'} {dayRange(d.from, d.to)}{market.mock ? ', mock data' : ''}.</span
+				>
+			{/if}
+			Amounts count as you entered them and do not follow share prices: when a company's market value falls, the same amount is a
+			bigger stake, so your owned watts rise.
+		</p>
 		<div>
 			<p class="serif mid" data-testid="shipped-w">{power(lt.shippedWPerYear)} a year</p>
 			<p class="meta">
@@ -71,18 +85,19 @@
 		{/if}
 		<div class="bench">
 			{#if benchmark}
-				<div class="row"><span>Your stake in owned capacity, against the {benchmark.targetYear} target per person</span><strong data-testid="benchmark-pct">{share(ofBenchmark)} of {power(benchmark.w)}</strong></div>
+				<div class="row"><span>Your stake in wind and solar owned, against the {benchmark.targetYear} target per person</span><strong data-testid="benchmark-pct">{share(ofBenchmark)} of {power(benchmark.w)}</strong></div>
 				<div class="track" role="img" aria-label="{share(ofBenchmark)} of the per-person share of the {benchmark.targetYear} target{ofBenchmark > 1 ? ', above an equal share' : ''}">
 					<div class="fill" style:width="{Math.min(100, ofBenchmark * 100)}%"></div>
 				</div>
 				{#if ofBenchmark > 1}<p class="meta" data-testid="benchmark-above">Above an equal share.</p>{/if}
 				<p class="meta" data-testid="benchmark-framing">
-					Your look-through share of capacity the companies own, compared with an equal share of the {benchmark.targetYear} target
-					per person. Most of the world's capacity is not owned through listed shares.
+					Your look-through share of the wind and solar the companies own, compared with an equal share of the
+					{benchmark.targetYear} target per person, which also counts hydro, geothermal and bioenergy. Most of the world's capacity
+					is not owned through listed shares.
 				</p>
 				<p class="meta" data-testid="benchmark-note">
-					{benchmark.targetTw} TW<Ref n={[benchmark.targetRef]} />
-					shared by {(benchmark.population / 1e9).toFixed(1)} billion people<Ref n={[benchmark.populationRef]} />
+					{measure(benchmark.targetTw, 'TW')}<Ref n={[benchmark.targetRef]} />
+					shared by {measure(benchmark.population / 1e9, 'billion')} people<Ref n={[benchmark.populationRef]} />
 					is about {power(benchmark.w)} each.
 				</p>
 			{:else}
@@ -97,8 +112,16 @@
 			</ul>
 		{/if}
 		<div class="grid hair">
-			<div><p class="serif mid" data-testid="pipeline-w">{power(lt.pipelineW)}</p><p class="meta">in their project pipelines or order backlogs</p></div>
-			<div><p class="serif mid" data-testid="storage-wh">{energy(lt.storageWhPerYear)}</p><p class="meta">of battery storage a year</p></div>
+			<div>
+				<p class="serif mid" data-testid="pipeline-w">{pipeline.noData ? 'No data' : power(lt.pipelineW)}</p>
+				<p class="meta">in their project pipelines or order backlogs</p>
+				{#if pipeline.note}<p class="meta warn" data-testid="pipeline-note">{pipeline.note}</p>{/if}
+			</div>
+			<div>
+				<p class="serif mid" data-testid="storage-wh">{storage.noData ? 'No data' : energy(lt.storageWhPerYear)}</p>
+				<p class="meta">of battery storage a year</p>
+				{#if storage.note}<p class="meta warn" data-testid="storage-note">{storage.note}</p>{/if}
+			</div>
 			<div><p class="serif mid" data-testid="transition-share">{lt.total ? share(lt.transition / lt.total) : '0%'}</p><p class="meta">of your money is in the transition</p></div>
 			<div><p class="serif mid" data-testid="total">{money(lt.total, currency, true)}</p><p class="meta">total entered</p></div>
 		</div>

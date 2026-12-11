@@ -27,6 +27,12 @@ export interface FundLookThrough {
 	source: { asOf: string; id: string } | null;
 }
 
+/**
+ * Market values and analyst figures older than this many days are not used: a holding then adds no watts and says why,
+ * rather than count against a value from months ago (a lapsed key, a symbol that keeps failing).
+ */
+export const MARKET_VALUE_MAX_AGE_DAYS = 60;
+
 export interface CompanySnapshot {
 	ticker: string;
 	currency: string;
@@ -36,6 +42,10 @@ export interface CompanySnapshot {
 	asOf: string;
 	/** Null when the provider has no market value; look-through then counts no watts for the company. */
 	marketCapUsdBn: number | null;
+	/** Day the market value and analyst figures are from; null when the provider has neither. */
+	marketValueAsOf: string | null;
+	/** They are older than MARKET_VALUE_MAX_AGE_DAYS, so neither is given (marketCapUsdBn and consensus are null). */
+	marketValueTooOld: boolean;
 	/**
 	 * Clean capacity attributable to the company: owned capacity for builders and owners, yearly shipments for makers. GW.
 	 * For this and the next two: null means no sourced figure, 0 that the figure does not apply.

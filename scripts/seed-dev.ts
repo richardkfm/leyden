@@ -34,8 +34,10 @@ if (!process.argv.includes('--remove')) {
 	const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
 	for (let i = 1; i <= 24; i++) {
 		const n = String(i).padStart(2, '0');
+		// Drawn without replacement: a portfolio holds each company once.
+		const pool = [...tickers];
 		const holdings = Array.from({ length: 1 + Math.floor(rnd() * 4) }, () => ({
-			ticker: tickers[Math.floor(rnd() * tickers.length)],
+			ticker: pool.splice(Math.floor(rnd() * pool.length), 1)[0],
 			amount: Math.round(500 + rnd() * 20000)
 		}));
 		if (rnd() < 0.4) holdings.push({ ticker: 'OTHER', amount: Math.round(rnd() * 10000) });

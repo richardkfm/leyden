@@ -8,7 +8,8 @@
 		badge: string;
 		/** The badge on phones. */
 		badgeShort: string;
-		badgeCol: string;
+		/** The badge is a projection label, styled as everywhere else; otherwise a muted state such as "No market data". */
+		projection: boolean;
 		share: string;
 		/** What the holding adds in look-through, or why it adds nothing; empty when the badge already says. */
 		watts: string;
@@ -24,7 +25,7 @@
 	import ImportBox from '#lib/components/portfolio/ImportBox.svelte';
 	import MockBanner from '#lib/components/MockBanner.svelte';
 	import Ref from '#lib/components/Ref.svelte';
-	import { parseMoneyInput } from '#lib/domain/brokercsv.ts';
+	import { decimalStyleOf, parseMoneyInput, type DecimalStyle } from '#lib/domain/brokercsv.ts';
 	import { horizonDefinition } from '#lib/domain/horizon.ts';
 	import { amountProblem, amountText, checkAmount } from '#lib/domain/holdings.ts';
 	import type { Currency } from '#lib/domain/lookthrough.ts';
@@ -52,10 +53,14 @@
 		summary: string;
 		/** Under the summary, a one-line note when its figures are mock data. */
 		market: MarketInfo;
+		/** Offer the demo portfolio. Signed out only: in an account it would be saved, and ranked if public. */
+		demo: boolean;
 	}
-	let { rows, currency, companies, funds, edits, with2030, rate, summary, market }: Props = $props();
+	let { rows, currency, companies, funds, edits, with2030, rate, summary, market, demo }: Props = $props();
 
 	let rowMsg = $state<{ key: string; text: string } | null>(null);
+	// Amounts in the fields follow the decimal style the user last typed ("2500,50" after "2.500,50").
+	let style = $state<DecimalStyle>('us');
 	let list: HTMLUListElement | undefined = $state();
 	let form: AddHoldingForm | undefined = $state();
 	let undoLine: HTMLParagraphElement | undefined = $state();
@@ -75,13 +80,14 @@
 		const c = checkAmount(parseMoneyInput(e.currentTarget.value), true);
 		if (!c.ok) {
 			rowMsg = { key, text: amountProblem(c, currency) + ' The amount was not changed.' };
-			e.currentTarget.value = amountText(rows[index].amount);
+			e.currentTarget.value = amountText(rows[index].amount, style);
 			return;
 		}
+		style = decimalStyleOf(e.currentTarget.value) ?? style;
 		rowMsg = c.capped ? { key, text: `Amounts are capped at ${cap} per holding.` } : null;
 		edits.setAmount(index, c.amount);
 		// Show the amount as saved, also when the list itself did not change.
-		e.currentTarget.value = amountText(c.amount);
+		e.currentTarget.value = amountText(c.amount, style);
 	}
 
 	async function remove(index: number) {
@@ -100,6 +106,14 @@
 		edits.loadDemo();
 		await tick();
 		list?.focus();
+	}
+
+	// The list and its buttons go away, so focus moves to the line that offers Undo.
+	async function removeAll() {
+		rowMsg = null;
+		edits.removeAll();
+		await tick();
+		undoLine?.focus();
 	}
 
 	// The Undo button goes away, so focus moves to the line that says what happened.
@@ -122,7 +136,7 @@
 		</div>
 	</div>
 	<p class="fine cur-note" id="cur-note" data-testid="currency-note">
-		{#if rate}Switching converts your amounts at the ECB reference rate ({rate.text})<Ref n={[rate.ref]} />.{:else}Switching converts your amounts.{/if}
+		{#if rate}Switching converts your amounts at the ECB reference <span class="nowrap">rate ({rate.text})<Ref n={[rate.ref]} />.</span>{:else}Switching converts your amounts.{/if}
 	</p>
 
 	<!-- Always in the page, so screen readers announce the text when it is set. -->
@@ -135,8 +149,12 @@
 
 	{#if rows.length === 0}
 		<div class="empty hair" data-testid="empty">
-			<p>No holdings yet. Add one below, import a broker file or try the demo portfolio.</p>
-			<button type="button" class="btn" onclick={loadDemo}>Load demo portfolio</button>
+			{#if demo}
+				<p>No holdings yet. Add one below, import a broker file or try the demo portfolio.</p>
+				<button type="button" class="btn" onclick={loadDemo}>Load demo portfolio</button>
+			{:else}
+				<p>No holdings yet. Add one below or import a broker file.</p>
+			{/if}
 		</div>
 	{:else}
 		{#if summary}
@@ -152,13 +170,13 @@
 						<span class="serif name">{h.name}</span>
 						{#if h.watts}<span class="watts" class:zero={h.zero} data-testid="holding-watts">{h.watts}</span>{/if}
 						{#if h.share}<span class="fine share">{h.share}</span>{/if}
-						<span class="fine badge" style:color={h.badgeCol} data-testid="holding-badge"><span class="label-long">{h.badge}</span><span class="label-short">{h.badgeShort}</span></span>
+						<span class="fine badge" class:projection={h.projection} data-testid="holding-badge"><span class="label-long">{h.badge}</span><span class="label-short">{h.badgeShort}</span></span>
 					</span>
 					<input
 						type="text"
 						inputmode="decimal"
 						autocomplete="off"
-						value={amountText(h.amount)}
+						value={amountText(h.amount, style)}
 						aria-label="Amount in {unitWord} for {h.name}"
 						aria-invalid={rowMsg?.key === h.key}
 						aria-describedby={rowMsg?.key === h.key ? 'row-msg-' + i : undefined}
@@ -171,13 +189,18 @@
 				</li>
 			{/each}
 		</ul>
+		{#if rows.length > 1}
+			<div class="remove-all">
+				<button type="button" class="link" onclick={removeAll}>Remove all</button>
+			</div>
+		{/if}
 		<p class="fine notes" data-testid="not-in-list-note">
 			Only the companies and funds in Leyden's list are looked through. Anything else counts toward your total but adds 0 W.
 		</p>
 		<p class="fine notes" data-testid="horizon-definition">{horizonDefinition(with2030)}</p>
 	{/if}
 
-	<AddHoldingForm bind:this={form} {currency} {companies} {funds} held={rows.map((r) => r.ticker)} onadd={edits.add} edits={edits.edits} />
+	<AddHoldingForm bind:this={form} {currency} {companies} {funds} held={rows.map((r) => r.ticker)} onadd={edits.add} edits={edits.edits} bind:style />
 	<ImportBox {edits} {unitWord} hasRows={rows.length > 0} />
 </div>
 
@@ -200,6 +223,10 @@
 		text-align: right;
 		padding: 4px 0 8px;
 	}
+	/* The source mark stays with the rate rather than wrapping alone onto a line. */
+	.nowrap {
+		white-space: nowrap;
+	}
 	.status p {
 		padding-bottom: 8px;
 	}
@@ -212,6 +239,14 @@
 		font: 600 var(--t-sm) / 1 var(--sans);
 		text-decoration: underline;
 		cursor: pointer;
+	}
+	.remove-all {
+		display: flex;
+		justify-content: flex-end;
+		border-top: 1px solid var(--hair);
+	}
+	.remove-all .link {
+		padding: 0;
 	}
 	.empty {
 		padding: 16px 0;

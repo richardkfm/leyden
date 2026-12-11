@@ -5,3 +5,8 @@ test-results
 playwright-report
 .git
 docs
+.env
+.env.*
+.cache
+.claude
+.rb-*

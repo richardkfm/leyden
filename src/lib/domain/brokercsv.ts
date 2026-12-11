@@ -31,10 +31,37 @@ export interface BrokerImport {
 	skipped: number;
 	/** Lines such as "VWS 1500" with no column separator. Spaces also group thousands ("1 500"), so they are not read. */
 	unseparated: number;
+	/** Why nothing could be read at all, when the file says so on its face; nothing is imported then. */
+	problem?: ImportProblem;
 	/** Currencies converted into the portfolio currency, with the number of rows each. */
 	converted: Record<string, number>;
 	/** Rows in a currency there is no exchange rate for, left out. */
 	noRate: Record<string, number>;
+}
+
+/**
+ * empty: no text. notCsv: binary (an Excel or PDF file named .csv). headerOnly: a header row and nothing under it.
+ * noValueColumn: a header with share counts or prices but no value column.
+ */
+export type ImportProblem = 'empty' | 'notCsv' | 'headerOnly' | 'noValueColumn';
+
+const PROBLEM_TEXT: Record<ImportProblem, string> = {
+	empty: 'The file is empty. Nothing was changed.',
+	notCsv: 'This does not look like a CSV file. Export your positions from your broker as CSV, not as Excel or PDF. Nothing was changed.',
+	headerOnly: 'The file has a header row but no holdings. Nothing was changed.',
+	noValueColumn:
+		'This file lists share counts or prices but no position values, so nothing was imported. Export your positions with their market value, or add a column named Value with the amount of each holding.'
+};
+
+/** Control characters a text file may hold: tab, line ends, vertical tab, form feed and the old end-of-file mark. */
+const TEXT_CONTROLS = new Set([9, 10, 11, 12, 13, 26]);
+/** True for text with control characters no text file holds, such as an Excel or PDF file named .csv. */
+function binary(text: string): boolean {
+	for (let i = 0; i < text.length; i++) {
+		const c = text.charCodeAt(i);
+		if (c < 32 && !TEXT_CONTROLS.has(c)) return true;
+	}
+	return false;
 }
 
 export interface ImportOptions {
@@ -116,8 +143,8 @@ export function parseMoneyInput(raw: string): number | null {
 	return parseAmount(s, s.includes(',') ? 'us' : 'eu');
 }
 
-/** The decimal style an amount shows unambiguously, if any. */
-function styleOf(raw: string): DecimalStyle | null {
+/** The decimal style an amount shows unambiguously, if any: "2.500,50" and "0,49" are 'eu', "1,234.5" is 'us', "1.234" neither. */
+export function decimalStyleOf(raw: string): DecimalStyle | null {
 	const s = raw.replace(CURRENCY, '').replace(/[\s\u00a0\u202f'()+-]/g, '');
 	if (!/^\d[\d.,]*$/.test(s)) return null;
 	const lastDot = s.lastIndexOf('.'), lastComma = s.lastIndexOf(',');
@@ -208,6 +235,8 @@ const CURRENCY_HEADER = /^(currency|currencyprimary|ccy|w(ä|ae)hrung|devise|val
 const KEY_HEADER = /^(ticker|symbol|name|instrument|security|product|description|holding|isin|wertpapier|bezeichnung|titel|produkt)/i;
 const TOTAL_ROW = /^(total|sum|summe|gesamt|totaal|totale)\b/i;
 const NOT_AMOUNT_HEADER = /(date|datum|currency|ccy|price|kurs|quantity|qty|shares|units|anzahl|stuck|stück)/i;
+/** Columns of share counts or prices: without a value column beside them, the file holds no amounts. */
+const QUANTITY_HEADER = /(price|kurs|quantity|qty|shares|units|anzahl|menge|stuck|stück|stueck)/i;
 /** Columns that hold money but not the position's value. */
 const NOT_VALUE_HEADER = /(cost|basis|gain|loss|p\s*[/&]\s*l|%|percent|einstand|gewinn|verlust|kosten)/i;
 const AMOUNT_HEADERS: RegExp[] = [
@@ -258,15 +287,21 @@ function ibkrOpenPositions(rows: string[][]): string[][] | null {
 const unseparated = (r: string[]) => r.length === 1 && /\s\S*\d/.test(r[0]);
 
 export function parseBrokerCsv<T extends Named>(text: string, companies: T[], opts?: ImportOptions): BrokerImport {
+	const res: BrokerImport = {
+		holdings: [], recognised: 0, notRecognised: 0, merged: 0, capped: 0, notPositive: 0, overCap: 0, overLimit: 0, totals: 0, skipped: 0, unseparated: 0,
+		converted: {}, noRate: {}
+	};
+	if (binary(text)) return { ...res, problem: 'notCsv' };
 	const sep = detectSeparator(text);
 	const parsed = parseCsv(text, sep)
 		.map((r) => r.map((c) => c.trim()))
 		.filter((r) => r.some(Boolean));
+	if (!parsed.length) return { ...res, problem: 'empty' };
 	const rows = ibkrOpenPositions(parsed) ?? parsed;
 
 	const votes = { eu: 0, us: 0 };
 	for (const r of rows) for (const c of r) {
-		const st = styleOf(c);
+		const st = decimalStyleOf(c);
 		if (st) votes[st]++;
 	}
 	const style: DecimalStyle = votes.eu === votes.us ? (sep === ';' ? 'eu' : 'us') : votes.eu > votes.us ? 'eu' : 'us';
@@ -289,12 +324,11 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[], op
 			// "Market Value (EUR)", "Wert in EUR": the header settles the currency, whatever a currency column says.
 			headerCurrency = cellCurrency(header[best].replace(/^[^(]*?\b(value|wert|valeur|waarde|valor)\b/i, ''));
 		}
+		// "Ticker,Shares": the last number on a line would be a share count or a price, not an amount.
+		if (best < 0 && header.some((h) => QUANTITY_HEADER.test(h))) return { ...res, problem: 'noValueColumn' };
+		if (!rows.length) return { ...res, problem: 'headerOnly' };
 	}
 
-	const res: BrokerImport = {
-		holdings: [], recognised: 0, notRecognised: 0, merged: 0, capped: 0, notPositive: 0, overCap: 0, overLimit: 0, totals: 0, skipped: 0, unseparated: 0,
-		converted: {}, noRate: {}
-	};
 	for (const r of rows) {
 		let amount: number | null = null, keys: string[], amountCell = '';
 		if (keyCols && amountCol !== null) {
@@ -357,6 +391,7 @@ export function parseBrokerCsv<T extends Named>(text: string, companies: T[], op
 
 /** What an import did, in words that add up: holdings = recognised + not recognised, and every other row is accounted for. */
 export function importSummary(r: BrokerImport, cap: string): string {
+	if (r.problem) return PROBLEM_TEXT[r.problem];
 	const out: string[] = [];
 	if (r.holdings.length) {
 		const parts = [`${r.recognised} recognised`];

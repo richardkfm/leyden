@@ -6,7 +6,7 @@ import type { Company } from '#lib/data.ts';
 import { lastDays } from '#lib/domain/companies.ts';
 import { shiftDays } from '#lib/domain/dates.ts';
 import { convert } from '#lib/domain/lookthrough.ts';
-import type { CompanySnapshot, Consensus, PricePoint } from '#lib/market.ts';
+import { MARKET_VALUE_MAX_AGE_DAYS, type CompanySnapshot, type Consensus, type PricePoint } from '#lib/market.ts';
 import type { CapacityPart, MarketDataProvider } from './provider.ts';
 
 /** Symbol suffix by exchange, as Alpha Vantage spells listings outside the US. Exchanges not listed here are not covered. */
@@ -137,7 +137,8 @@ const DAY = 24 * HOUR;
  * Prices are due daily, overviews (market value, analysts) and symbols without data weekly. When the budget cannot keep
  * up, the job most late relative to its age goes first, so all ages stretch by about the same factor: on a free key
  * (25 calls) with 27 symbols, prices are refreshed about every 30 hours and overviews about every 10 days (see the
- * simulation in the tests).
+ * simulation in the tests). These ages only order the queue; an overview older than MARKET_VALUE_MAX_AGE_DAYS is
+ * not served (snapshot).
  */
 const MAX_AGE = {
 	weekly: 20 * HOUR,
@@ -303,10 +304,10 @@ export class AlphaVantageProvider implements MarketDataProvider {
 		return lastDays(this.weekly(c), tradingDays);
 	}
 
-	/** In billions of US dollars, one decimal; null without an exchange rate for the currency. */
+	/** In billions of US dollars, unrounded (the stake is computed from it); null without an exchange rate for the currency. */
 	private usdBn(amount: number, currency: string): number | null {
 		try {
-			return Math.round(convert(amount, currency, 'USD', this.opts.perEur) / 1e8) / 10;
+			return convert(amount, currency, 'USD', this.opts.perEur) / 1e9;
 		} catch {
 			return null;
 		}
@@ -319,7 +320,9 @@ export class AlphaVantageProvider implements MarketDataProvider {
 		const yearAgo = shiftDays(last.date, -365);
 		const before = points.filter((p) => p.date <= yearAgo);
 		const symbol = symbolFor(c)!;
-		const ov = this.cache.overview[symbol]?.data ?? null;
+		const entry = this.cache.overview[symbol];
+		const tooOld = !!entry?.data && this.now().getTime() - Date.parse(entry.at) > MARKET_VALUE_MAX_AGE_DAYS * DAY;
+		const ov = (!tooOld && entry?.data) || null;
 		const capUsdBn = ov?.marketCap ? this.usdBn(ov.marketCap, ov.currency) : null;
 		return {
 			ticker: c.ticker,
@@ -328,6 +331,8 @@ export class AlphaVantageProvider implements MarketDataProvider {
 			priceYearAgo: (before.length ? before[before.length - 1] : points[0]).close,
 			asOf: last.date,
 			marketCapUsdBn: capUsdBn,
+			marketValueAsOf: entry?.data ? entry.at.slice(0, 10) : null,
+			marketValueTooOld: tooOld,
 			...this.opts.capacity(c),
 			consensus: ov ? toConsensus(ov, c.currency) : null,
 			gain2030Pct: null

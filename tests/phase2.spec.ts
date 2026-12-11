@@ -41,9 +41,11 @@ test.describe('home page sections', () => {
 		}).toPass();
 		await expect(verdict).toContainText('On track');
 		await expect(verdict).toContainText('2029');
+		await expect(slider).toHaveAttribute('aria-valuetext', /^25\.0% a year: on track, \d+\.\d\sTW in 2030$/);
 		await slider.fill('10');
 		await expect(verdict).toContainText('Off track');
 		await expect(verdict).toContainText('short');
+		await expect(slider).toHaveAttribute('aria-valuetext', /^10\.0% a year: off track, \d+\.\d\sTW in 2030, target reached in \d{4}$/);
 	});
 
 	test('scenario chart reads out yearly values from the keyboard', async ({ page }) => {
@@ -52,10 +54,10 @@ test.describe('home page sections', () => {
 		await expect(async () => {
 			await page.getByRole('group', { name: /Scenario chart/ }).focus();
 			await page.keyboard.press('ArrowLeft');
-			await expect(readout).toContainText(/^2024: built \d\.\d\d TW$/, { timeout: 500 });
+			await expect(readout).toContainText(/^2024: built \d\.\d\d\sTW$/, { timeout: 500 });
 		}).toPass();
 		await page.keyboard.press('End');
-		await expect(readout).toContainText(/^2030: your scenario .* path to target 11\.20 TW$/);
+		await expect(readout).toContainText(/^2030: your scenario .* path to target 11\.20\sTW$/);
 	});
 
 	test('supply and demand charts render with sources', async ({ page }) => {
@@ -101,6 +103,12 @@ test.describe('home page sections', () => {
 		const id = await last.getAttribute('id');
 		expect(id).toBe(`src-${await page.locator('#sources ol > li').count()}`);
 		await noOverflow(page);
+	});
+
+	test('the sources are numbered in the order the list shows them (D4-5)', async ({ page }) => {
+		await page.goto('/sources');
+		const ids = await page.locator('#sources ol > li').evaluateAll((els) => els.map((e) => e.id));
+		expect(ids).toEqual(ids.map((_, i) => `src-${i + 1}`));
 	});
 });
 
@@ -200,7 +208,7 @@ test.describe('company pages', () => {
 		// Goldwind's report splits its own wind farms by country, but a wind maker counts by the turbines it ships.
 		await page.goto('/companies/2208');
 		await expect(page.getByTestId('split-owned_gw')).toHaveCount(0);
-		await expect(page.locator('.facts')).not.toContainText('Clean capacity owned');
+		await expect(page.locator('.facts')).not.toContainText('Wind and solar owned');
 		await expect(page.getByTestId('countries').getByRole('link', { name: 'China' })).toBeVisible();
 	});
 

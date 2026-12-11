@@ -1,10 +1,16 @@
 <script lang="ts">
 	import { ratingCounts } from '#lib/domain/companies.ts';
-	import { money } from '#lib/format.ts';
+	import { day, money } from '#lib/format.ts';
 	import type { Consensus } from '#lib/market.ts';
 	import { C } from './palette.ts';
 
-	let { consensus: k, price, currency }: { consensus: Consensus; price: number; currency: string } = $props();
+	let {
+		consensus: k,
+		price,
+		currency,
+		asOf,
+		priceAsOf
+	}: { consensus: Consensus; price: number; currency: string; asOf: string | null; priceAsOf: string } = $props();
 
 	// One neutral hue, darkest first: no green "buy" or red "sell" that would read as a signal.
 	const parts = $derived([
@@ -46,6 +52,8 @@
 		{#if range}Low {money(range.low, currency)} · mean {money(k.targetMean, currency)} (line) · high {money(range.high, currency)} (band from low to high){:else}Mean {money(k.targetMean, currency)} (line){/if} · ring = price now
 	</p>
 </div>
+<!-- Ratings and targets come with the market value, prices on their own schedule, so the two can differ. -->
+{#if asOf}<p class="meta" data-testid="targets-asof">Ratings and targets as of {day(asOf)}; price as of {day(priceAsOf)}.</p>{/if}
 
 <style>
 	svg {

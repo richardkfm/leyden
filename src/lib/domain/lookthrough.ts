@@ -1,12 +1,12 @@
-// Look-through watts: a holder's share of the clean capacity the companies they hold own, ship and plan.
+// Look-through watts: a holder's share of the wind and solar capacity the companies they hold own, ship and plan.
 // Pure functions, used in the browser (signed-out portfolios) and on the server (ranking).
 import type { Basis, CapacityMetric, Company } from '../data.ts';
-import type { CompanySnapshot, FundLookThrough, RegionKey } from '../market.ts';
+import { MARKET_VALUE_MAX_AGE_DAYS, type CompanySnapshot, type FundLookThrough, type RegionKey } from '../market.ts';
 import { own } from '../own.ts';
 import { AREAS, REGIONS, type Area } from './areas.ts';
 import { basisAmounts, basisTags, builtKind, type Bases, type BasisAmounts, type MetricAmounts } from './capacity.ts';
 import { horizon, type Horizon } from './horizon.ts';
-import { energy, power } from '../format.ts';
+import { energy, nHoldings, power } from '../format.ts';
 
 export type Currency = 'EUR' | 'USD';
 
@@ -49,11 +49,20 @@ export interface Contribution {
  * - exchange-not-covered: the market data provider does not cover the exchange it is listed on.
  * - no-market-data: listed, but the provider has no data for it (yet).
  * - no-market-value: the provider has a price but no market value, so the stake is unknown.
+ * - market-value-too-old: the provider's market value is older than MARKET_VALUE_MAX_AGE_DAYS, so it is not used.
  * - no-figure: no sourced capacity, pipeline or storage figure.
  * - not-applicable: its kind of company builds no generation or storage (the grid group).
  * - fund-none: a fund none of whose holdings can be looked through.
  */
-export type ZeroReason = 'not-in-list' | 'exchange-not-covered' | 'no-market-data' | 'no-market-value' | 'no-figure' | 'not-applicable' | 'fund-none';
+export type ZeroReason =
+	| 'not-in-list'
+	| 'exchange-not-covered'
+	| 'no-market-data'
+	| 'no-market-value'
+	| 'market-value-too-old'
+	| 'no-figure'
+	| 'not-applicable'
+	| 'fund-none';
 
 export interface HoldingLook extends Contribution {
 	kind: 'company' | 'fund' | 'other';
@@ -73,6 +82,11 @@ export interface LookThrough extends Contribution {
 	transition: number;
 	/** Amount by area, in the portfolio currency. Funds are split by their own mix. */
 	byArea: Record<Area, number>;
+	/**
+	 * Amount in the transition that no area can be given to, in the portfolio currency: the part of a fund outside the
+	 * holdings Leyden lists, or a whole fund without holdings data. byArea plus this add up to the transition amount.
+	 */
+	unclassified: number;
 	/** Share of the transition amount by region, 0..1. */
 	regions: Record<RegionKey, number>;
 	/** Share of the transition amount not split by country, 0..1; regions plus this add up to 1. */
@@ -84,8 +98,15 @@ export interface LookThrough extends Contribution {
 	 * directly or through funds; 0 without bases.
 	 */
 	ownedConsolidatedW: number;
+	/** Earliest and latest day of the market values the watts use, directly or through funds; null when none is used. */
+	marketValueDates: { from: string; to: string } | null;
 	/** Owned watts per 1,000 euros of the whole portfolio: the ranking measure. Makers' shipments do not count. */
 	wattsPer1000Eur: number;
+	/**
+	 * For the pipeline and storage sums: holdings with a figure for each, and how many of them have a market value and
+	 * add to it. None added while some have a figure means the sum is unknown, not zero (metricSum).
+	 */
+	cover: { pipeline: MetricCover; storage: MetricCover };
 	/** Each fund held, once, with the share of its weight that is looked through (0..1). */
 	funds: { ticker: string; coverage: number }[];
 	/** One entry per holding, in the order given. */
@@ -95,6 +116,15 @@ export interface LookThrough extends Contribution {
 	 * `uncovered` are on exchanges the provider does not cover at all (named in `exchanges`); the rest may get one later.
 	 */
 	noMarketValue: { count: number; amount: number; uncovered: { count: number; amount: number; exchanges: string[] } };
+}
+
+/** Figures from data/ for a listing the provider has no snapshot for (real providers). */
+export type SourcedFigures = Pick<CompanySnapshot, 'fund' | 'pipelineGw' | 'storageGwhPerYear'>;
+
+/** Holdings with a figure above 0 for a metric (directly or through a fund), and how many of them add to it. */
+export interface MetricCover {
+	holdings: number;
+	valued: number;
 }
 
 export interface LookThroughOptions {
@@ -110,6 +140,12 @@ export interface LookThroughOptions {
 	 * reported. Omit when the figures are not sourced (mock provider).
 	 */
 	basis?: Record<string, Bases>;
+	/**
+	 * Sourced figures from data/ by ticker (real providers), for listings the provider has no snapshot for: a fund's area
+	 * mix and regions come from its issuer's files and need no price, and a holding's pipeline and storage figures tell
+	 * an unknown sum from a zero one (`cover`).
+	 */
+	sourced?: Record<string, SourcedFigures>;
 }
 
 /** True when a snapshot gives a market value, so a stake in the company can be computed. */
@@ -138,10 +174,11 @@ const byMetric = (c: Contribution): MetricAmounts => ({
 
 /**
  * A stake of `amountUsd` in one company, added to `into`; the part from figures stating a basis (`bases`, the
- * company's) is added to `tagged`. Without a market value the stake is unknown and adds nothing.
+ * company's) is added to `tagged`. Without a market value the stake is unknown and adds nothing. Returns whether the
+ * market value was used.
  */
-function stakeIn(c: Company, s: CompanySnapshot, amountUsd: number, into: Contribution, tagged: BasisAmounts, bases: Bases | undefined): void {
-	if (!hasMarketValue(s)) return;
+function stakeIn(c: Company, s: CompanySnapshot, amountUsd: number, into: Contribution, tagged: BasisAmounts, bases: Bases | undefined): boolean {
+	if (!hasMarketValue(s)) return false;
 	const f = (amountUsd / (s.marketCapUsdBn! * 1e9)) * 1e9;
 	// A figure without a sourced value (null) adds nothing.
 	const kind = builtKind(c.group);
@@ -154,6 +191,7 @@ function stakeIn(c: Company, s: CompanySnapshot, amountUsd: number, into: Contri
 	for (const k of Object.keys(d) as (keyof Contribution)[]) into[k] += d[k];
 	for (const [m, parts] of Object.entries(basisAmounts(byMetric(d), bases)) as [CapacityMetric, Partial<Record<Basis, number>>][])
 		for (const [b, v] of Object.entries(parts) as [Basis, number][]) (tagged[m] ??= {})[b] = (tagged[m]?.[b] ?? 0) + v;
+	return true;
 }
 
 /** Why a company with a market value adds nothing: a figure is missing, or none applies to its kind. */
@@ -173,11 +211,14 @@ export function lookThrough(
 	const res: LookThrough = {
 		total: 0, transition: 0, ...zero(),
 		byArea: zeros(AREAS),
+		unclassified: 0,
 		regions: zeros(REGIONS),
 		unsplit: 0,
 		byHorizon: { quick: 0, long: 0, steady: 0, other: 0 },
 		ownedConsolidatedW: 0,
+		marketValueDates: null,
 		wattsPer1000Eur: 0,
+		cover: { pipeline: { holdings: 0, valued: 0 }, storage: { holdings: 0, valued: 0 } },
 		funds: [],
 		perHolding: [],
 		noMarketValue: { count: 0, amount: 0, uncovered: { count: 0, amount: 0, exchanges: [] } }
@@ -185,7 +226,15 @@ export function lookThrough(
 	const regionAmt = zeros(REGIONS);
 	let unsplitAmt = 0;
 	const uncovered = new Set(opts.uncovered ?? []);
+	const sourced = opts.sourced ?? {};
+	const figures = (t: string): SourcedFigures | undefined => own(snaps, t) ?? own(sourced, t);
 	const bases = opts.basis ?? {};
+	const valued = (s: CompanySnapshot) => {
+		const d = s.marketValueAsOf;
+		if (!d) return;
+		const r = res.marketValueDates;
+		res.marketValueDates = r ? { from: d < r.from ? d : r.from, to: d > r.to ? d : r.to } : { from: d, to: d };
+	};
 
 	for (const h of holdings) {
 		const amount = Number.isFinite(h.amount) && h.amount > 0 ? h.amount : 0;
@@ -204,23 +253,30 @@ export function lookThrough(
 		const tagged: BasisAmounts = {};
 		let reason: ZeroReason | null = null;
 		if (c.group === 'fund') {
+			// The mix and regions need only the issuer's files; the watts need the provider's data for the fund.
+			const fund = s?.fund ?? own(sourced, h.ticker)?.fund ?? null;
+			let classified = 0, assigned = 0;
+			if (fund) {
+				for (const a of AREAS) {
+					res.byArea[a] += amount * (fund.mix[a] ?? 0);
+					classified += fund.mix[a] ?? 0;
+				}
+				for (const r of REGIONS) {
+					regionAmt[r] += amount * (fund.regions[r] ?? 0);
+					assigned += fund.regions[r] ?? 0;
+				}
+			}
+			res.unclassified += amount * Math.max(0, 1 - classified);
+			unsplitAmt += amount * Math.max(0, 1 - assigned);
 			if (s?.fund) {
 				for (const { ticker, weight } of s.fund.holdings) {
 					const hc = own(companies, ticker), hs = own(snaps, ticker);
-					if (hc && hs) stakeIn(hc, hs, usd * weight, mine, tagged, own(bases, ticker));
+					if (hc && hs && stakeIn(hc, hs, usd * weight, mine, tagged, own(bases, ticker))) valued(hs);
 				}
-				for (const a of AREAS) res.byArea[a] += amount * (s.fund.mix[a] ?? 0);
-				let assigned = 0;
-				for (const r of REGIONS) {
-					regionAmt[r] += amount * (s.fund.regions[r] ?? 0);
-					assigned += s.fund.regions[r] ?? 0;
-				}
-				unsplitAmt += amount * Math.max(0, 1 - assigned);
 				const coverage = fundLookedThrough(s.fund, snaps);
 				if (!res.funds.some((f) => f.ticker === h.ticker)) res.funds.push({ ticker: h.ticker, coverage });
 				if (!adds(mine)) reason = coverage > 0 ? 'no-figure' : 'fund-none';
 			} else {
-				unsplitAmt += amount;
 				reason = s ? 'fund-none' : uncovered.has(h.ticker) ? 'exchange-not-covered' : 'no-market-data';
 			}
 		} else {
@@ -234,13 +290,13 @@ export function lookThrough(
 				}
 			unsplitAmt += amount * Math.max(0, 1 - assigned);
 			if (!s) reason = uncovered.has(h.ticker) ? 'exchange-not-covered' : 'no-market-data';
-			else if (!hasMarketValue(s)) reason = 'no-market-value';
+			else if (!hasMarketValue(s)) reason = s.marketValueTooOld ? 'market-value-too-old' : 'no-market-value';
 			else {
-				stakeIn(c, s, usd, mine, tagged, own(bases, c.ticker));
+				if (stakeIn(c, s, usd, mine, tagged, own(bases, c.ticker))) valued(s);
 				if (!adds(mine)) reason = companyZero(c, s);
 			}
 		}
-		if (reason === 'exchange-not-covered' || reason === 'no-market-data' || reason === 'no-market-value') {
+		if (reason === 'exchange-not-covered' || reason === 'no-market-data' || reason === 'no-market-value' || reason === 'market-value-too-old') {
 			res.noMarketValue.count++;
 			res.noMarketValue.amount += amount;
 		}
@@ -250,6 +306,13 @@ export function lookThrough(
 			u.amount += amount;
 			if (!u.exchanges.includes(c.exchange)) u.exchanges.push(c.exchange);
 		}
+		const parts = c.group === 'fund' ? (figures(h.ticker)?.fund?.holdings.map((x) => x.ticker) ?? []) : [c.ticker];
+		const has = (k: 'pipelineGw' | 'storageGwhPerYear') => parts.some((t) => (figures(t)?.[k] ?? 0) > 0);
+		for (const [m, k, w] of [['pipeline', 'pipelineGw', mine.pipelineW], ['storage', 'storageGwhPerYear', mine.storageWhPerYear]] as const)
+			if (has(k)) {
+				res.cover[m].holdings++;
+				if (w > 0) res.cover[m].valued++;
+			}
 		res.ownedW += mine.ownedW;
 		res.shippedWPerYear += mine.shippedWPerYear;
 		res.pipelineW += mine.pipelineW;
@@ -278,6 +341,7 @@ export function holdingLine(h: HoldingLook, exchange = ''): string {
 			'exchange-not-covered': `the market data provider does not cover ${exchange || 'this exchange'} listings`,
 			'no-market-data': 'no market data from the market data provider yet',
 			'no-market-value': 'no market value from the market data provider',
+			'market-value-too-old': `market data too old: the market value is more than ${MARKET_VALUE_MAX_AGE_DAYS} days old`,
 			'no-figure': 'no sourced capacity figure',
 			'not-applicable': 'builds no generation or storage of its own',
 			'fund-none': 'none of its holdings can be looked through'
@@ -293,6 +357,17 @@ export function holdingLine(h: HoldingLook, exchange = ''): string {
 		h.storageWhPerYear > 0 && `${energy(h.storageWhPerYear)} storage a year${tag('storage_gwh_per_year')}`
 	].filter(Boolean);
 	return parts.length ? parts.join(' · ') : '0 W';
+}
+
+/**
+ * How the pipeline or storage sum is given. When holdings have a figure for it but none of them has a market value,
+ * the sum is unknown, not zero: "No data", with the count. When only some have one, the note says how many it comes
+ * from. `what` names the figure, e.g. "a storage figure".
+ */
+export function metricSum(c: MetricCover, what: string): { noData: boolean; note: string | null } {
+	if (!c.holdings || c.valued >= c.holdings) return { noData: false, note: null };
+	if (!c.valued) return { noData: true, note: `${nHoldings(c.holdings)} with ${what} ${c.holdings === 1 ? 'has' : 'have'} no market value.` };
+	return { noData: false, note: `From ${c.valued} of ${c.holdings} holdings with ${what}; the rest have no market value.` };
 }
 
 /** Share of the 2030 target per person, e.g. 11.2 TW / 8.2 billion people ≈ 1.37 kW. */

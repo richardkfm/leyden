@@ -16,7 +16,7 @@ export type MixStatus = 'on' | 'over' | 'under';
 
 export interface MixRow {
 	area: Area;
-	/** Current share of the transition amount, percent. */
+	/** Current share of the amount classified by area, percent. */
 	currentPct: number;
 	targetPct: number;
 	/** Current minus target, percentage points. */
@@ -34,6 +34,14 @@ export function targetSum(targets: Record<Area, number>): number {
 }
 
 /**
+ * Gaps and amounts to match are shown only against the user's own targets, and only when they add up to 100%: against
+ * the starting values they would read as advice, and targets that do not add up cannot all be met.
+ */
+export function showsGaps(targets: Record<Area, number> | null): boolean {
+	return targets !== null && targetSum(targets) === 100;
+}
+
+/**
  * Moves one target a step up or down, to the next multiple of the step, within 0..100. Starting from no targets of
  * the user's own, the step applies to the starting values, which then become the user's own.
  */
@@ -44,14 +52,19 @@ export function stepTarget(current: Record<Area, number> | null, area: Area, dir
 	return { ...targets, [area]: Math.max(0, Math.min(100, next)) };
 }
 
-/** Compares the amount by area (in the portfolio currency) with the target shares of the transition amount. */
-export function compareMix(byArea: Record<Area, number>, transition: number, targets: Record<Area, number>): MixRow[] {
+/**
+ * Compares the amount by area (in the portfolio currency) with the target shares. Shares are of the transition amount
+ * less the part no area can be given to (`unclassified`, e.g. a fund's holdings outside Leyden's list), so the five
+ * shares add up to 100% and the amounts to match add up to 0.
+ */
+export function compareMix(byArea: Record<Area, number>, transition: number, targets: Record<Area, number>, unclassified = 0): MixRow[] {
+	const classified = Math.max(0, transition - unclassified);
 	return AREAS.map((area) => {
 		const amount = byArea[area];
-		const currentPct = transition > 0 ? (amount / transition) * 100 : 0;
+		const currentPct = classified > 0 ? (amount / classified) * 100 : 0;
 		const targetPct = targets[area];
 		const deltaPts = currentPct - targetPct;
-		const toMatch = (targetPct / 100) * transition - amount;
+		const toMatch = (targetPct / 100) * classified - amount;
 		const status: MixStatus = Math.abs(deltaPts) < ON_TARGET_PTS ? 'on' : deltaPts > 0 ? 'over' : 'under';
 		return { area, currentPct, targetPct, deltaPts, toMatch, status };
 	});

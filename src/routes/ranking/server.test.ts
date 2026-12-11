@@ -11,8 +11,9 @@ vi.mock('#lib/server/account.ts', () => ({
 vi.mock('#lib/server/market/index.ts', () => ({
 	marketInfo: { provider: 'test', mock: false, capacityMock: false, priceInterval: 'week', projection2030: false },
 	sourcedCapacity: () => ({ capacitySourceIds: [] }),
+	sourcedFigures: {},
 	allSnapshots: async () => ({
-		NEE: { ticker: 'NEE', currency: 'USD', price: 1, priceYearAgo: 1, asOf: '2026-12-01', marketCapUsdBn: 150, builtGw: 40, pipelineGw: 30, storageGwhPerYear: 0, plan: null, consensus: null, gain2030Pct: null, fund: null, capacitySourceIds: [] }
+		NEE: { ticker: 'NEE', currency: 'USD', price: 1, priceYearAgo: 1, asOf: '2026-12-01', marketCapUsdBn: 150, marketValueAsOf: '2026-12-01', marketValueTooOld: false, builtGw: 40, pipelineGw: 30, storageGwhPerYear: 0, plan: null, consensus: null, gain2030Pct: null, fund: null, capacitySourceIds: [] }
 	})
 }));
 vi.mock('#lib/server/ranking.ts', async (original) => ({

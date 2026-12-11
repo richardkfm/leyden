@@ -1,4 +1,4 @@
-import { capacity, fixed, NBSP, signedPct } from '../format.ts';
+import { capacity, fixed, measure, NBSP, signedPct } from '../format.ts';
 
 export type LensKey = 'built' | 'added' | 'planned' | 'batteries' | 'demand' | 'gap';
 export type Rgb = [number, number, number];
@@ -27,7 +27,15 @@ export const LENS_KEYS: LensKey[] = LENSES.map((l) => l.key);
 const BY_KEY = Object.fromEntries(LENSES.map((l) => [l.key, l])) as Record<LensKey, Lens>;
 export const lensOf = (key: LensKey): Lens => BY_KEY[key];
 
-export const NO_DATA_FILL = '#2B3A4A';
+/**
+ * Countries without a value on a layer: a neutral grey ground with 1 px diagonal lines in --night-rule, every
+ * `step` px, so "no data" never reads as the low end of a ramp. The globe draws it as a pattern, the legend as a swatch.
+ */
+export const NO_DATA = { ground: '#333B45', line: '#5B7189', step: 6 } as const;
+/** What fillFor returns for a country without a value; the globe fills it with the NO_DATA hatch. */
+export const NO_DATA_FILL = 'no-data';
+/** The same hatch in CSS, for the legend swatch: the lines' spacing across the stripes is step / √2. */
+export const NO_DATA_CSS = `repeating-linear-gradient(135deg, ${NO_DATA.line} 0 1px, ${NO_DATA.ground} 1px ${(NO_DATA.step / Math.SQRT2).toFixed(2)}px)`;
 
 /** Log lenses give every value at or below this (GW), negative ones included, the lowest colour. */
 export const LOG_FLOOR = 0.1;
@@ -58,16 +66,25 @@ export function domain(values: number[], log: boolean): [number, number] {
 	return [q(0.02), q(0.98)];
 }
 
-export function formatValue(v: number, unit: Lens['unit']): string {
+/** Decimals for a GW figure of this size: whole GW from 100, one decimal from 10, else two. */
+const gwDigits = (a: number) => (a >= 99.95 ? 0 : a >= 9.995 ? 1 : 2);
+
+/** A value of a lens with its unit; `digits` fixes the GW precision (see formatValues). */
+export function formatValue(v: number, unit: Lens['unit'], digits?: number): string {
 	if (unit === 'GW') {
 		const a = Math.abs(v);
 		// Below 1 GW in MW, as everywhere else on the site.
 		if (a < 0.9995) return v === 0 ? '0' + NBSP + 'GW' : capacity(v);
-		const n = a >= 100 ? Math.round(v).toLocaleString('en-US') : a >= 10 ? fixed(v, 1) : fixed(v, 2);
-		return n + NBSP + 'GW';
+		return measure(v, 'GW', digits ?? gwDigits(a));
 	}
 	if (unit === '% a year') return signedPct(v, Math.abs(v) < 0.1 ? 2 : 1) + ' a year';
 	return fixed(v, 0) + '%';
+}
+
+/** The values of one list (bars, slices) with one precision, chosen from the largest: "440 GW", "46 GW", not "46.0 GW". */
+export function formatValues(vs: number[], unit: Lens['unit']): string[] {
+	const digits = gwDigits(Math.max(0, ...vs.map(Math.abs)));
+	return vs.map((v) => formatValue(v, unit, digits));
 }
 
 export function describeLens(l: Lens, year: number | undefined): string {

@@ -4,7 +4,7 @@ import { marketSourceNumber, sourceById, sourceNumber } from '#lib/sources.ts';
 import { figureBases } from '#lib/domain/capacity.ts';
 import { regionShares } from '#lib/domain/countrysplit.ts';
 import { dataset } from '#lib/server/dataset.ts';
-import { allSnapshots, market, marketInfo } from '#lib/server/market/index.ts';
+import { allSnapshots, market, marketInfo, sourcedFigures } from '#lib/server/market/index.ts';
 
 export async function load() {
 	const { companies, fx, world, sources, countryFigures, capacity, funds } = dataset;
@@ -34,6 +34,9 @@ export async function load() {
 		regionShares: shares,
 		// Bases of the sourced figures, so holding lines can tag them; mock figures have none.
 		basis: marketInfo.capacityMock ? {} : figureBases(capacity),
+		// So a fund's area mix and regions show without market data for the fund, and an unknown pipeline or storage sum
+		// does not read as zero.
+		sourced: sourcedFigures,
 		regionRefs,
 		fx,
 		target: world.target,

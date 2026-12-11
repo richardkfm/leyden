@@ -13,7 +13,8 @@
 	import { basisAmounts, basisTags, builtMetric, companyBases, METRIC_TEXT } from '#lib/domain/capacity.ts';
 	import { fundLookedThrough } from '#lib/domain/lookthrough.ts';
 	import { CAPACITY_METRICS } from '#lib/data.ts';
-	import { capacity, day, num, percents, usdBn } from '#lib/format.ts';
+	import { capacity, day, measure, percents, usdBn } from '#lib/format.ts';
+	import { MARKET_VALUE_MAX_AGE_DAYS } from '#lib/market.ts';
 
 	let { data } = $props();
 
@@ -54,6 +55,16 @@
 	let range: Range = $state.raw(RANGES[2]);
 	const series = $derived(lastDays(data.history, range.days));
 	const hz = $derived(s && horizon(s));
+	// The day of the market value, or why there is none although the provider has one.
+	const valueDate = $derived(
+		!s?.marketValueAsOf
+			? ''
+			: s.marketValueTooOld
+				? `market data too old: from ${day(s.marketValueAsOf)}, more than ${MARKET_VALUE_MAX_AGE_DAYS} days ago`
+				: s.marketCapUsdBn !== null
+					? `as of ${day(s.marketValueAsOf)}`
+					: ''
+	);
 	/** Bar rows for shares of a whole, with one precision per list. */
 	function shareRows(items: { label: string; value: number; color: string }[]) {
 		const text = percents(items.map((it) => it.value));
@@ -94,8 +105,8 @@
 			title: s.plan.kind === 'production' ? 'Production plan' : 'Build-out plan',
 			note: s.plan.kind === 'production' ? 'Stated yearly output goal against current yearly output.' : 'Stated capacity goal against capacity delivered so far.',
 			rows: [
-				{ label: s.plan.kind === 'production' ? 'Goal, GW a year' : 'Goal, GW', value: s.plan.goalGw, text: num(s.plan.goalGw) + ' GW', color: C.pale },
-				{ label: s.plan.kind === 'production' ? 'Current, GW a year' : 'Delivered, GW', value: s.plan.doneGw, text: num(s.plan.doneGw) + ' GW', color: C.navy }
+				{ label: s.plan.kind === 'production' ? 'Goal, GW a year' : 'Goal, GW', value: s.plan.goalGw, text: measure(s.plan.goalGw, 'GW', 0), color: C.pale },
+				{ label: s.plan.kind === 'production' ? 'Current, GW a year' : 'Delivered, GW', value: s.plan.doneGw, text: measure(s.plan.doneGw, 'GW', 0), color: C.navy }
 			]
 		}
 	);
@@ -142,7 +153,14 @@
 				<h2 class="visually-hidden">Key figures</h2>
 				<dl class="facts">
 					<!-- In US dollars whatever the listing's currency, as look-through uses it. -->
-					{#if s}<div data-testid="market-value"><dt>Market value, USD</dt><dd class:none={s.marketCapUsdBn === null}>{s.marketCapUsdBn === null ? 'No data' : usdBn(s.marketCapUsdBn)}</dd></div>{/if}
+					{#if s}<div data-testid="market-value">
+							<dt>Market value, USD</dt>
+							<dd class:none={s.marketCapUsdBn === null}>
+								{s.marketCapUsdBn === null ? 'No data' : usdBn(s.marketCapUsdBn)}{#if valueDate}<span class="qual"
+										><span class="visually-hidden">,</span><span data-testid="market-value-asof">{valueDate}</span></span
+									>{/if}
+							</dd>
+						</div>{/if}
 					{#if cap && co.group !== 'fund'}
 						{#each CAP_ROWS as r (r.key)}
 							<!-- Zero means the figure does not apply (a storage maker builds no capacity of its own), so it is left out. -->
@@ -158,7 +176,7 @@
 								</div>{/if}
 						{/each}
 					{/if}
-					{#if co.group !== 'fund' && hz}<div><dt>Projection label</dt><dd class="label">{HORIZON_LABELS[hz]}</dd></div>{/if}
+					{#if co.group !== 'fund' && hz}<div><dt>Projection label</dt><dd class="label projection">{HORIZON_LABELS[hz]}</dd></div>{/if}
 				</dl>
 				{#if cap && co.group !== 'fund' && !data.marketInfo.capacityMock}
 					<div data-testid="capacity-source"><SourceNote sources={data.sources} ids={cap.capacitySourceIds} lead={capacityLead} /></div>
@@ -210,7 +228,9 @@
 						<BarList rows={fundRegions} max={1} height={12} track={C.track} />
 					</div>
 				{:else if s?.consensus}
-					<AnalystPanel consensus={s.consensus} price={s.price} currency={s.currency} />
+					<AnalystPanel consensus={s.consensus} price={s.price} currency={s.currency} asOf={s.marketValueAsOf} priceAsOf={s.asOf} />
+				{:else if s?.marketValueTooOld}
+					<p class="meta" data-testid="analysts-too-old">No analyst data: the market data provider's figures are more than {MARKET_VALUE_MAX_AGE_DAYS} days old.</p>
 				{:else}
 					<p class="meta">{s ? 'No analyst cover.' : 'No analyst data.'}</p>
 				{/if}
@@ -355,8 +375,9 @@
 		font: 600 var(--t-sm) / 1.3 var(--sans);
 		padding-top: 4px;
 	}
-	/* The basis is a qualifier of the figure, in the small sans of a label. */
-	.basis {
+	/* The basis and the date qualify the figure, in the small sans of a label. */
+	.basis,
+	.qual {
 		display: block;
 		font: 400 var(--t-xs) / 1.45 var(--sans);
 		color: var(--muted);

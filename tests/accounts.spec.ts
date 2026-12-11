@@ -70,14 +70,24 @@ test.describe('without a database', () => {
 	test('accounts and ranking say they are not set up, nothing crashes', async ({ page }) => {
 		await page.goto('/account');
 		await expect(page.getByTestId('accounts-off')).toHaveText('Accounts are not set up on this server.');
+		// Still reachable by URL, with the one-line note in place of the method and the ranking.
 		await page.goto('/ranking');
 		await expect(page.getByTestId('accounts-off')).toHaveText('Accounts are not set up on this server.');
+		await expect(page.getByTestId('ranking-measure')).toHaveCount(0);
+		await expect(page.getByTestId('ranking-prices')).toHaveCount(0);
 		await expect(page.getByTestId('disclaimer')).toBeVisible();
 		await page.goto('/auth/request');
 		await expect(page.getByTestId('accounts-off')).toBeVisible();
-		await page.goto('/');
-		await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible();
 		expect((await page.request.get('/api/portfolio')).status()).toBe(503);
+	});
+
+	test('the menus offer neither sign-in nor the ranking', async ({ page }) => {
+		await page.goto('/');
+		await expect(page.getByRole('banner').getByRole('link', { name: 'Your portfolio' })).toBeVisible();
+		await expect(page.getByRole('link', { name: 'Sign in' })).toHaveCount(0);
+		await expect(page.getByRole('link', { name: 'Ranking', exact: true })).toHaveCount(0);
+		await expect(page.getByRole('link', { name: 'Account', exact: true })).toHaveCount(0);
+		await expect(page.getByRole('contentinfo').getByRole('link', { name: 'Your portfolio' })).toBeVisible();
 	});
 });
 
@@ -353,7 +363,7 @@ test.describe('accounts', () => {
 		await expect(page.getByTestId('you')).toContainText('Your value:');
 		await expect(page.getByTestId('mock-banner')).toBeVisible();
 		await expect(page.getByTestId('disclaimer')).toBeVisible();
-		await expect(page.getByTestId('source-note')).toContainText('Owned watts per €1,000');
+		await expect(page.getByTestId('source-note')).toContainText('Wind and solar watts owned per €1,000');
 		await expect(page.getByTestId('ranking-table').getByRole('columnheader')).toHaveText(['#', 'Name', 'Mix', 'W per €1k']);
 		const row = page.getByTestId('ranking-row').filter({ hasText: pub });
 		await expect(row.getByRole('img')).toHaveAttribute('aria-label', /^Mix: Solar \d+%, Wind \d+%/);
@@ -412,6 +422,15 @@ test.describe('accounts', () => {
 		const huge = { ...PORTFOLIO, pad: 'x'.repeat(70 * 1024) };
 		expect((await putPortfolio(page, huge)).status()).toBe(413);
 		expect(((await (await page.request.get('/api/portfolio')).json()) as { portfolio: unknown }).portfolio).toEqual(PORTFOLIO);
+	});
+
+	test('signed in, the demo portfolio is not offered, so it is never saved or ranked (U4-3)', async ({ page }) => {
+		await signIn(page);
+		await page.goto('/portfolio');
+		await expect(page.getByTestId('empty')).toHaveText('No holdings yet. Add one below or import a broker file.');
+		await expect(page.getByRole('button', { name: 'Load demo portfolio' })).toHaveCount(0);
+		await expect(page.getByTestId('lookthrough-empty')).not.toContainText('demo');
+		expect(await (await page.request.get('/api/portfolio')).json()).toEqual({ portfolio: null, updatedAt: null });
 	});
 
 	test('saving the browser portfolio from the account page takes a button that names the account', async ({ page }) => {
@@ -598,10 +617,14 @@ test.describe('accounts', () => {
 		await page.keyboard.press('Enter');
 		await expect(pub).toHaveAttribute('aria-pressed', 'true');
 		await expect(pub).toBeFocused();
+		// Public but nothing saved yet: not in the ranking, and the note does not say otherwise.
+		const note = page.getByTestId('visibility-note');
+		await expect(note).toContainText('You will appear in the ranking as member_');
+		await expect(note).toContainText(' once a portfolio is saved to your account. Your mix stays hidden.');
 		const mix = page.getByLabel('Show my mix by area');
 		await mix.focus();
 		await page.keyboard.press('Space');
-		await expect(page.getByTestId('visibility-note')).toContainText('with your mix by area');
+		await expect(page.getByTestId('visibility-note')).toContainText(', with your mix by area, once a portfolio is saved');
 		await expect(mix).toBeFocused();
 		const priv = page.getByRole('button', { name: 'Private' });
 		await priv.focus();

@@ -11,8 +11,8 @@
 	import { METRIC_TEXT } from '#lib/domain/capacity.ts';
 	import { activeInCountry } from '#lib/domain/countrysplit.ts';
 	import { CAPACITY_METRICS } from '#lib/data.ts';
-	import { capacity } from '#lib/format.ts';
-	import { describeLens, domain, formatValue, legendEnds, LENSES, lensOf, mix, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
+	import { capacity, num } from '#lib/format.ts';
+	import { describeLens, domain, formatValue, legendEnds, LENSES, lensOf, mix, NO_DATA_CSS, NO_DATA_FILL, scale, type LensKey } from '#lib/domain/lenses.ts';
 	import { DEFAULT_LAYER, homeQuery, parseHomeQuery, preHydrationCountry } from '#lib/home-url.ts';
 	import { own } from '#lib/own.ts';
 	import { sourceById, sourceHref, sourceNumber } from '#lib/sources.ts';
@@ -117,7 +117,7 @@
 		[...new Set(all.flatMap((c) => c.values[lensKey]?.sourceId ?? []))]
 			.flatMap((id) => sourceById(data.sources, id) ?? [])
 	);
-	const builtTw = $derived(data.world.built.value.toFixed(2));
+	const builtTw = $derived(num(data.world.built.value, 2));
 	const targetTw = $derived(data.world.target.value);
 	const targetYear = $derived(data.world.target.year);
 </script>
@@ -136,6 +136,10 @@
 				<span class="label-long">Turn the globe to see where demand is rising, what is built and what was added last year; select a country for details.</span>
 				<span class="label-short">Select a country below for its figures.</span>
 			</p>
+			<nav class="sections" aria-label="On this page" data-testid="home-index">
+				<a href="#pace">Pace</a>
+				<a href="#mix">Supply and demand</a>
+			</nav>
 		</div>
 
 		<div class="visual">
@@ -145,16 +149,7 @@
 			<Globe {fillFor} {describe} {nameFor} {selected} faceSelected={untrack(() => !!query.country)} onselect={choose} />
 			<!-- Names the country a tap chose, under the globe on phones, where the panel is out of sight; announced to screen readers everywhere. -->
 			<p class="caption js-only" aria-live="polite" data-testid="globe-caption">{country ? `${country.name} · ${describe(selected)}` : ''}</p>
-			<!-- eslint-disable svelte/no-navigation-without-resolve -- sourceHref() resolves -->
-			<p class="fine note" data-testid="layer-source">
-				<span class="js-only">Drag to turn.</span> {#if mapSource}Map: <a href={sourceHref(mapSource.n)}>{mapSource.publisher} [{mapSource.n}]</a>.{/if}
-				{#if layerSources.length}
-					Layer data: {#each layerSources as s, i (s.id)}{i ? ', ' : ''}<a href={sourceHref(s.n)}>{s.publisher} [{s.n}]</a>{/each}
-				{:else}
-					No layer data.
-				{/if}
-			</p>
-			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			<p class="fine hint js-only">Drag to turn.</p>
 		</div>
 
 		<div class="controls">
@@ -187,6 +182,8 @@
 				{:else}
 					<p class="meta">No free, sourced dataset for this layer yet, so no country is coloured. See <a href={resolve('/sources')}>Sources and methods</a>.</p>
 				{/if}
+				<!-- The map always has areas without data (those without an ISO code, such as Kosovo), so the key always shows. -->
+				<p class="meta nodata" data-testid="legend-nodata"><span class="sw" style:background={NO_DATA_CSS}></span>No data</p>
 			</div>
 
 			<div class="rule panel">
@@ -213,6 +210,18 @@
 				<p class="meta">Every value is sourced. Layers without a free dataset show “No data”.</p>
 			</div>
 		</div>
+
+		<!-- After the controls in the page order, so Tab reaches the layers before the sources; under the globe on wide screens. -->
+		<!-- eslint-disable svelte/no-navigation-without-resolve -- sourceHref() resolves -->
+		<p class="fine note" data-testid="layer-source">
+			{#if mapSource}Map: <a href={sourceHref(mapSource.n)}>{mapSource.publisher} [{mapSource.n}]</a>.{/if}
+			{#if layerSources.length}
+				Layer data: {#each layerSources as s, i (s.id)}{i ? ', ' : ''}<a href={sourceHref(s.n)}>{s.publisher} [{s.n}]</a>{/each}
+			{:else}
+				No layer data.
+			{/if}
+		</p>
+		<!-- eslint-enable svelte/no-navigation-without-resolve -->
 
 		<!-- Its own grid area, so a change in its height never moves the globe. -->
 		<div class="hair chips" data-testid="active-here">
@@ -260,8 +269,8 @@
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
 		/* The chips sit under the globe, so both columns end close together. */
-		grid-template-areas: 'head visual' 'controls visual' 'controls chips';
-		grid-template-rows: auto auto 1fr;
+		grid-template-areas: 'head visual' 'controls visual' 'controls note' 'controls chips';
+		grid-template-rows: auto auto auto 1fr;
 		gap: 16px 48px;
 		align-items: start;
 		background: var(--night);
@@ -314,7 +323,7 @@
 	@media (max-width: 879px) {
 		#map {
 			grid-template-columns: minmax(0, 1fr);
-			grid-template-areas: 'head' 'visual' 'controls' 'chips';
+			grid-template-areas: 'head' 'visual' 'controls' 'note' 'chips';
 			grid-template-rows: auto;
 			row-gap: 24px;
 		}
@@ -351,6 +360,24 @@
 	}
 	#map .lede {
 		color: var(--night-ink-2);
+	}
+	/* The home page's own sections, which the header leaves to this index and the footer. */
+	.sections {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 24px;
+		margin-top: -8px;
+		font-size: var(--t-sm);
+		font-weight: 600;
+	}
+	.sections a {
+		display: inline-flex;
+		align-items: center;
+		min-height: 44px;
+	}
+	.sections a::after {
+		content: ' ↓' / '';
+		white-space: pre;
 	}
 	.lenses {
 		display: flex;
@@ -400,6 +427,19 @@
 	.ends {
 		display: flex;
 		justify-content: space-between;
+	}
+	.nodata {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin-top: 4px;
+	}
+	.sw {
+		width: 24px;
+		height: 12px;
+		margin: 0;
+		flex: none;
+		outline: 1px solid var(--night-hair);
 	}
 	.panel {
 		padding-top: 16px;
@@ -455,9 +495,21 @@
 		font-weight: 400;
 		color: var(--night-muted);
 	}
-	.note {
+	.hint {
 		text-align: center;
 		padding-top: 8px;
+	}
+	.note {
+		grid-area: note;
+		text-align: center;
+		/* Close under the globe and its hint, as one note. */
+		margin-top: -12px;
+	}
+	@media (max-width: 879px) {
+		.note {
+			text-align: left;
+			margin-top: -8px;
+		}
 	}
 	.chips {
 		grid-area: chips;
