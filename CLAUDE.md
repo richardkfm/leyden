@@ -303,6 +303,8 @@ headlines, Libre Franklin for text.
   labels, look-through watts).
 - **Phase 4:** accounts with email magic link, public/private switch, ranking by
   watts per EUR 1,000.
+- **Phase 5 onwards:** proposed in `docs/roadmap.md` (portfolio coverage, then deeper analysis), with a
+  recommendation for each open decision; awaiting the owner's OK.
 
 Work one phase at a time. Stop at the end of each phase for the owner's OK.
 
