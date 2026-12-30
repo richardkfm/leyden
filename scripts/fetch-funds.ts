@@ -2,7 +2,8 @@
 // Run: npm run fetch-funds (also part of npm run fetch-data). Review the diff, and the matched names it prints.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { parseCsv, parseCsvObjects, toCsv } from '../src/lib/domain/csv.ts';
+import { parseCsvObjects, toCsv } from '../src/lib/domain/csv.ts';
+import { isharesRowOf, readIshares } from '../src/lib/domain/ishares.ts';
 import { atLeast, getJson, getText, writeAll } from './http.ts';
 
 const require = createRequire(import.meta.url);
@@ -21,19 +22,6 @@ function isoNum(name: string): string {
 }
 
 const round = (v: number) => Math.round(v * 1e4) / 1e4;
-const usDate = (s: string) => new Date(s + ' UTC').toISOString().slice(0, 10);
-
-/** The iShares holdings file: a few lines of fund details, then the holdings table. */
-export function readIshares(text: string): { asOf: string; table: Record<string, string>[] } {
-	const lines = text.split(/\r?\n/);
-	const asOfLine = parseCsv(lines.find((l) => l.startsWith('Fund Holdings as of')) ?? '')[0];
-	if (!asOfLine?.[1]) throw new Error('ICLN: no "Fund Holdings as of" line');
-	const header = lines.findIndex((l) => l.startsWith('Ticker,'));
-	if (header < 0) throw new Error('ICLN: no "Ticker," header line');
-	const table = parseCsvObjects(lines.slice(header).join('\n')).filter((r) => r.Ticker && Number.isFinite(Number(r['Weight (%)'])));
-	// ICLN tracks an index of about 100 companies; far fewer rows means the file changed.
-	return { asOf: usDate(asOfLine[1]), table: atLeast('ICLN holdings', table, 30) };
-}
 
 type Holding = [fund: string, ticker: string, pct: number, asOf: string, source: string];
 type Country = [fund: string, iso: string, pct: number, asOf: string, source: string];
@@ -48,14 +36,15 @@ export async function fetchFunds(): Promise<Record<string, string>> {
 	};
 
 	const { asOf: icAsOf, table } = readIshares(await getText(ICLN_CSV));
+	// ICLN tracks an index of about 100 companies; far fewer rows means the file changed.
+	atLeast('ICLN holdings', table, 30);
 	const sums = new Map<string, number>();
 	for (const r of table) {
 		const w = Number(r['Weight (%)']);
 		const iso = isoNum(r.Location);
 		sums.set(iso, (sums.get(iso) ?? 0) + w);
-		// The same ticker can mean different companies on different exchanges, so the trading currency must match too.
-		const c = listed.find((x) => x.ticker === r.Ticker && x.currency === r['Market Currency']);
-		if (c && r['Asset Class'] === 'Equity') {
+		const c = isharesRowOf(r, listed as { ticker: string; currency: string; name: string }[]);
+		if (c) {
 			console.log(`ICLN: ${r.Ticker} "${r.Name}" -> ${c.name}: ${w}%`);
 			holdings.push(['ICLN', c.ticker, w, icAsOf, 'ishares-icln-holdings']);
 		}

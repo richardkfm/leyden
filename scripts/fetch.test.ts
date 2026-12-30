@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { px, readEmber } from './fetch-data.ts';
-import { readIshares } from './fetch-funds.ts';
 import { atLeast, getJson, getText, writeAll } from './http.ts';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -93,25 +92,5 @@ describe('IRENA', () => {
 		await expect(px('T.px', {})).rejects.toThrow(/HTTP 500/);
 		serve([]);
 		await expect(px('T.px', {})).rejects.toThrow(/HTTP 404/);
-	});
-});
-
-describe('iShares holdings file', () => {
-	const head = 'iShares Global Clean Energy ETF\nFund Holdings as of,"Dec 03, 2026"\n\xa0\n';
-	const table = (n: number) =>
-		'Ticker,Name,Sector,Asset Class,Market Value,Weight (%),Location,Market Currency\n' +
-		Array.from({ length: n }, (_, i) => `T${i},"Company ${i}",Utilities,Equity,"1,000",${(1 + i / 10).toFixed(2)},Denmark,DKK`).join('\n');
-
-	it('reads the date and the holdings table', () => {
-		const r = readIshares(head + table(40));
-		expect(r.asOf).toBe('2026-12-03');
-		expect(r.table).toHaveLength(40);
-		expect(r.table[2]).toMatchObject({ Ticker: 'T2', 'Weight (%)': '1.20', Location: 'Denmark' });
-	});
-
-	it('stops without the header line, the date, or with far fewer holdings', () => {
-		expect(() => readIshares(head + table(40).split('\n').slice(1).join('\n'))).toThrow(/no "Ticker," header/);
-		expect(() => readIshares(table(40))).toThrow(/no "Fund Holdings as of"/);
-		expect(() => readIshares(head + table(5))).toThrow(/ICLN holdings: 5 found/);
 	});
 });
