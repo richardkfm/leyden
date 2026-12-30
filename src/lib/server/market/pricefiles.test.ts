@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -14,7 +14,7 @@ const file = (day: string, rows: string[]) =>
 
 function setup() {
 	const dir = mkdtempSync(join(tmpdir(), 'leyden-prices-'));
-	let now = 0;
+	let now = Date.parse('2026-12-28');
 	const logs: string[] = [];
 	const p = new PriceFiles(dir, companies, () => now, (m) => logs.push(m));
 	return { dir, p, logs, wait: () => (now += 61_000), write: (name: string, text: string) => writeFileSync(join(dir, name), text) };
@@ -48,6 +48,13 @@ describe('PriceFiles', () => {
 		expect(p.get('VWS')).toBeDefined();
 		expect(p.get('1211')).toBeUndefined();
 		expect(logs).toEqual([expect.stringContaining('a.csv was not read')]);
+		// A broken link or a file dated by mistake in the far future costs only itself.
+		symlinkSync(join(dir, 'gone'), join(dir, 'c.csv'));
+		write('d.csv', file('Dec 24, 2062', ['VWS,VESTAS,Equity,1.0,99.00,USD,7.00,DKK']));
+		write('e.csv', file('Dec 25, 2026', ['XYZ,OTHER,Equity,1.0,99.00,USD,7.00,DKK']));
+		wait();
+		expect(p.get('VWS')).toMatchObject({ usd: 20 });
+		expect(logs.slice(2)).toEqual([expect.stringContaining('c.csv'), expect.stringContaining('in the future'), expect.stringContaining('no price for a company')]);
 		rmSync(dir, { recursive: true });
 		wait();
 		expect(p.get('VWS')).toBeUndefined();

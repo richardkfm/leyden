@@ -6,5 +6,6 @@ playwright-report/
 .env
 .env.*
 .cache/
-prices/*.csv
+prices/*
+!prices/README.md
 .claude/worktrees/

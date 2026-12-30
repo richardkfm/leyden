@@ -263,4 +263,14 @@ describe('market value from shares issued (roadmap 5.1)', () => {
 		const s = await provider({}, { VWS: { price: 140, usd: 20, asOf: '2026-09-30' } }).snapshot(vws);
 		expect(s).toMatchObject({ marketCapUsdBn: null, marketValueTooOld: true, marketValueAsOf: '2026-09-30', marketValueShares: null });
 	});
+	it('takes a newer price file when the weekly prices have stopped, and dates the analyst figures by the overview', async () => {
+		const overview = { 'ENR.DEX': { at: '2026-11-10T06:00:00Z', data: { currency: 'EUR', marketCap: null, targetMean: 120, ratings: { strongBuy: 0, buy: 1, hold: 1, sell: 0, strongSell: 0 } } } };
+		const cache = { weekly: { 'ENR.DEX': weekly('2026-08-28', 100) }, overview } as unknown as Partial<CacheFile>;
+		const s = await provider(cache, { ENR: { price: 110, usd: 125, asOf: '2026-11-30' } }).snapshot(enr);
+		expect(s).toMatchObject({ price: 110, priceFromFile: true, marketCapUsdBn: 100, marketValueAsOf: '2026-11-30', consensusAsOf: '2026-11-10', consensusTooOld: false });
+		// An older file does not replace the weekly price, too old as it is.
+		expect(await provider(cache, { ENR: { price: 90, usd: 100, asOf: '2026-08-01' } }).snapshot(enr)).toMatchObject({ price: 100, priceFromFile: false, marketValueTooOld: true });
+		// A price file alone says nothing about analyst figures.
+		expect(await provider({}, { VWS: { price: 140, usd: 20, asOf: '2026-09-30' } }).snapshot(vws)).toMatchObject({ marketValueTooOld: true, consensusTooOld: false, consensusAsOf: null });
+	});
 });

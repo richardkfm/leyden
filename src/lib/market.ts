@@ -51,6 +51,9 @@ export interface CompanySnapshot {
 	 * provider gives none.
 	 */
 	marketValueShares?: { count: number; asOf: string; sourceId: string } | null;
+	/** Day the provider's analyst figures are from, and whether they are too old to show. */
+	consensusAsOf?: string | null;
+	consensusTooOld?: boolean;
 	/** The price comes from an iShares holdings file, not from the provider; there is no price history then. */
 	priceFromFile?: boolean;
 	/**

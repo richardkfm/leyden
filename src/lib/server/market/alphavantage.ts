@@ -319,14 +319,18 @@ export class AlphaVantageProvider implements MarketDataProvider {
 	}
 
 	async snapshot(c: Company): Promise<CompanySnapshot | null> {
-		const points = this.weekly(c);
-		const file = points.length ? undefined : this.opts.prices?.get(c.ticker);
+		const old = (at: string) => this.now().getTime() - Date.parse(at) > MARKET_VALUE_MAX_AGE_DAYS * DAY;
+		const weekly = this.weekly(c);
+		// A price file also steps in while the cache fills, or when the weekly prices have stopped coming.
+		const stale = !weekly.length || old(weekly[weekly.length - 1].date);
+		const found = stale ? this.opts.prices?.get(c.ticker) : undefined;
+		const file = found && (!weekly.length || found.asOf > weekly[weekly.length - 1].date) ? found : undefined;
+		const points = file ? [] : weekly;
 		const last = points.length ? points[points.length - 1] : file && { date: file.asOf, close: file.price };
 		if (!last) return null;
 		const yearAgo = shiftDays(last.date, -365);
 		const before = points.filter((p) => p.date <= yearAgo);
 		const symbol = symbolFor(c);
-		const old = (at: string) => this.now().getTime() - Date.parse(at) > MARKET_VALUE_MAX_AGE_DAYS * DAY;
 		const entry = symbol ? this.cache.overview[symbol] : undefined;
 		const ov = (entry?.data && !old(entry.at) && entry.data) || null;
 		// A market value from the overview, even one too old to use, comes before shares times price: the overview's date
@@ -351,6 +355,8 @@ export class AlphaVantageProvider implements MarketDataProvider {
 			priceFromFile: !!file,
 			...this.opts.capacity(c),
 			consensus: ov ? toConsensus(ov, c.currency) : null,
+			consensusAsOf: entry?.data ? entry.at.slice(0, 10) : null,
+			consensusTooOld: !!entry?.data && !ov,
 			gain2030Pct: null
 		};
 	}
