@@ -253,7 +253,8 @@ describe('area mix of funds (B4-1)', () => {
 	const read = (f: string) => readFileSync(new URL(`../../../data/${f}`, import.meta.url), 'utf8');
 	const ds = buildDataset({
 		sources: read('sources.csv'), countries: read('countries.csv'), world: read('world.csv'), fx: read('fx.csv'), companies: read('companies.csv'),
-		capacity: read('company-capacity.csv'), companyCountries: read('company-countries.csv'), fundHoldings: read('fund-holdings.csv'), fundCountries: read('fund-countries.csv')
+		capacity: read('company-capacity.csv'), companyCountries: read('company-countries.csv'), fundHoldings: read('fund-holdings.csv'), fundCountries: read('fund-countries.csv'),
+		shares: read('company-shares.csv')
 	});
 	const all = Object.fromEntries(ds.companies.map((c) => [c.ticker, c]));
 	const icln = fundLookThrough(ds.funds.ICLN, all);

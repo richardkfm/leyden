@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { parseCsvObjects } from '../src/lib/domain/csv.ts';
 
-const rows = (file: string) => parseCsvObjects(readFileSync(new URL(`../data/${file}`, import.meta.url), 'utf8'));
+export const rows = (file: string) => parseCsvObjects(readFileSync(new URL(`../data/${file}`, import.meta.url), 'utf8'));
 
 function value(file: string, match: Record<string, string>): number {
 	const r = rows(file).find((x) => Object.entries(match).every(([k, v]) => x[k] === v));

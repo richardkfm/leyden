@@ -5,6 +5,7 @@
 	import Disclaimer from '#lib/components/Disclaimer.svelte';
 	import MockBanner from '#lib/components/MockBanner.svelte';
 	import PriceChart from '#lib/components/PriceChart.svelte';
+	import Ref from '#lib/components/Ref.svelte';
 	import SourceNote from '#lib/components/SourceNote.svelte';
 	import { C, GROUP_COLORS } from '#lib/components/palette.ts';
 	import { lastDays, RANGES, type Range } from '#lib/domain/companies.ts';
@@ -13,8 +14,9 @@
 	import { basisAmounts, basisTags, builtMetric, companyBases, METRIC_TEXT } from '#lib/domain/capacity.ts';
 	import { fundLookedThrough } from '#lib/domain/lookthrough.ts';
 	import { CAPACITY_METRICS } from '#lib/data.ts';
-	import { capacity, day, measure, percents, usdBn } from '#lib/format.ts';
+	import { capacity, day, measure, money, percents, usdBn } from '#lib/format.ts';
 	import { MARKET_VALUE_MAX_AGE_DAYS } from '#lib/market.ts';
+	import { sourceNumber } from '#lib/sources.ts';
 
 	let { data } = $props();
 
@@ -76,7 +78,7 @@
 	/** Holdings shown before the fold; the rest sit in a disclosure, so the list stays about as tall as the side. */
 	const TOP_HOLDINGS = 8;
 	// Without a price chart the main column has room, so the countries go there instead of the side.
-	const countriesInMain = $derived(!s && !fund);
+	const countriesInMain = $derived((!s || s.priceFromFile) && !fund);
 	const panelNote = $derived.by(() => {
 		const role = co.group === 'fund' ? "Role and countries from Leyden's company list" : "Role and countries from the company's annual report";
 		if (data.marketInfo.capacityMock) return `${role}; all other figures in this panel${data.splits.length ? ', apart from the split by country,' : ''} from the market data provider.`;
@@ -130,7 +132,11 @@
 
 		<div class="cols">
 			<div class="main">
-				{#if s}
+				{#if s?.priceFromFile}
+					<h2 class="kicker">Share price</h2>
+					<p data-testid="file-price"><strong class="tnum">{money(s.price, s.currency)}</strong> on {day(s.asOf)}</p>
+					<SourceNote sources={data.sources} ids={[]} market={{ ...data.marketInfo, provider: 'iShares holdings files' }} lead="There is no price history from {data.marketInfo.provider}." />
+				{:else if s}
 					<h2 class="kicker">Share price</h2>
 					<noscript><p class="no-js">Showing one year. The other ranges and reading single prices need JavaScript.</p></noscript>
 					<div class="seg js-only" role="group" aria-label="Price range">
@@ -146,7 +152,7 @@
 						{#if data.covered}
 							No price data yet: {data.marketInfo.provider} has not sent prices for this listing. Data for a newly added company arrives within a day.
 						{:else}
-							No price data: {data.marketInfo.provider} does not cover listings in {co.exchange}, so Leyden has no price or market value for {co.name}. Without a market value, a holding in {co.name} is not counted in a portfolio's look-through.
+							No price data: {data.marketInfo.provider} does not cover listings in {co.exchange}, so Leyden has no price or market value for {co.name}. Without a market value, a holding in {co.name} is not counted in a portfolio's look-through. If you run this site, you can add a price file: see prices/README.md.
 						{/if}
 					</p>
 				{/if}
@@ -178,6 +184,12 @@
 					{/if}
 					{#if co.group !== 'fund' && hz}<div><dt>Projection label</dt><dd class="label projection">{HORIZON_LABELS[hz]}</dd></div>{/if}
 				</dl>
+				{#if s?.marketValueShares}
+					{@const sh = s.marketValueShares}
+					<p class="meta" data-testid="market-value-shares">
+						Market value: {measure(sh.count / 1e6, 'million', 0)} shares issued on {day(sh.asOf)}<Ref n={[sourceNumber(data.sources, sh.sourceId)]} /> times the share price on {day(s.asOf)}.
+					</p>
+				{/if}
 				{#if cap && co.group !== 'fund' && !data.marketInfo.capacityMock}
 					<div data-testid="capacity-source"><SourceNote sources={data.sources} ids={cap.capacitySourceIds} lead={capacityLead} /></div>
 				{/if}
@@ -228,11 +240,11 @@
 						<BarList rows={fundRegions} max={1} height={12} track={C.track} />
 					</div>
 				{:else if s?.consensus}
-					<AnalystPanel consensus={s.consensus} price={s.price} currency={s.currency} asOf={s.marketValueAsOf} priceAsOf={s.asOf} />
-				{:else if s?.marketValueTooOld}
+					<AnalystPanel consensus={s.consensus} price={s.price} currency={s.currency} asOf={s.consensusAsOf ?? null} priceAsOf={s.asOf} />
+				{:else if s?.consensusTooOld}
 					<p class="meta" data-testid="analysts-too-old">No analyst data: the market data provider's figures are more than {MARKET_VALUE_MAX_AGE_DAYS} days old.</p>
 				{:else}
-					<p class="meta">{s ? 'No analyst cover.' : 'No analyst data.'}</p>
+					<p class="meta">{s && data.marketInfo.mock ? 'No analyst cover.' : s ? `No analyst figures from ${data.marketInfo.provider}.` : 'No analyst data.'}</p>
 				{/if}
 
 				{#if plan}

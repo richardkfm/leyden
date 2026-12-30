@@ -1,4 +1,4 @@
-import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
@@ -15,7 +15,7 @@ const DB_DOWN_URL = `http://localhost:${port + 2}`;
 const AV_URL = `http://localhost:${port + 3}`;
 
 /**
- * A copy of the Alpha Vantage fixture with its fetch times moved forward by whole days, so its `day` is today. Market
+ * A copy of the Alpha Vantage fixture with its fetch times and price dates moved forward by whole days, so its `day` is today. Market
  * values older than MARKET_VALUE_MAX_AGE_DAYS are not served, so the entries keep the age they were written with
  * (one is meant to be too old) whatever day the tests run.
  */
@@ -25,11 +25,25 @@ function avCache(): string {
 	const shift = Math.floor((Date.now() - Date.parse(cache.day)) / DAY) * DAY;
 	for (const kind of ['weekly', 'overview'])
 		for (const e of Object.values(cache[kind]) as { at: string }[]) e.at = new Date(Date.parse(e.at) + shift).toISOString();
+	for (const e of Object.values(cache.weekly) as { data: { date: string }[] | null }[])
+		for (const p of e.data ?? []) p.date = new Date(Date.parse(p.date) + shift).toISOString().slice(0, 10);
 	cache.day = new Date(Date.parse(cache.day) + shift).toISOString().slice(0, 10);
-	const file = join(tmpdir(), `leyden-av-cache-${port}.json`);
-	// Workers load this config too: write whole files only, so the server never reads half of one.
+	return writeWhole(join(tmpdir(), `leyden-av-cache-${port}.json`), JSON.stringify(cache));
+}
+
+/** A folder with a copy of the made-up price file, dated three days ago. */
+function priceFiles(): string {
+	const dir = join(tmpdir(), `leyden-prices-${port}`);
+	mkdirSync(dir, { recursive: true });
+	const date = new Date(Date.now() - 3 * 86_400_000).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: '2-digit', year: 'numeric' });
+	writeWhole(join(dir, 'made-up.csv'), readFileSync('tests/fixtures/price-files/made-up.csv', 'utf8').replace('{{DATE}}', date));
+	return dir;
+}
+
+/** Workers load this config too: write whole files only, so the server never reads half of one. */
+function writeWhole(file: string, text: string): string {
 	const tmp = `${file}.${process.pid}.tmp`;
-	writeFileSync(tmp, JSON.stringify(cache));
+	writeFileSync(tmp, text);
 	renameSync(tmp, file);
 	return file;
 }
@@ -91,7 +105,8 @@ export default defineConfig({
 				// No key: the provider reads the cache only, as an instance without a key does.
 				ALPHAVANTAGE_API_KEY: '',
 				ALPHAVANTAGE_DAILY_CALLS: '0',
-				MARKET_CACHE_FILE: avCache()
+				MARKET_CACHE_FILE: avCache(),
+				PRICE_FILES_DIR: priceFiles()
 			}
 		}
 	],

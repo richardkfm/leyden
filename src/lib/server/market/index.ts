@@ -1,4 +1,4 @@
-import { ALPHAVANTAGE_API_KEY, ALPHAVANTAGE_DAILY_CALLS, MARKET_CACHE_FILE, MARKET_PROVIDER } from '$app/env/private';
+import { ALPHAVANTAGE_API_KEY, ALPHAVANTAGE_DAILY_CALLS, MARKET_CACHE_FILE, MARKET_PROVIDER, PRICE_FILES_DIR } from '$app/env/private';
 import type { Company } from '#lib/data.ts';
 import { companyCapacity, fundLookThrough } from '#lib/domain/capacity.ts';
 import type { SourcedFigures } from '#lib/domain/lookthrough.ts';
@@ -6,6 +6,7 @@ import { companyByTicker, dataset } from '#lib/server/dataset.ts';
 import type { CompanySnapshot, MarketInfo } from '#lib/market.ts';
 import { AlphaVantageProvider } from './alphavantage.ts';
 import { MockProvider } from './mock.ts';
+import { PriceFiles } from './pricefiles.ts';
 import type { CapacityPart, MarketDataProvider } from './provider.ts';
 
 /** Capacity, pipeline, storage and fund holdings from data/*.csv, for real providers. Plans are not sourced yet. */
@@ -28,7 +29,9 @@ function create(): MarketDataProvider {
 			cacheFile: MARKET_CACHE_FILE,
 			dailyCalls: ALPHAVANTAGE_API_KEY ? ALPHAVANTAGE_DAILY_CALLS : 0,
 			perEur: dataset.fx.perEur,
-			capacity: sourcedCapacity
+			capacity: sourcedCapacity,
+			shares: dataset.shares,
+			prices: new PriceFiles(PRICE_FILES_DIR, dataset.companies)
 		});
 		if (ALPHAVANTAGE_API_KEY) p.start();
 		return p;

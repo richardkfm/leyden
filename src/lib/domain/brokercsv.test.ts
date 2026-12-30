@@ -301,6 +301,34 @@ describe('parseBrokerCsv', () => {
 	it('still matches a ticker next to an ISIN', () => {
 		expect(parseBrokerCsv('ISIN;Ticker;Value\nDK0061539921;VWS;100\n', companies).holdings).toEqual([{ ticker: 'VWS', amount: 100 }]);
 	});
+	it('matches by ISIN alone, and before a name or ticker', () => {
+		const list = [{ ticker: 'ENR', name: 'Siemens Energy', isins: ['DE000ENER6Y0'], aliases: ['Siemens Energy AG'] }, { ticker: 'X', name: 'Other Co', isins: ['US0378331005'] }];
+		const tickers = (text: string) => parseBrokerCsv(text, list).holdings.map((h) => h.ticker);
+		expect(tickers('ISIN;Wert\nDE000ENER6Y0;100')).toEqual(['ENR']);
+		expect(tickers('de000ener6y0;100')).toEqual(['ENR']);
+		expect(tickers('ISIN;Name;Wert\nUS0378331005;Siemens Energy;100')).toEqual(['X']);
+		// Another line of the same company, such as a depositary receipt, is found by its name.
+		expect(tickers('ISIN;Name;Wert\nUS82622J1043;Siemens Energy ADR;100')).toEqual(['ENR']);
+		// A ticker beside another company's ISIN is another company.
+		expect(tickers('ISIN;Symbol;Wert\nUS29272W1099;ENR;100')).toEqual(['OTHER']);
+	});
+	it('takes a fund only by its own ISIN, and a name that is also the ticker beside any ISIN', () => {
+		const list = [
+			{ ticker: 'ICLN', name: 'iShares Global Clean Energy', isins: ['US4642882249'], group: 'fund' },
+			{ ticker: 'ENEL', name: 'Enel', isins: ['IT0003128367'], group: 'own' }
+		];
+		const tickers = (text: string) => parseBrokerCsv(text, list).holdings.map((h) => h.ticker);
+		expect(tickers('ISIN;Name;Wert\nIE00B1XNHC34;iShares Global Clean Energy ETF;100')).toEqual(['OTHER']);
+		expect(tickers('Name;Wert\niShares Global Clean Energy ETF;100')).toEqual(['ICLN']);
+		expect(tickers('ISIN;Name;Wert\nUS29265W1080;ENEL;100')).toEqual(['ENEL']);
+		expect(tickers('ISIN;Symbol;Name;Wert\nUS29278D1054;ENEL;ENEL CHILE SA;100')).toEqual(['OTHER']);
+	});
+	it('matches a legal name listed as an alias', () => {
+		const list = [{ ticker: '300750', name: 'CATL', aliases: ['Contemporary Amperex Technology'] }, { ticker: 'Y', name: 'Contemporary Art' }];
+		const tickers = (text: string) => parseBrokerCsv(text, list).holdings.map((h) => h.ticker);
+		expect(tickers('CONTEMPORARY AMPEREX TECHNOLOGY CO LTD;100')).toEqual(['300750']);
+		expect(tickers('CATL;100')).toEqual(['300750']);
+	});
 	it('counts rows that are zero or over the limit apart from other skipped rows', () => {
 		const r = parseBrokerCsv('VWS;0\nNEE;5000000000\nnotes only\nICLN;10\nICLN;20', companies);
 		expect(r).toMatchObject({ recognised: 1, notPositive: 1, overCap: 1, skipped: 1, merged: 1 });

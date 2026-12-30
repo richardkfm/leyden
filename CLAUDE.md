@@ -11,11 +11,12 @@ owner's OK. Decided: owned GW and makers' GW shipped a year are separate figures
 and never added; the ranking, the public entry and the per-person benchmark use
 owned capacity only. Items marked **(open)** await the owner's decision; do not
 settle them yourself:
-- **(open)** The pipeline figure adds owners' project pipelines to makers'
-  order backlogs where a maker reports one (First Solar's module backlog), the
-  same mix of kinds ruled out for owned and shipped capacity.
-- **(open)** Broad ETFs (MSCI World, All-World) and UCITS clean-energy ETFs are
-  not looked through: no free, sourced holdings files found yet.
+- Decided on 2026-12-30 (`docs/roadmap.md`, "Decisions"), to be built in Phases 5
+  and 6: market value from shares issued times price (built); units as an option;
+  an ETF without a file of its own is looked through only by a labelled fund on the
+  same index; owners' project pipelines and makers' order backlogs are split (today's
+  pipeline figure still adds them); hydro is a separate figure; market value, not
+  enterprise value.
 - **(open)** Market data: Alpha Vantage free key is the first real provider
   (personal, non-commercial terms; a public site needs a licence).
 - **(open)** Company figures not found in a primary document stay "No data":
@@ -33,6 +34,10 @@ settle them yourself:
   Trina's storage is a lower bound; GE Vernova's GW include repowered turbines;
   RWE is pro rata from its capacity release; EDP Renováveis' country table
   includes batteries, so it is not used.
+- **(open)** AES was bought by a consortium on 2 December 2026 and is no longer listed; it is still in
+  `companies.csv`. Siemens Energy now uses the brand Omterra (its legal name had not changed in December 2026).
+- **(open)** Share counts are from December 2026. Recheck after new issues, first LONGi, Trina and JA Solar (open
+  convertible bonds) and Iberdrola (scrip shares each January and July; its count comes from the exchange).
 - **(open)** Two basis readings are uncertain and need the owner's check
   against the reports: NextEra's "net ownership" read as pro rata, China Three
   Gorges Renewables' "controlled capacity" read as consolidated.
@@ -85,12 +90,15 @@ data/                     reference data as CSV, the single source of figures
                           storage_gwh_per_year), as_of, source_id, basis (consolidated,
                           pro_rata, lower_bound or empty, as the report states), note;
                           filled by hand from annual reports, one source row per document
+  company-shares.csv      shares issued by ticker, all classes together, as_of, source_id, note; by hand from reports
+  companies.csv           the list; isins (space-separated) and aliases ("|"-separated) are for the broker import
   company-countries.csv   ticker x country x metric: the company figure in each country its report
                           names; same metric and date as the total, parts never above it; a country
                           here counts as one the company is active in
   fund-holdings.csv       fund x listed company weight, from the issuer (npm run fetch-funds)
   fund-countries.csv      fund x country weight, from the issuer
-  ...                     world series, fx, companies
+  ...                     world series, fx
+prices/                   iShares holdings files the maintainer downloads by hand (not in Git), see its README
 docs/prototype/           design prototype (reference only)
 scripts/fetch-data        refreshes data/*.csv from the free sources
 src/
@@ -105,7 +113,8 @@ src/
     horizon.ts            projection labels (keys quick / long / steady) and their thresholds
     targetmix.ts          current mix against target mix, STARTING_TARGETS
     ranking.ts            owned watts per EUR 1,000
-    brokercsv.ts          broker CSV parsing; holdings.ts edits to the holdings list
+    brokercsv.ts          broker CSV parsing (an ISIN settles a match, then names and aliases, then tickers); isin.ts; holdings.ts edits to the holdings list
+    ishares.ts            reads an iShares holdings file (fetch-funds, price files)
     lenses.ts             globe layers; csv.ts, dates.ts (shiftDays) helpers
   lib/data.ts             CSV loader + validation (fails the build on bad rows)
   lib/server/
@@ -173,9 +182,15 @@ Rules that hold the design together:
    too old. With a free key and 27 symbols,
    prices refresh about every 30 hours and overviews about every 10 days (prices
    up to about 3 days old while a fresh cache fills); 40+ calls a day keep prices under a day old.
-   `covers(company)` says whether a provider has the listing at all; Alpha
+   Where Alpha Vantage gives no market value (most listings outside the US), it is shares issued
+   (`company-shares.csv`) times the last price, dated by the price (`marketValueShares`). Exchanges it does not cover,
+   and listings without a weekly price from the last 60 days,
+   take the price from iShares holdings files in `PRICE_FILES_DIR` (`market/pricefiles.ts`; `priceFromFile`, no price
+   history). The app must never download those files: BlackRock's terms bar automated copying and republishing. Their
+   `Price` column is in US dollars whatever `Market Currency` says.
+   `covers(company)` says whether there is a price source for the listing at all; Alpha
    Vantage covers US listings, Xetra, Shanghai, Shenzhen and India (BSE), others
-   show "No data". It has no target range and no 2030 projections, so the
+   show "No data" without a price file. It has no target range and no 2030 projections, so the
    "2030 ≥60%" label is not used with it. Capacity, pipeline, storage and fund
    holdings come from `data/` for real providers (`sourcedCapacity` in
    `market/index.ts`, rules in `domain/capacity.ts`: which figure is each
@@ -303,6 +318,8 @@ headlines, Libre Franklin for text.
   labels, look-through watts).
 - **Phase 4:** accounts with email magic link, public/private switch, ranking by
   watts per EUR 1,000.
+- **Phase 5 onwards:** `docs/roadmap.md` (portfolio coverage, then deeper analysis). The owner's direction: a
+  personal tool, free data only.
 
 Work one phase at a time. Stop at the end of each phase for the owner's OK.
 
@@ -382,6 +399,7 @@ Environment (declared in `src/env.ts`, read from `$app/env/private`):
 | `ALPHAVANTAGE_API_KEY` | key for `alphavantage`; set by the instance's maintainer in `.env`, never in the UI. Free key at alphavantage.co. Without it the provider reads the cache only and logs one error at start |
 | `ALPHAVANTAGE_DAILY_CALLS` | calls a day (default 25, the free limit; 0 reads the cache only, used by the e2e server) |
 | `MARKET_CACHE_FILE` | market data cache, default `.cache/market.json`; the `marketcache` volume in compose. A fresh cache fills within about three days for prices and two weeks for overviews on a free key |
+| `PRICE_FILES_DIR` | with `alphavantage`: folder of iShares holdings files you downloaded, default `prices` (`./prices` in compose, read-only); looked at once a minute |
 | `ADDRESS_HEADER`, `XFF_DEPTH` | behind a reverse proxy: `X-Forwarded-For` and the number of proxies, so rate limits see the client's address instead of the proxy's (adapter-node options; commented out in `compose.yaml`). Set them only when the app is reachable through the proxy alone |
 | `POSTGRES_PASSWORD` | compose only; defaults to `leyden`. Set it (e.g. in `.env`, URL-safe characters) before the first start on a real server |
 
@@ -401,7 +419,7 @@ on "not production"; `npm start` and the Docker image set `NODE_ENV=production`.
   Starts four servers: one on `PW_PORT` (default 4173) with `NODE_ENV=test` and
   `DATABASE_URL=$TEST_DATABASE_URL`, one on `PW_PORT + 1` without a database,
   one on `PW_PORT + 2` whose database is unreachable (closed port), and one on
-  `PW_PORT + 3` with the Alpha Vantage provider, without a key, reading a copy of `tests/fixtures/alphavantage-cache.json` whose fetch times are moved to today (made-up figures, no calls; GE Vernova's overview is meant to be too old).
+  `PW_PORT + 3` with the Alpha Vantage provider, without a key, reading a copy of `tests/fixtures/alphavantage-cache.json` whose dates are moved to today, and a made-up price file (made-up figures, no calls; GE Vernova's overview is meant to be too old).
   Without `TEST_DATABASE_URL` the account specs are skipped. A throwaway database:
   `docker run -d --rm --name leyden-test-db -p 55432:5432 -e POSTGRES_PASSWORD=leyden postgres:17-alpine`,
   then `TEST_DATABASE_URL=postgres://postgres:leyden@localhost:55432/postgres npx playwright test`.
@@ -414,6 +432,7 @@ on "not production"; `npm start` and the Docker image set `NODE_ENV=production`.
 - `npm run fetch-data`: refreshes `data/*.csv` from IRENA, Ember, ECB, World Bank and the fund issuers. Review the diff before committing. Both fetch scripts stop on an HTTP error or too few rows rather than write a partial CSV, and write all their files together (`writeAll` in `scripts/http.ts`) only after every source succeeded.
 - `npm run fetch-funds`: refreshes only the fund holdings and country files (iShares CSV, Invesco JSON). It prints each matched holding for review.
 - `data/company-capacity.csv` is edited by hand: quote the figure from the company's own report, add the document to `sources.csv`, and say in `note` what the figure includes; set `basis` where the report states one (the note must say so too). `data/company-countries.csv` likewise, only where the report names countries (regions such as "EMEA" are not split).
+- `data/company-shares.csv` likewise: all share classes together, at the latest date a primary document gives. Check for splits, bonus issues and large placements since then: a missed one makes the market value wrong.
 - `docker compose up`: builds and serves the app on port 3000 (`PORT` to change)
   with Postgres (named volume `pgdata`). No mail server: to sign in locally run
   `docker compose -f compose.yaml -f compose.mail.yaml up` and open the email in

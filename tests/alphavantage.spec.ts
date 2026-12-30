@@ -4,7 +4,8 @@ import { companyFigure, fundListedShare, plain } from './data.ts';
 
 // This server reads tests/fixtures/alphavantage-cache.json, made-up prices in the Alpha Vantage cache format:
 // FSLR has prices, market value and analysts; BEP has prices and a market value; ENR has prices only; GEV has prices and
-// an overview too old to use; the other listings have no prices. The config moves the fetch times to today.
+// an overview too old to use; the other listings have no prices. The config moves the dates to today.
+// tests/fixtures/price-files holds a made-up iShares file with a price for ORSTED.
 // Capacity and fund holdings come from the committed, sourced CSVs in data/.
 const AV = `http://localhost:${Number(process.env.PW_PORT ?? 4173) + 3}`;
 
@@ -35,7 +36,7 @@ test('a company shows sourced capacity with its report, and the mean target with
 	await expect(page.getByTestId('ratings')).toContainText('28 analysts');
 	// Market value and targets carry their date, which can differ from the price's (I4-4).
 	await expect(page.getByTestId('market-value-asof')).toHaveText(/^as of \d{1,2} \w+ \d{4}$/);
-	await expect(page.getByTestId('targets-asof')).toHaveText(/^Ratings and targets as of \d{1,2} \w+ \d{4}; price as of 27 Nov 2026\.$/);
+	await expect(page.getByTestId('targets-asof')).toHaveText(/^Ratings and targets as of \d{1,2} \w+ \d{4}; price as of \d{1,2} \w+ \d{4}\.$/);
 	await expect(page.getByTestId('source-note').first()).toContainText('Weekly closing prices');
 });
 
@@ -59,7 +60,7 @@ test('a company without sourced figures says "No data" for each', async ({ page 
 	await expect(page.locator('.facts')).toContainText('Market value');
 	await expect(page.locator('.facts')).toContainText('No data');
 	await expect(page.getByTestId('capacity-source')).toContainText('No sourced capacity figures');
-	await expect(page.getByText('No analyst cover.')).toBeVisible();
+	await expect(page.getByText('No analyst figures from Alpha Vantage.')).toBeVisible();
 });
 
 test('a listing without prices still shows its sourced capacity and the disclaimer', async ({ page }) => {
@@ -99,13 +100,14 @@ test('portfolio: listings without market data stay in the transition, with the r
 	const row = (name: string) => page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem').filter({ hasText: name });
 	await expect(row('Vestas').getByTestId('holding-watts')).toHaveText('0 W: the market data provider does not cover Copenhagen listings');
 	await expect(row('Vestas').getByTestId('holding-badge')).toHaveText(/In Leyden's list, no market data|No market data/);
-	await expect(row('Siemens Energy').getByTestId('holding-watts')).toHaveText('0 W: no market value from the market data provider');
+	// Its market value is shares issued times the price; Leyden has no sourced figure for what it makes.
+	await expect(row('Siemens Energy').getByTestId('holding-watts')).toHaveText('0 W: no sourced capacity figure');
 	await expect(row('NextEra').getByTestId('holding-watts')).toHaveText('0 W: no market data from the market data provider yet');
 	await expect(row('First Solar').getByTestId('holding-watts')).toHaveText(/shipped a year/);
 	await expect(page.getByTestId('transition-share')).toHaveText('100%');
 	await expect(page.getByTestId('mock-note')).toHaveCount(0);
-	await expect(page.getByTestId('no-market-value')).toContainText('3 holdings (€3,000) have no market value');
-	await expect(page.getByTestId('no-market-value')).toContainText('1 (€1,000) is on an exchange the provider does not cover (Copenhagen), 2 may get one later');
+	await expect(page.getByTestId('no-market-value')).toContainText('2 holdings (€2,000) have no market value');
+	await expect(page.getByTestId('no-market-value')).toContainText('1 (€1,000) is on an exchange the provider does not cover (Copenhagen), 1 may get one later');
 	// First Solar is a maker: its shipments are shown apart and never counted as owned.
 	await expect(page.getByTestId('owned-w')).toHaveText('0 W');
 	await expect(page.getByTestId('shipped-w')).not.toHaveText('0 W a year');
@@ -147,4 +149,31 @@ test('portfolio: owned watts from consolidated figures are named under the headl
 	await expect(page.getByTestId('owned-consolidated')).toHaveText(`Of which ${owned} from consolidated figures, which include partners' shares.`);
 	await page.getByRole('button', { name: /Remove Brookfield/ }).click();
 	await expect(page.getByTestId('owned-consolidated')).toHaveCount(0);
+});
+
+test('a listing on an exchange the provider does not cover takes its price from a price file, and its value from the shares issued', async ({ page }) => {
+	await page.goto(AV + '/companies/ORSTED');
+	// USD 20.00 at 7.00 kroner a dollar.
+	await expect(page.getByTestId('file-price')).toContainText('140');
+	await expect(page.getByRole('group', { name: 'Price range' })).toHaveCount(0);
+	await expect(page.getByTestId('source-note').first()).toContainText('There is no price history from Alpha Vantage. Source: market data from iShares holdings files');
+	await expect(page.getByTestId('market-value')).not.toContainText('No data');
+	await expect(page.getByTestId('market-value-shares')).toContainText(/Market value: [\d,]+.million shares issued on \d{1,2} \w+ \d{4}\[\d+\] times the share price on/);
+	await expect(page.getByTestId('disclaimer')).toBeVisible();
+	await page.goto(AV + '/companies');
+	const row = page.getByTestId('watchlist').getByRole('link', { name: /Ørsted/ });
+	await expect(row).toContainText('140');
+	await expect(row).not.toContainText('in one year');
+	await expect(page.getByText('Prices without a line come from iShares holdings files.')).toBeVisible();
+	// The made-up file also has a 1211 traded in riyals: not BYD.
+	await expect(page.getByTestId('watchlist').getByRole('link', { name: /BYD/ }).getByTestId('no-data')).toBeVisible();
+});
+
+test('portfolio: a holding imported by ISIN alone adds watts through a price file', async ({ page }) => {
+	await page.goto(AV + '/portfolio');
+	const file = { name: 'b.csv', mimeType: 'text/csv', buffer: Buffer.from('ISIN;Wert in EUR\nDK0060094928;1000\n') };
+	await page.getByLabel(/Import a broker CSV/).setInputFiles(file);
+	const row = page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem').filter({ hasText: 'Ørsted' });
+	await expect(row.getByTestId('holding-watts')).toContainText('owned (consolidated');
+	await expect(page.getByTestId('no-market-value')).toHaveCount(0);
 });

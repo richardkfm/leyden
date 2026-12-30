@@ -42,7 +42,8 @@ Market data is generated mock data by default. For real prices, market values
 and analyst figures, set `MARKET_PROVIDER=alphavantage` and
 `ALPHAVANTAGE_API_KEY` (a free key from alphavantage.co) in `.env`. The free
 key allows 25 calls a day, so data fills in over the first day and then
-refreshes daily; listings Alpha Vantage does not cover show "No data". Its free
+refreshes daily; listings on exchanges Alpha Vantage does not cover show "No data" unless you
+add price files ([how to](prices/README.md)). Its free
 terms are for personal, non-commercial use: check them before running a public
 site. Company capacity comes from the companies' annual reports and fund
 holdings from the issuers' files (`data/company-capacity.csv`, `data/fund-*.csv`);

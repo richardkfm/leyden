@@ -37,8 +37,8 @@ export interface CompanySnapshot {
 	ticker: string;
 	currency: string;
 	price: number;
-	/** Price one year ago, for the change shown in lists. */
-	priceYearAgo: number;
+	/** Price one year ago, for the change shown in lists. Null without a price history. */
+	priceYearAgo: number | null;
 	asOf: string;
 	/** Null when the provider has no market value; look-through then counts no watts for the company. */
 	marketCapUsdBn: number | null;
@@ -46,6 +46,16 @@ export interface CompanySnapshot {
 	marketValueAsOf: string | null;
 	/** They are older than MARKET_VALUE_MAX_AGE_DAYS, so neither is given (marketCapUsdBn and consensus are null). */
 	marketValueTooOld: boolean;
+	/**
+	 * Set when the market value is worked out as shares issued (data/company-shares.csv) times the price, because the
+	 * provider gives none.
+	 */
+	marketValueShares?: { count: number; asOf: string; sourceId: string } | null;
+	/** Day the provider's analyst figures are from, and whether they are too old to show. */
+	consensusAsOf?: string | null;
+	consensusTooOld?: boolean;
+	/** The price comes from an iShares holdings file, not from the provider; there is no price history then. */
+	priceFromFile?: boolean;
 	/**
 	 * Clean capacity attributable to the company: owned capacity for builders and owners, yearly shipments for makers. GW.
 	 * For this and the next two: null means no sourced figure, 0 that the figure does not apply.

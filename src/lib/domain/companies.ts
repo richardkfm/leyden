@@ -12,9 +12,9 @@ export const RANGES = [
 ] as const;
 export type Range = (typeof RANGES)[number];
 
-/** Price change over the last year, in %. */
-export function yearChangePct(s: CompanySnapshot): number {
-	return (s.price / s.priceYearAgo - 1) * 100;
+/** Price change over the last year, in %; null without a price history. */
+export function yearChangePct(s: CompanySnapshot): number | null {
+	return s.priceYearAgo === null ? null : (s.price / s.priceYearAgo - 1) * 100;
 }
 
 /** Change from the first to the last close of a series, in %. */

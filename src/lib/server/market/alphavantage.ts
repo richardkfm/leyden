@@ -2,11 +2,12 @@
 // and a background refresher spends the daily budget, spread over the day, on the stalest entries, one call at a time.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { Company } from '#lib/data.ts';
+import type { Company, ShareCount } from '#lib/data.ts';
 import { lastDays } from '#lib/domain/companies.ts';
 import { shiftDays } from '#lib/domain/dates.ts';
 import { convert } from '#lib/domain/lookthrough.ts';
 import { MARKET_VALUE_MAX_AGE_DAYS, type CompanySnapshot, type Consensus, type PricePoint } from '#lib/market.ts';
+import type { PriceFiles } from './pricefiles.ts';
 import type { CapacityPart, MarketDataProvider } from './provider.ts';
 
 /** Symbol suffix by exchange, as Alpha Vantage spells listings outside the US. Exchanges not listed here are not covered. */
@@ -152,6 +153,10 @@ export interface Options {
 	perEur: Record<string, number>;
 	/** Capacity, pipeline, storage and fund figures, which Alpha Vantage does not have. */
 	capacity: (c: Company) => CapacityPart;
+	/** Shares issued by ticker, for a market value where Alpha Vantage gives none (mostly outside the US). */
+	shares?: Record<string, ShareCount>;
+	/** Prices for listings Alpha Vantage has no prices for. */
+	prices?: Pick<PriceFiles, 'get'>;
 	dailyCalls?: number;
 	/** Pause between calls; the free key allows 5 a minute. */
 	spacingMs?: number;
@@ -184,7 +189,7 @@ export class AlphaVantageProvider implements MarketDataProvider {
 	}
 
 	covers(c: Company): boolean {
-		return symbolFor(c) !== null;
+		return symbolFor(c) !== null || !!this.opts.prices?.get(c.ticker);
 	}
 
 	private load(): CacheFile {
@@ -314,27 +319,44 @@ export class AlphaVantageProvider implements MarketDataProvider {
 	}
 
 	async snapshot(c: Company): Promise<CompanySnapshot | null> {
-		const points = this.weekly(c);
-		if (!points.length) return null;
-		const last = points[points.length - 1];
+		const old = (at: string) => this.now().getTime() - Date.parse(at) > MARKET_VALUE_MAX_AGE_DAYS * DAY;
+		const weekly = this.weekly(c);
+		// A price file also steps in while the cache fills, or when the weekly prices have stopped coming.
+		const stale = !weekly.length || old(weekly[weekly.length - 1].date);
+		const found = stale ? this.opts.prices?.get(c.ticker) : undefined;
+		const file = found && (!weekly.length || found.asOf > weekly[weekly.length - 1].date) ? found : undefined;
+		const points = file ? [] : weekly;
+		const last = points.length ? points[points.length - 1] : file && { date: file.asOf, close: file.price };
+		if (!last) return null;
 		const yearAgo = shiftDays(last.date, -365);
 		const before = points.filter((p) => p.date <= yearAgo);
-		const symbol = symbolFor(c)!;
-		const entry = this.cache.overview[symbol];
-		const tooOld = !!entry?.data && this.now().getTime() - Date.parse(entry.at) > MARKET_VALUE_MAX_AGE_DAYS * DAY;
-		const ov = (!tooOld && entry?.data) || null;
-		const capUsdBn = ov?.marketCap ? this.usdBn(ov.marketCap, ov.currency) : null;
+		const symbol = symbolFor(c);
+		const entry = symbol ? this.cache.overview[symbol] : undefined;
+		const ov = (entry?.data && !old(entry.at) && entry.data) || null;
+		// A market value from the overview, even one too old to use, comes before shares times price: the overview's date
+		// is the one the page then explains.
+		const own = this.opts.shares ?? {};
+		const shares = !entry?.data?.marketCap && Object.hasOwn(own, c.ticker) ? own[c.ticker] : null;
+		const valueAt = shares ? last.date : (entry?.data && entry.at.slice(0, 10)) || null;
+		const tooOld = shares ? old(last.date) : !!entry?.data && !ov;
+		const capUsdBn = shares
+			? tooOld ? null : file ? (shares.count * file.usd) / 1e9 : this.usdBn(shares.count * last.close, c.currency)
+			: ov?.marketCap ? this.usdBn(ov.marketCap, ov.currency) : null;
 		return {
 			ticker: c.ticker,
 			currency: c.currency,
 			price: last.close,
-			priceYearAgo: (before.length ? before[before.length - 1] : points[0]).close,
+			priceYearAgo: points.length ? (before.length ? before[before.length - 1] : points[0]).close : null,
 			asOf: last.date,
 			marketCapUsdBn: capUsdBn,
-			marketValueAsOf: entry?.data ? entry.at.slice(0, 10) : null,
+			marketValueAsOf: valueAt,
 			marketValueTooOld: tooOld,
+			marketValueShares: shares && capUsdBn !== null ? { count: shares.count, asOf: shares.asOf, sourceId: shares.sourceId } : null,
+			priceFromFile: !!file,
 			...this.opts.capacity(c),
 			consensus: ov ? toConsensus(ov, c.currency) : null,
+			consensusAsOf: entry?.data ? entry.at.slice(0, 10) : null,
+			consensusTooOld: !!entry?.data && !ov,
 			gain2030Pct: null
 		};
 	}

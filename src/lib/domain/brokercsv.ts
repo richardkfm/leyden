@@ -5,6 +5,7 @@ import { count, nHoldings } from '../format.ts';
 import { cents, MAX_AMOUNT, MAX_HOLDINGS, MAX_LABEL } from '../portfolio.ts';
 import { parseCsv } from './csv.ts';
 import { addHolding } from './holdings.ts';
+import { isinOf } from './isin.ts';
 import { convert, NOT_IN_LIST_NAME, NOT_IN_LIST_TEXT, OTHER, type Currency, type Holding } from './lookthrough.ts';
 
 export type DecimalStyle = 'eu' | 'us';
@@ -177,6 +178,11 @@ const fold = (s: string) =>
 export interface Named {
 	ticker: string;
 	name: string;
+	/** Further names a broker may use, such as the legal name. */
+	aliases?: string[];
+	isins?: string[];
+	/** "fund" for a fund. */
+	group?: string;
 }
 
 type MatchKind = 'ticker' | 'name';
@@ -202,32 +208,42 @@ export function matchWith<T extends Named>(cell: string, companies: T[]): { c: T
 	const k = fold(cell).replace(/^the /, '');
 	if (!k) return null;
 	const base = /^([a-z0-9]+)\.[a-z]{1,4}$/.exec(k)?.[1];
-	const list = companies.map((c) => ({ c, t: fold(c.ticker), n: fold(c.name) }));
+	const list = companies.map((c) => ({ c, t: fold(c.ticker) }));
+	const names = companies.flatMap((c) => [c.name, ...(c.aliases ?? [])].map((n) => ({ c, n: fold(n) })));
 	const byTicker = list.find((x) => x.t === k || x.t === base);
 	if (byTicker) return { c: byTicker.c, by: 'ticker' };
 	// The full name, the name followed only by NAME_TAIL words, or the first two or more words of exactly one name.
-	const longer = list.filter((x) => k.startsWith(x.n + ' ') && tailOk(k.slice(x.n.length + 1)));
-	const shorter = k.includes(' ') ? list.filter((x) => x.n.startsWith(k + ' ')) : [];
-	const byName = list.find((x) => x.n === k) ?? longer.sort((a, b) => b.n.length - a.n.length)[0] ?? (shorter.length === 1 ? shorter[0] : undefined);
-	if (byName) return { c: byName.c, by: 'name' };
+	const longer = names.filter((x) => k.startsWith(x.n + ' ') && tailOk(k.slice(x.n.length + 1)));
+	const shorter = [...new Set(k.includes(' ') ? names.filter((x) => x.n.startsWith(k + ' ')).map((x) => x.c) : [])];
+	const byName = (names.find((x) => x.n === k) ?? longer.sort((a, b) => b.n.length - a.n.length)[0])?.c ?? (shorter.length === 1 ? shorter[0] : undefined);
+	if (byName) return { c: byName, by: 'name' };
 	const tickerAndMore = list.find((x) => k.startsWith(x.t + ' ') && (tailOk(k.slice(x.t.length + 1)) || TICKER_TAIL.test(k.slice(x.t.length + 1))));
 	return tickerAndMore ? { c: tickerAndMore.c, by: 'ticker' } : null;
 }
 
-const ISIN = /^[A-Z]{2}[A-Z0-9]{9}\d$/;
 /** A cell that reads as a company name rather than a code: words with letters. */
-const isNameCell = (cell: string) => /[a-z]/i.test(cell) && /\s/.test(cell.trim()) && !ISIN.test(cell);
+const isNameCell = (cell: string) => /[a-z]/i.test(cell) && /\s/.test(cell.trim()) && !isinOf(cell);
 
 /**
- * Finds the company a row's key cells (ticker, name, ISIN...) point to. A name match wins. A ticker match counts only
- * when no other cell names something else: "ENR, ENERGIZER HOLDINGS INC" is not Siemens Energy (ENR).
+ * Finds the company a row's key cells (ticker, name, ISIN...) point to. An ISIN settles it; then a name match wins (another
+ * ISIN beside it may be a depositary receipt). A ticker match counts only when no other cell names something else, by
+ * name or by ISIN: "ENR, ENERGIZER HOLDINGS INC" is not Siemens Energy (ENR).
  */
 function matchRow<T extends Named>(keys: string[], companies: T[]): T | null {
-	const hits = keys.filter((k) => !ISIN.test(k)).map((k) => ({ k, m: matchWith(k, companies) }));
+	const isins = keys.flatMap((k) => isinOf(k) ?? []);
+	const byIsin = companies.find((c) => c.isins?.some((i) => isins.includes(i)));
+	if (byIsin) return byIsin;
+	const hits = keys.filter((k) => !isinOf(k)).map((k) => ({ k, m: matchWith(k, companies) }));
+	const otherIsin = (c: T) => isins.length > 0 && !!c.isins?.length;
 	const byName = hits.find((h) => h.m?.by === 'name');
+	// Funds have no depositary receipts: another ISIN is another fund, however alike the names are.
+	if (byName && byName.m!.c.group === 'fund' && otherIsin(byName.m!.c)) return null;
 	if (byName) return byName.m!.c;
 	const byTicker = hits.find((h) => h.m?.by === 'ticker');
 	if (!byTicker) return null;
+	// "RWE" is both the ticker and the name, so like any name it may stand beside a depositary receipt's ISIN.
+	const alsoName = byTicker.m!.c.group !== 'fund' && fold(byTicker.k) === fold(byTicker.m!.c.name);
+	if (otherIsin(byTicker.m!.c) && !alsoName) return null;
 	return hits.some((h) => h !== byTicker && isNameCell(h.k)) ? null : byTicker.m!.c;
 }
 

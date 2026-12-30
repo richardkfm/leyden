@@ -112,6 +112,7 @@ export class MockProvider implements MarketDataProvider {
 			marketCapUsdBn: round(cap, 1),
 			marketValueAsOf: this.asOf,
 			marketValueTooOld: false,
+			consensusAsOf: this.asOf,
 			...mockCapacity(c, round(cap, 1)),
 			consensus,
 			gain2030Pct: Math.round(between(r, -10, 150)),
