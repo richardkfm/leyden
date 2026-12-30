@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { buildDataset } from './data.ts';
 
 const read = (f: string) => readFileSync(new URL(`../../data/${f}`, import.meta.url), 'utf8');
-const files = { sources: read('sources.csv'), countries: read('countries.csv'), world: read('world.csv'), fx: read('fx.csv'), companies: read('companies.csv'), capacity: read('company-capacity.csv'), companyCountries: read('company-countries.csv'), fundHoldings: read('fund-holdings.csv'), fundCountries: read('fund-countries.csv') };
+const files = { sources: read('sources.csv'), countries: read('countries.csv'), world: read('world.csv'), fx: read('fx.csv'), companies: read('companies.csv'), capacity: read('company-capacity.csv'), companyCountries: read('company-countries.csv'), fundHoldings: read('fund-holdings.csv'), fundCountries: read('fund-countries.csv'), shares: read('company-shares.csv') };
 /** For fixtures with a few countries only: country splits name countries the fixture lacks. */
 const NO_SPLITS = files.companyCountries.split('\n')[0] + '\n';
 
@@ -214,5 +214,30 @@ describe('company capacity and fund holdings', () => {
 		expect(() => buildDataset({ ...files, fundHoldings: h + 'ICLN,FSLR,170,2026-12-02,ishares-icln-holdings\n' })).toThrow(/weight_pct/);
 		const c = 'fund,iso_num,weight_pct,as_of,source_id\n';
 		expect(() => buildDataset({ ...files, fundCountries: c + 'ICLN,840,50,2026-12-02,ishares-icln-holdings\n' })).toThrow(/100%/);
+	});
+});
+
+describe('shares issued', () => {
+	const ds = buildDataset(files);
+
+	it('covers every company listed outside the US, where the provider rarely gives a market value', () => {
+		const abroad = ds.companies.filter((c) => c.group !== 'fund' && c.currency !== 'USD').map((c) => c.ticker);
+		expect(abroad.length).toBeGreaterThan(20);
+		for (const t of abroad) expect(ds.shares[t], t).toBeDefined();
+	});
+	it.each([
+		['an unknown company', 'XXX,1000000000,2025-12-31,orsted-ar-2025,n', /not a listed company/],
+		['a fund', 'ICLN,1000000000,2025-12-31,orsted-ar-2025,n', /not a listed company/],
+		['an unknown source', 'ORSTED,1000000000,2025-12-31,nope,n', /unknown source_id/],
+		['a malformed date', 'ORSTED,1321197680,31.12.2025,orsted-ar-2025,n', /as_of/],
+		['a small count', 'ORSTED,1321,2025-12-31,orsted-ar-2025,n', /whole number/],
+		['separators', 'ORSTED,1.321.197.680,2025-12-31,orsted-ar-2025,n', /whole number/],
+		['a duplicate', 'ORSTED,1000000000,2025-12-31,orsted-ar-2025,n\nORSTED,1000000000,2025-12-31,orsted-ar-2025,n', /duplicate ORSTED/]
+	])('rejects %s', (_, row, error) => {
+		expect(() => buildDataset({ ...files, shares: 'ticker,shares,as_of,source_id,note\n' + row + '\n' })).toThrow(error);
+	});
+	it('rejects an ISIN whose check digit is wrong, and one given to two companies', () => {
+		expect(() => buildDataset({ ...files, companies: files.companies.replace('DK0060094928', 'DK0060094929') })).toThrow(/ISIN/);
+		expect(() => buildDataset({ ...files, companies: files.companies.replace('DK0060094928', 'DK0061539921') })).toThrow(/duplicate ISIN/);
 	});
 });

@@ -54,6 +54,10 @@ export interface Company {
 	countries: string[];
 	/** Further countries its report gives a figure for (company-countries.csv); see activeCountries(). */
 	figureCountries?: string[];
+	/** ISINs of its shares, depositary receipts included, so a broker file can be matched. */
+	isins?: string[];
+	/** Other names brokers use, such as the legal name. */
+	aliases?: string[];
 	sourceId: string;
 }
 
@@ -84,6 +88,16 @@ export interface CapacityFigure {
 	sourceId: string;
 	basis: Basis | null;
 	/** What the figure includes, as the report words it. */
+	note: string;
+}
+
+/** Shares a company has issued, all classes together, from its report; times a price this gives its market value. */
+export interface ShareCount {
+	count: number;
+	/** Day the count is from. */
+	asOf: string;
+	sourceId: string;
+	/** What the count includes. */
 	note: string;
 }
 
@@ -126,6 +140,8 @@ export interface Dataset {
 	/** Company figures split by country, by ticker. Only countries the report names; the rest is not split out. */
 	countryFigures: Record<string, CountryFigure[]>;
 	funds: Record<string, FundData>;
+	/** Shares issued, by ticker, for companies whose market value the provider may not give. */
+	shares: Record<string, ShareCount>;
 }
 
 const WORLD_UNITS: [RegExp, string][] = [
@@ -156,6 +172,7 @@ export function buildDataset(files: {
 	companyCountries: string;
 	fundHoldings: string;
 	fundCountries: string;
+	shares: string;
 }): Dataset {
 	const sources = table(files.sources, 'sources.csv').map((r, i) => {
 		if (!r.id || !r.publisher || !r.title) throw new Error(`sources.csv row ${i + 2}: id, publisher and title are required`);
@@ -229,6 +246,8 @@ export function buildDataset(files: {
 		const aliases = r.aliases.split('|').map((a) => a.trim()).filter(Boolean);
 		return { ticker: r.ticker, name: r.name, exchange: r.exchange, currency: r.currency, group: r.group as Group, role: r.role, countries: cs, sourceId: r.source_id, isins, aliases };
 	});
+	const allIsins = companies.flatMap((c) => c.isins ?? []);
+	if (new Set(allIsins).size !== allIsins.length) throw new Error('companies.csv: duplicate ISIN');
 	if (new Set(companies.map((c) => c.ticker)).size !== companies.length) throw new Error('companies.csv: duplicate ticker');
 	const byTicker = new Map(companies.map((c) => [c.ticker, c]));
 	const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
@@ -246,8 +265,6 @@ export function buildDataset(files: {
 		if (r.unit !== CAPACITY_METRICS[metric]) throw new Error(`${where}: unit must be "${CAPACITY_METRICS[metric]}"`);
 		if (!/^\d+(\.\d+)?$/.test(r.value)) throw new Error(`${where}: value must be a number, 0 or more`);
 		if (!ids.has(r.source_id)) throw new Error(`${where}: unknown source_id "${r.source_id}"`);
-	const allIsins = companies.flatMap((c) => c.isins ?? []);
-	if (new Set(allIsins).size !== allIsins.length) throw new Error('companies.csv: duplicate ISIN');
 		return { c, metric, value: Number(r.value) };
 	};
 
@@ -316,6 +333,18 @@ export function buildDataset(files: {
 		if (f.countries.length && Math.abs(sum(f.countries) - 1) > 0.02) throw new Error(`fund-countries.csv: weights of ${t} must add up to 100%`);
 	}
 
+	const shares: Dataset['shares'] = {};
+	table(files.shares, 'company-shares.csv').forEach((r, i) => {
+		const where = `company-shares.csv row ${i + 2}`;
+		const c = byTicker.get(r.ticker);
+		if (!c || c.group === 'fund') throw new Error(`${where}: "${r.ticker}" is not a listed company`);
+		if (shares[r.ticker]) throw new Error(`${where}: duplicate ${r.ticker}`);
+		if (!/^[1-9]\d{6,}$/.test(r.shares)) throw new Error(`${where}: shares must be a whole number of at least a million, not in thousands or millions`);
+		if (!isDate(r.as_of)) throw new Error(`${where}: as_of must be YYYY-MM-DD`);
+		if (!ids.has(r.source_id)) throw new Error(`${where}: unknown source_id "${r.source_id}"`);
+		shares[r.ticker] = { count: Number(r.shares), asOf: r.as_of, sourceId: r.source_id, note: r.note };
+	});
+
 	// Sources are numbered in the order /sources lists them, so a footnote [n] is found in sequence.
 	const datasets = new Set([
 		...Object.values(world).map((d) => d.sourceId),
@@ -331,5 +360,5 @@ export function buildDataset(files: {
 	sources.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 	sources.forEach((src, i) => (src.n = i + 1));
 
-	return { sources, countries, world, history, fx: { perEur, date: fxDate, sourceId: fxSource }, companies, capacity, countryFigures, funds };
+	return { sources, countries, world, history, fx: { perEur, date: fxDate, sourceId: fxSource }, companies, capacity, countryFigures, funds, shares };
 }
