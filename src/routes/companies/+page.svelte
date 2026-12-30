@@ -10,7 +10,7 @@
 	import { GROUP_LABELS } from '#lib/domain/areas.ts';
 	import { yearChangePct } from '#lib/domain/companies.ts';
 	import { HORIZON_LABELS, HORIZON_SHORT, horizon, horizonDefinition, upsidePct } from '#lib/domain/horizon.ts';
-	import { money, signedPct } from '#lib/format.ts';
+	import { day, money, signedPct } from '#lib/format.ts';
 
 	let { data } = $props();
 
@@ -118,7 +118,8 @@
 									{#if ch !== null}<Sparkline values={data.sparks[c.ticker]} color={ch >= 0 ? C.up : C.down} />{:else}<span></span>{/if}
 									<span class="px tnum">
 										<strong>{money(s.price, s.currency)}</strong>
-										{#if ch !== null}<span style:color={ch >= 0 ? C.up : C.down}><span aria-hidden="true">{ch >= 0 ? '▲' : '▼'}</span> {signedPct(ch)}<span class="visually-hidden"> in one year</span></span>{/if}
+										{#if ch !== null}<span style:color={ch >= 0 ? C.up : C.down}><span aria-hidden="true">{ch >= 0 ? '▲' : '▼'}</span> {signedPct(ch)}<span class="visually-hidden"> in one year</span></span>
+										{:else}<small class="fine">{day(s.asOf)}</small>{/if}
 									</span>
 								{:else}
 									<span class="name">
@@ -131,7 +132,7 @@
 						</li>
 					{/each}
 				</ul>
-				<SourceNote sources={data.sources} ids={companySource} market={data.marketInfo} lead="Line: last 12 months. Change: one year. Labels describe analyst and 2030 projections, not advice." />
+				<SourceNote sources={data.sources} ids={companySource} market={data.marketInfo} lead="Line: last 12 months. Change: one year.{data.companies.some((c) => data.snapshots[c.ticker]?.priceFromFile) ? ' Prices without a line come from iShares holdings files.' : ''} Labels describe analyst and 2030 projections, not advice." />
 			</div>
 		</div>
 

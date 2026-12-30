@@ -60,7 +60,7 @@ test('a company without sourced figures says "No data" for each', async ({ page 
 	await expect(page.locator('.facts')).toContainText('Market value');
 	await expect(page.locator('.facts')).toContainText('No data');
 	await expect(page.getByTestId('capacity-source')).toContainText('No sourced capacity figures');
-	await expect(page.getByText('No analyst cover.')).toBeVisible();
+	await expect(page.getByText('No analyst figures from Alpha Vantage.')).toBeVisible();
 });
 
 test('a listing without prices still shows its sourced capacity and the disclaimer', async ({ page }) => {
@@ -156,7 +156,7 @@ test('a listing on an exchange the provider does not cover takes its price from 
 	// USD 20.00 at 7.00 kroner a dollar.
 	await expect(page.getByTestId('file-price')).toContainText('140');
 	await expect(page.getByRole('group', { name: 'Price range' })).toHaveCount(0);
-	await expect(page.getByTestId('source-note').first()).toContainText('Alpha Vantage does not cover Copenhagen, so there is no price history. Source: market data from iShares holdings files');
+	await expect(page.getByTestId('source-note').first()).toContainText('There is no price history from Alpha Vantage. Source: market data from iShares holdings files');
 	await expect(page.getByTestId('market-value')).not.toContainText('No data');
 	await expect(page.getByTestId('market-value-shares')).toContainText(/Market value: [\d,]+.million shares issued on \d{1,2} \w+ \d{4}\[\d+\] times the share price on/);
 	await expect(page.getByTestId('disclaimer')).toBeVisible();
@@ -164,6 +164,7 @@ test('a listing on an exchange the provider does not cover takes its price from 
 	const row = page.getByTestId('watchlist').getByRole('link', { name: /Ørsted/ });
 	await expect(row).toContainText('140');
 	await expect(row).not.toContainText('in one year');
+	await expect(page.getByText('Prices without a line come from iShares holdings files.')).toBeVisible();
 	// The made-up file also has a 1211 traded in riyals: not BYD.
 	await expect(page.getByTestId('watchlist').getByRole('link', { name: /BYD/ }).getByTestId('no-data')).toBeVisible();
 });

@@ -78,7 +78,7 @@
 	/** Holdings shown before the fold; the rest sit in a disclosure, so the list stays about as tall as the side. */
 	const TOP_HOLDINGS = 8;
 	// Without a price chart the main column has room, so the countries go there instead of the side.
-	const countriesInMain = $derived(!s && !fund);
+	const countriesInMain = $derived((!s || s.priceFromFile) && !fund);
 	const panelNote = $derived.by(() => {
 		const role = co.group === 'fund' ? "Role and countries from Leyden's company list" : "Role and countries from the company's annual report";
 		if (data.marketInfo.capacityMock) return `${role}; all other figures in this panel${data.splits.length ? ', apart from the split by country,' : ''} from the market data provider.`;
@@ -135,7 +135,7 @@
 				{#if s?.priceFromFile}
 					<h2 class="kicker">Share price</h2>
 					<p data-testid="file-price"><strong class="tnum">{money(s.price, s.currency)}</strong> on {day(s.asOf)}</p>
-					<SourceNote sources={data.sources} ids={[]} market={{ ...data.marketInfo, provider: 'iShares holdings files' }} lead="{data.marketInfo.provider} does not cover {co.exchange}, so there is no price history." />
+					<SourceNote sources={data.sources} ids={[]} market={{ ...data.marketInfo, provider: 'iShares holdings files' }} lead="There is no price history from {data.marketInfo.provider}." />
 				{:else if s}
 					<h2 class="kicker">Share price</h2>
 					<noscript><p class="no-js">Showing one year. The other ranges and reading single prices need JavaScript.</p></noscript>
@@ -240,11 +240,11 @@
 						<BarList rows={fundRegions} max={1} height={12} track={C.track} />
 					</div>
 				{:else if s?.consensus}
-					<AnalystPanel consensus={s.consensus} price={s.price} currency={s.currency} asOf={s.marketValueAsOf} priceAsOf={s.asOf} />
-				{:else if s?.marketValueTooOld}
+					<AnalystPanel consensus={s.consensus} price={s.price} currency={s.currency} asOf={s.consensusAsOf ?? null} priceAsOf={s.asOf} />
+				{:else if s?.consensusTooOld}
 					<p class="meta" data-testid="analysts-too-old">No analyst data: the market data provider's figures are more than {MARKET_VALUE_MAX_AGE_DAYS} days old.</p>
 				{:else}
-					<p class="meta">{s ? 'No analyst cover.' : 'No analyst data.'}</p>
+					<p class="meta">{s && data.marketInfo.mock ? 'No analyst cover.' : s ? `No analyst figures from ${data.marketInfo.provider}.` : 'No analyst data.'}</p>
 				{/if}
 
 				{#if plan}
