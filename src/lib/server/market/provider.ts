@@ -17,10 +17,10 @@ export interface MarketDataProvider {
 	readonly capacityMock: boolean;
 	readonly priceInterval: 'day' | 'week';
 	readonly projection2030: boolean;
-	/** False when the provider has no data for the company's listing at all, so no price will ever arrive. */
+	/** False when there is no price source for the company's listing at all, so no price will arrive by itself. */
 	covers(company: Company): boolean;
 	/** Null when the provider has no price for the company: pages then show "No data". */
 	snapshot(company: Company): Promise<CompanySnapshot | null>;
-	/** Closes covering about `tradingDays` trading days, oldest first, the last one being the snapshot price. Empty without data. */
+	/** Closes covering about `tradingDays` trading days, oldest first, the last one being the snapshot price. Empty without a history. */
 	history(company: Company, tradingDays: number): Promise<PricePoint[]>;
 }

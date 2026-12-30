@@ -18,6 +18,8 @@ services:
       ALPHAVANTAGE_API_KEY: "${ALPHAVANTAGE_API_KEY:-}"
       ALPHAVANTAGE_DAILY_CALLS: "${ALPHAVANTAGE_DAILY_CALLS:-25}"
       MARKET_CACHE_FILE: /app/.cache/market.json
+      # Prices for exchanges Alpha Vantage does not cover, from files you download: see prices/README.md.
+      PRICE_FILES_DIR: /app/prices
       # Behind a reverse proxy (Caddy, nginx, Traefik) every request seems to come from the proxy,
       # so all visitors would share one sign-in rate limit. Uncomment to read the client address
       # from the header the proxy appends; XFF_DEPTH is the number of proxies in front of the app.
@@ -26,6 +28,7 @@ services:
       # XFF_DEPTH: "1"
     volumes:
       - marketcache:/app/.cache
+      - ./prices:/app/prices:ro
     depends_on:
       db:
         condition: service_healthy

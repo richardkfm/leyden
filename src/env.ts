@@ -23,6 +23,10 @@ export const variables = defineEnvVars({
 		description: 'Where the market data cache is kept (default .cache/market.json; a volume in compose).',
 		schema: (value) => value || '.cache/market.json'
 	},
+	PRICE_FILES_DIR: {
+		description: 'Folder with iShares holdings files you downloaded, for prices on exchanges Alpha Vantage does not cover (default prices; see prices/README.md).',
+		schema: (value) => value || 'prices'
+	},
 	DATABASE_URL: {
 		description: 'Postgres connection string. Needed for accounts, saved portfolios and the ranking.',
 		schema: optional

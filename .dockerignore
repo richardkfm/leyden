@@ -5,6 +5,7 @@ test-results
 playwright-report
 .git
 docs
+prices
 .env
 .env.*
 .cache
