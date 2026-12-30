@@ -1,26 +1,26 @@
 ticker,shares,as_of,source_id,note
-IBE,6673141516,2026-12-29,bme-iberdrola-2026,"shares admitted to trading, as the exchange lists them; dated by the day the page was read"
+IBE,6673141516,2026-12-29,bme-iberdrola-2026,"shares admitted to trading, as the exchange lists them; dated by the last closing price shown with them"
 ORSTED,1321197680,2025-12-31,orsted-ar-2025,"all shares issued, treasury shares included; after the October 2025 rights issue"
 ADANIGREEN,1647176155,2026-03-31,agel-ar-2026,fully paid equity shares
-601012,7578064239,2025-12-31,longi-ar-2025,"all shares issued, bought-back shares included; a convertible bond could add about 8%"
+601012,7578064239,2025-12-31,longi-ar-2025,"all shares issued, bought-back shares included; an open convertible bond can add more"
 VWS,995561460,2026-05-08,vestas-capital-2026,"all shares issued, treasury shares included; after the cancellation registered on 8 May 2026"
 ENR,850000000,2026-10-13,siemens-energy-capital-2026,all shares issued; after the cancellation of 11 million treasury shares
-2208,4225067647,2025-12-31,goldwind-results-2025,"A and H shares together, bought-back shares included"
+2208,4225067647,2025-12-31,goldwind-results-2025,A and H shares together
 300750,4627249686,2026-11-30,catl-monthly-return-2026-11,"A and H shares together, bought-back shares included; after the April 2026 placement of H shares"
 300274,2073211424,2025-12-31,sungrow-ar-2025,"all shares issued, bought-back shares included"
 1211,9117197565,2025-12-31,byd-ar-2025,A and H shares together; after the 2025 bonus and capitalisation issue
 373220,234000000,2025-12-31,lges-br-2025,all shares issued (common shares only)
 PRY,308922262,2026-11-19,prysmian-capital-2026,"all shares issued, treasury shares included; includes the September 2026 placement"
 ENEL,9937548896,2026-10-01,enel-capital-2026,"all shares issued, treasury shares included; after the cancellation of 229 million treasury shares"
-600905,28587650142,2025-12-31,ctgr-ar-2025,"all shares issued, bought-back shares included"
+600905,28587650142,2025-12-31,ctgr-ar-2025,all shares issued; after the cancellation of 32 million restricted shares in 2025
 NTPCGREEN,8426329669,2026-03-31,ngel-ar-2026,paid-up equity shares
-300014,2173296935,2026-09-30,eve-q3-2026,share capital of CNY 1 a share; after the convertible bond was converted
+300014,2207734360,2026-11-09,eve-share-issue-2026,all shares issued; after the convertible bond was converted and the November 2026 issue of employee shares
 NEX,43744779,2025-12-31,nexans-urd-2025,"all shares issued, treasury shares included"
 NKT,53720045,2025-12-31,nkt-ar-2025,"all shares issued, treasury shares included"
 RWE,779985169,2026-06-30,rwe-share-2026,"all shares issued, treasury shares included; includes the June 2026 placement"
 EDPR,1059698965,2026-06-30,edpr-shareholders-2026,all shares issued; includes the 2026 scrip dividend
-688599,2342567686,2025-12-31,trina-ar-2025,"all shares issued, bought-back shares included; a convertible bond could add about 16%"
-002459,3309687602,2025-12-31,jasolar-ar-2025,"all shares issued, bought-back shares included; a convertible bond could add about 30%"
+688599,2342567686,2025-12-31,trina-ar-2025,"all shares issued, bought-back shares included; an open convertible bond can add more"
+002459,3309687602,2025-12-31,jasolar-ar-2025,"all shares issued, bought-back shares included; an open convertible bond and employee options can add more"
 WAAREEENER,287651335,2026-03-31,waaree-ar-2026,fully paid equity shares
-601615,2191473222,2026-12-09,mingyang-cancellation-2026,all shares issued; after the cancellation of 70 million bought-back shares on 9 December 2026
-NDX1,236874704,2026-08-31,nordex-voting-rights-2026,"total voting rights, one per share; a convertible bond due 2030 could add about 21 million"
+601615,2191473222,2026-12-09,mingyang-cancellation-2026,"all shares issued, bought-back shares included; after the cancellation of 70 million of them on 9 December 2026"
+NDX1,236874704,2026-08-31,nordex-voting-rights-2026,"total voting rights, one per share; an open convertible bond can add more"
