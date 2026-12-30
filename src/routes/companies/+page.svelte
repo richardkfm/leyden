@@ -115,10 +115,10 @@
 										<!-- On a line of its own, so rows keep the same height whatever the label's length. -->
 										<span class="badge projection" data-testid="horizon-badge"><span class="label-long">{HORIZON_LABELS[hz]}</span><span class="label-short">{HORIZON_SHORT[hz]}</span></span>
 									</span>
-									<Sparkline values={data.sparks[c.ticker]} color={ch >= 0 ? C.up : C.down} />
+									{#if ch !== null}<Sparkline values={data.sparks[c.ticker]} color={ch >= 0 ? C.up : C.down} />{:else}<span></span>{/if}
 									<span class="px tnum">
 										<strong>{money(s.price, s.currency)}</strong>
-										<span style:color={ch >= 0 ? C.up : C.down}><span aria-hidden="true">{ch >= 0 ? '▲' : '▼'}</span> {signedPct(ch)}<span class="visually-hidden"> in one year</span></span>
+										{#if ch !== null}<span style:color={ch >= 0 ? C.up : C.down}><span aria-hidden="true">{ch >= 0 ? '▲' : '▼'}</span> {signedPct(ch)}<span class="visually-hidden"> in one year</span></span>{/if}
 									</span>
 								{:else}
 									<span class="name">

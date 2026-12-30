@@ -56,7 +56,9 @@
 			<h3 id="methods-lookthrough" class="serif">Look-through and ranking</h3>
 			<p>
 				Look-through turns money into watts. Your stake in a company is the amount you hold divided by the company’s
-				market value, in the same currency; amounts in other currencies are converted at ECB reference rates. Amounts
+				market value, in the same currency; amounts in other currencies are converted at ECB reference rates. Where the
+				market data provider gives no market value, it is all shares the company has issued, from its report, times the
+				price of the share Leyden lists, also when another class trades elsewhere at another price. Amounts
 				count as entered and do not follow share prices: when a company’s market value falls, the same amount is a bigger
 				stake, so your owned watts and your value in the ranking rise. Your
 				share of a figure is that stake times the figure, as the company’s own report gives it. Owned capacity is wind and
@@ -74,7 +76,7 @@
 							<h4 class="kicker">An owner</h4>
 							<p>
 								Suppose your holding is one millionth of {ex.owner.name}: Leyden works out that share from the amount you
-								enter and the market value its market data provider gives. {ex.owner.name} owns
+								enter and the company’s market value. {ex.owner.name} owns
 								{capacity(ex.owner.ownedGw)} of wind and solar,<Ref n={[ex.owner.ownedN]} /> so your share is
 								{power(r.owner.ownedW)} of owned wind and solar. Its {capacity(ex.owner.pipelineGw)}
 								pipeline<Ref n={[ex.owner.pipelineN]} /> gives {power(r.owner.pipelineW)} of pipeline, shown on its own.
@@ -102,8 +104,8 @@
 					</div>
 					<p>
 						<strong>Holdings that add nothing.</strong> The portfolio lists what each holding adds, or why it adds 0 W:
-						it is not one of the companies Leyden lists; the market data provider does not cover its exchange, has no data
-						for it yet, or gives no market value; no sourced figure has been found; or its kind of company builds no
+						it is not one of the companies Leyden lists; there is no price for its exchange, no data for it yet, or no
+						market value; no sourced figure has been found; or its kind of company builds no
 						generation or storage (grid). A listed holding without a market value adds no watts but still counts in the
 						share of the portfolio in the transition, in the mix by area and in the regions, which need only the amount.
 					</p>
@@ -164,6 +166,7 @@
 						<p class="title">{data.marketInfo.provider}</p>
 						<p class="meta">
 							Prices, analyst ratings and targets and market values{data.marketInfo.projection2030 ? ', and 2030 projections' : ''}.
+							{#if !data.marketInfo.mock}Where it gives no market value, Leyden multiplies the shares a company has issued, from its report, by the share price. On exchanges it does not cover, the price comes from iShares holdings files the site’s maintainer has added.{/if}
 							{#if data.marketInfo.mock}These figures are generated so the pages can be tried out. They are not real and are labelled as mock wherever they appear.{/if}
 							{#if data.marketInfo.capacityMock}Company capacity, pipeline, storage, plans and fund holdings are generated for now, not real, and labelled as mock wherever they appear.{/if}
 						</p>

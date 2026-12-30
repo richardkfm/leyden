@@ -1,0 +1,6 @@
+Made-up prices in the layout of an iShares holdings file
+Fund Holdings as of,"{{DATE}}"
+
+Ticker,Name,Asset Class,Weight (%),Price,Currency,FX Rate,Market Currency
+"ORSTED","ORSTED","Equity","1.00","20.00","USD","7.00","DKK"
+"1211","A MINING COMPANY","Equity","1.00","15.00","USD","3.75","SAR"
