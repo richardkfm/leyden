@@ -27,7 +27,9 @@ for all 25. Price times a sourced number of shares gives the market value.
 | 5.5 | **Missing company figures:** Iberdrola, Siemens Energy, LG Energy Solution. Iberdrola blocks automated downloads, so the owner would need to save the report by hand. | Each has a sourced figure, or a dated note on what was checked | S |
 | 5.6 | **Check two basis readings** against the reports: NextEra ("net ownership") and China Three Gorges Renewables ("controlled capacity"). | The owner has confirmed both, with the page quoted | S |
 
-Start with 5.1 and 5.2; 5.3 needs the prices from 5.1.
+5.1 and 5.2 were built on 2026-12-30; 5.3 uses the prices from 5.1. For 5.3: a depositary
+receipt often stands for more or less than one share (three Ørsted receipts make one share),
+so units need its ratio. `companies.csv` lists those ISINs without one.
 
 Known traps in 5.1:
 

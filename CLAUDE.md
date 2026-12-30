@@ -34,6 +34,10 @@ settle them yourself:
   Trina's storage is a lower bound; GE Vernova's GW include repowered turbines;
   RWE is pro rata from its capacity release; EDP Renováveis' country table
   includes batteries, so it is not used.
+- **(open)** AES was bought by a consortium on 2 December 2026 and is no longer listed; it is still in
+  `companies.csv`. Siemens Energy now uses the brand Omterra (its legal name had not changed in December 2026).
+- **(open)** Share counts are from December 2026. Recheck after new issues, first LONGi, Trina and JA Solar (open
+  convertible bonds) and Iberdrola (scrip shares each January and July; its count comes from the exchange).
 - **(open)** Two basis readings are uncertain and need the owner's check
   against the reports: NextEra's "net ownership" read as pro rata, China Three
   Gorges Renewables' "controlled capacity" read as consolidated.
@@ -179,7 +183,8 @@ Rules that hold the design together:
    prices refresh about every 30 hours and overviews about every 10 days (prices
    up to about 3 days old while a fresh cache fills); 40+ calls a day keep prices under a day old.
    Where Alpha Vantage gives no market value (most listings outside the US), it is shares issued
-   (`company-shares.csv`) times the last price, dated by the price (`marketValueShares`). Exchanges it does not cover
+   (`company-shares.csv`) times the last price, dated by the price (`marketValueShares`). Exchanges it does not cover,
+   and listings without a weekly price from the last 60 days,
    take the price from iShares holdings files in `PRICE_FILES_DIR` (`market/pricefiles.ts`; `priceFromFile`, no price
    history). The app must never download those files: BlackRock's terms bar automated copying and republishing. Their
    `Price` column is in US dollars whatever `Market Currency` says.
