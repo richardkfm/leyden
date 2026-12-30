@@ -1,4 +1,5 @@
 import { parseCsv, parseCsvObjects } from './domain/csv.ts';
+import { validIsin } from './domain/isin.ts';
 import { LENS_KEYS, lensOf, type LensKey } from './domain/lenses.ts';
 
 /** How /sources groups a source: the open datasets the charts use, the companies' own reports, the issuers' fund files. */
@@ -222,7 +223,11 @@ export function buildDataset(files: {
 		if (!perEur[r.currency]) throw new Error(`${where}: no exchange rate for ${r.currency}`);
 		const cs = r.countries.split(' ').filter(Boolean);
 		if (!cs.length || cs.some((c) => !/^\d{3}$/.test(c))) throw new Error(`${where}: bad countries`);
-		return { ticker: r.ticker, name: r.name, exchange: r.exchange, currency: r.currency, group: r.group as Group, role: r.role, countries: cs, sourceId: r.source_id };
+		const isins = r.isins.split(' ').filter(Boolean);
+		const bad = isins.find((i) => !validIsin(i));
+		if (bad) throw new Error(`${where}: "${bad}" is not a valid ISIN`);
+		const aliases = r.aliases.split('|').map((a) => a.trim()).filter(Boolean);
+		return { ticker: r.ticker, name: r.name, exchange: r.exchange, currency: r.currency, group: r.group as Group, role: r.role, countries: cs, sourceId: r.source_id, isins, aliases };
 	});
 	if (new Set(companies.map((c) => c.ticker)).size !== companies.length) throw new Error('companies.csv: duplicate ticker');
 	const byTicker = new Map(companies.map((c) => [c.ticker, c]));
@@ -241,6 +246,8 @@ export function buildDataset(files: {
 		if (r.unit !== CAPACITY_METRICS[metric]) throw new Error(`${where}: unit must be "${CAPACITY_METRICS[metric]}"`);
 		if (!/^\d+(\.\d+)?$/.test(r.value)) throw new Error(`${where}: value must be a number, 0 or more`);
 		if (!ids.has(r.source_id)) throw new Error(`${where}: unknown source_id "${r.source_id}"`);
+	const allIsins = companies.flatMap((c) => c.isins ?? []);
+	if (new Set(allIsins).size !== allIsins.length) throw new Error('companies.csv: duplicate ISIN');
 		return { c, metric, value: Number(r.value) };
 	};
 

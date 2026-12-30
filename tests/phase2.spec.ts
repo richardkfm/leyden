@@ -1,16 +1,14 @@
-import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { rows } from './data.ts';
 
-const csvLines = (file: string) => readFileSync(new URL(`../data/${file}`, import.meta.url), 'utf8').trim().split('\n').slice(1);
 /** Countries each company has a figure in (data/company-countries.csv); the app counts the company as active there too. */
-const SPLIT_COUNTRIES = csvLines('company-countries.csv').map((line) => line.split(',').slice(0, 2));
-/** Ticker, name, group and countries of each row of data/companies.csv (the first fields hold no quoted commas). */
-const COMPANIES = csvLines('companies.csv').map((line) => {
-	const [ticker, name] = line.split(',');
-	const listed = line.split(',').slice(-2)[0].split(' ');
-	const split = SPLIT_COUNTRIES.filter(([t]) => t === ticker).map(([, iso]) => iso);
-	return { ticker, name, group: line.split(',')[4], countries: [...new Set([...listed, ...split])] };
-});
+const SPLIT_COUNTRIES = rows('company-countries.csv');
+const COMPANIES = rows('companies.csv').map(({ ticker, name, group, countries }) => ({
+	ticker,
+	name,
+	group,
+	countries: [...new Set([...countries.split(' '), ...SPLIT_COUNTRIES.filter((r) => r.ticker === ticker).map((r) => r.iso_num)])]
+}));
 
 async function noOverflow(page: Page) {
 	const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
