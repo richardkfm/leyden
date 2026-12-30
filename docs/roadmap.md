@@ -3,8 +3,8 @@
 Written 2026-12-27. Phases 1–4 are built. Direction, set by the owner: Leyden is a
 personal tool, free data only, with portfolio coverage and deeper analysis first.
 
-Work one phase at a time and stop for the owner's OK after each. Items marked
-**decision** wait for the owner; see [Decisions](#decisions).
+Work one phase at a time and stop for the owner's OK after each. The owner agreed to
+the [decisions](#decisions) below on 2026-12-30.
 
 ## The main gap
 
@@ -36,10 +36,12 @@ Known traps in 5.1:
   Saudi Arabia.
 - BYD and others have shares on two exchanges. Use the total number of shares
   and one listing's price, and say so in the methods.
-- The files hold today's price only. Price charts for exchanges Alpha Vantage does not
-  cover start empty and fill up from the first day.
-- This repository is public. Keep the prices in the local market cache; do not
-  commit them. Check the iShares terms first.
+- The files hold one day's price, so companies on those 11 listings have no price chart.
+- BlackRock's website terms (checked 2026-12-30) allow personal downloads but no
+  automated copying or republishing. So the owner downloads the files into `prices/`
+  and Leyden only reads them. They are never committed.
+- Alpha Vantage already has prices for Xetra, Shanghai, Shenzhen and India (14 of the
+  25). Those need only the share counts; the files are for the other 11.
 
 ## Phase 6: understand the portfolio
 
@@ -78,9 +80,9 @@ so growth can be shown later.
 
 ## Decisions
 
-Recommendations only. Nothing here is settled until the owner says so.
+Settled: the owner agreed to all six on 2026-12-30.
 
-| # | Question | Recommendation | Why |
+| # | Question | Decision | Why |
 | --- | --- | --- | --- |
 | 1 | Work out market value as shares outstanding times price where the provider has none? | **Yes** | The only free route found that reaches every listed company. The share count is up to a year old, so show its date |
 | 2 | Store units? | **Yes, as an option** | Today a falling share price raises your watts, which is misleading. Keep amounts for holdings without a price. Needs saved format `v: 3` |
