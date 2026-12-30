@@ -312,6 +312,17 @@ describe('parseBrokerCsv', () => {
 		// A ticker beside another company's ISIN is another company.
 		expect(tickers('ISIN;Symbol;Wert\nUS29272W1099;ENR;100')).toEqual(['OTHER']);
 	});
+	it('takes a fund only by its own ISIN, and a name that is also the ticker beside any ISIN', () => {
+		const list = [
+			{ ticker: 'ICLN', name: 'iShares Global Clean Energy', isins: ['US4642882249'], group: 'fund' },
+			{ ticker: 'ENEL', name: 'Enel', isins: ['IT0003128367'], group: 'own' }
+		];
+		const tickers = (text: string) => parseBrokerCsv(text, list).holdings.map((h) => h.ticker);
+		expect(tickers('ISIN;Name;Wert\nIE00B1XNHC34;iShares Global Clean Energy ETF;100')).toEqual(['OTHER']);
+		expect(tickers('Name;Wert\niShares Global Clean Energy ETF;100')).toEqual(['ICLN']);
+		expect(tickers('ISIN;Name;Wert\nUS29265W1080;ENEL;100')).toEqual(['ENEL']);
+		expect(tickers('ISIN;Symbol;Name;Wert\nUS29278D1054;ENEL;ENEL CHILE SA;100')).toEqual(['OTHER']);
+	});
 	it('matches a legal name listed as an alias', () => {
 		const list = [{ ticker: '300750', name: 'CATL', aliases: ['Contemporary Amperex Technology'] }, { ticker: 'Y', name: 'Contemporary Art' }];
 		const tickers = (text: string) => parseBrokerCsv(text, list).holdings.map((h) => h.ticker);

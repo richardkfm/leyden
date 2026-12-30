@@ -181,6 +181,8 @@ export interface Named {
 	/** Further names a broker may use, such as the legal name. */
 	aliases?: string[];
 	isins?: string[];
+	/** "fund" for a fund. */
+	group?: string;
 }
 
 type MatchKind = 'ticker' | 'name';
@@ -232,10 +234,16 @@ function matchRow<T extends Named>(keys: string[], companies: T[]): T | null {
 	const byIsin = companies.find((c) => c.isins?.some((i) => isins.includes(i)));
 	if (byIsin) return byIsin;
 	const hits = keys.filter((k) => !isinOf(k)).map((k) => ({ k, m: matchWith(k, companies) }));
+	const otherIsin = (c: T) => isins.length > 0 && !!c.isins?.length;
 	const byName = hits.find((h) => h.m?.by === 'name');
+	// Funds have no depositary receipts: another ISIN is another fund, however alike the names are.
+	if (byName && byName.m!.c.group === 'fund' && otherIsin(byName.m!.c)) return null;
 	if (byName) return byName.m!.c;
 	const byTicker = hits.find((h) => h.m?.by === 'ticker');
-	if (!byTicker || (isins.length && byTicker.m!.c.isins?.length)) return null;
+	if (!byTicker) return null;
+	// "RWE" is both the ticker and the name, so like any name it may stand beside a depositary receipt's ISIN.
+	const alsoName = byTicker.m!.c.group !== 'fund' && fold(byTicker.k) === fold(byTicker.m!.c.name);
+	if (otherIsin(byTicker.m!.c) && !alsoName) return null;
 	return hits.some((h) => h !== byTicker && isNameCell(h.k)) ? null : byTicker.m!.c;
 }
 
