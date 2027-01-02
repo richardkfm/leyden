@@ -57,6 +57,11 @@ export interface Company {
 	sourceId: string;
 	/** ISIN of this listing's shares, for matching broker files; absent where none was confirmed. */
 	isin?: string;
+	/**
+	 * A fund of the whole market (MSCI World, All-World) rather than of the energy transition: only its part in listed
+	 * companies counts as in the transition.
+	 */
+	broad?: true;
 }
 
 /**
@@ -226,7 +231,8 @@ export function buildDataset(files: {
 		const cs = r.countries.split(' ').filter(Boolean);
 		if (!cs.length || cs.some((c) => !/^\d{3}$/.test(c))) throw new Error(`${where}: bad countries`);
 		if (r.isin && !isIsin(r.isin)) throw new Error(`${where}: "${r.isin}" is not a valid ISIN`);
-		return { ticker: r.ticker, name: r.name, exchange: r.exchange, currency: r.currency, group: r.group as Group, role: r.role, countries: cs, sourceId: r.source_id, ...(r.isin && { isin: r.isin }) };
+		if (r.scope && (r.scope !== 'broad' || r.group !== 'fund')) throw new Error(`${where}: scope must be empty, or "broad" for a fund`);
+		return { ticker: r.ticker, name: r.name, exchange: r.exchange, currency: r.currency, group: r.group as Group, role: r.role, countries: cs, sourceId: r.source_id, ...(r.isin && { isin: r.isin }), ...(r.scope && { broad: true as const }) };
 	});
 	const isins = companies.flatMap((c) => c.isin ?? []);
 	if (new Set(isins).size !== isins.length) throw new Error('companies.csv: duplicate isin');

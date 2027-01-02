@@ -7,8 +7,8 @@ const SPLIT_COUNTRIES = csvLines('company-countries.csv').map((line) => line.spl
 /** Ticker, name, group and countries of each row of data/companies.csv (the first fields hold no quoted commas). */
 const COMPANIES = csvLines('companies.csv').map((line) => {
 	const [ticker, name] = line.split(',');
-	// Countries, source_id and isin are the last three fields; the role before them may hold commas.
-	const listed = line.split(',').slice(-3)[0].split(' ');
+	// Countries, source_id, isin and scope are the last four fields; the role before them may hold commas.
+	const listed = line.split(',').slice(-4)[0].split(' ');
 	const split = SPLIT_COUNTRIES.filter(([t]) => t === ticker).map(([, iso]) => iso);
 	return { ticker, name, group: line.split(',')[4], countries: [...new Set([...listed, ...split])] };
 });
