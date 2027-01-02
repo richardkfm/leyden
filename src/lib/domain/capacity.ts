@@ -154,7 +154,7 @@ export function companyCapacity(c: Company, figs: Partial<Record<CapacityMetric,
 /**
  * A fund's look-through from its issuer's holdings file. Holdings are the fund's positions in companies Leyden
  * lists. The area mix covers those holdings only (Leyden cannot classify the rest), so it sums to the share looked
- * through; regions come from the issuer's country weights and cover the whole fund.
+ * through; regions come from the issuer's country weights and cover the whole fund (empty where it publishes none).
  */
 export function fundLookThrough(fund: FundData, companies: Record<string, Company>): FundLookThrough {
 	const mix: Partial<Record<Area, number>> = {};

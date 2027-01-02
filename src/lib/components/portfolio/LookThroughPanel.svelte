@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { metricSum, type Currency, type LookThrough } from '#lib/domain/lookthrough.ts';
-	import { dayRange, energy, measure, money, nHoldings, power, share } from '#lib/format.ts';
+	import { dayRange, energy, measure, money, nHoldings, percents, power, share } from '#lib/format.ts';
 	import MockBanner from '#lib/components/MockBanner.svelte';
 	import Ref from '#lib/components/Ref.svelte';
 	import type { MarketInfo } from '#lib/market.ts';
@@ -107,7 +107,7 @@
 		{#if lt.funds.length}
 			<ul class="meta coverage" data-testid="fund-coverage">
 				{#each lt.funds as f (f.ticker)}
-					<li>Looked through: {share(f.coverage)} of {f.ticker}'s weight; the rest is not counted.</li>
+					<li>Looked through: {percents([f.coverage])[0]} of {f.ticker}'s weight; the rest is not counted.{f.broad ? ' A broad fund: only its part in listed companies counts as in the transition.' : ''}</li>
 				{/each}
 			</ul>
 		{/if}

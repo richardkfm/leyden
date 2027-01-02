@@ -112,15 +112,34 @@ test('portfolio: listings without market data stay in the transition, with the r
 	await expect(page.getByTestId('horizon').getByRole('img')).toHaveAttribute('aria-label', /Not in Leyden's list 0%/);
 });
 
-test("portfolio: a fund without market data keeps its issuer's area mix and regions, and the rest is not classified by area (B4-1)", async ({ page }) => {
+test("portfolio: a fund without a price of its own is looked through to its valued holdings, and the rest is not classified by area (B4-1)", async ({ page }) => {
 	await page.goto(AV + '/portfolio');
 	const file = { name: 'b.csv', mimeType: 'text/csv', buffer: Buffer.from('Ticker;Amount\nICLN;10000\n') };
 	await page.getByLabel(/Import a broker CSV/).setInputFiles(file);
 	const row = page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem').filter({ hasText: 'iShares Global Clean Energy' });
-	await expect(row.getByTestId('holding-watts')).toHaveText('0 W: no market data from the market data provider yet');
+	await expect(row.getByTestId('holding-watts')).toContainText('shipped a year');
 	await expect(page.getByTestId('target-unclassified')).toContainText(`${Math.round((1 - fundListedShare('ICLN')) * 100)}% of what you hold on Leyden's list is in fund holdings Leyden does not list`);
 	await expect(page.getByTestId('target-sol')).not.toContainText('Now 0%');
 	await expect(page.getByTestId('region-unsplit')).not.toContainText('100%');
+});
+
+test('portfolio: UCITS funds are matched by ISIN, and a broad one counts only with its part in listed companies', async ({ page }) => {
+	await page.goto(AV + '/portfolio');
+	const load = (csv: string) => page.getByLabel(/Import a broker CSV/).setInputFiles({ name: 'b.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+	await load('ISIN;Name;Value\nIE00B4L5Y983;iShares Core MSCI World UCITS ETF USD (Acc);10000\n');
+	const rows = page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem');
+	await expect(rows).toHaveCount(1);
+	await expect(rows.first()).toContainText('iShares Core MSCI World UCITS');
+	await expect(page.getByTestId('transition-share')).toHaveText(`${Math.round(fundListedShare('EUNL') * 100)}%`);
+	await expect(page.getByTestId('fund-coverage')).toContainText('A broad fund: only its part in listed companies counts as in the transition.');
+	await expect(page.getByTestId('fund-coverage')).not.toContainText('Looked through: 0%');
+	await expect(page.getByTestId('target-unclassified')).toHaveCount(0);
+});
+
+test('a fund whose issuer gives no country weights says so on its page', async ({ page }) => {
+	await page.goto(AV + '/companies/S0LR');
+	await expect(page.getByText('No data: the issuer publishes no country weights for this fund.')).toBeVisible();
+	await expect(page.getByTestId('fund-source')).toContainText('Invesco');
 });
 
 test('portfolio: a pipeline or storage sum without any market value is "No data", and a partial one says how many it comes from (I4-5)', async ({ page }) => {

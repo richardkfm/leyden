@@ -78,7 +78,10 @@ export interface HoldingLook extends Contribution {
 export interface LookThrough extends Contribution {
 	/** Everything entered, in the portfolio currency. */
 	total: number;
-	/** Amount in listed transition companies and funds, in the portfolio currency, with or without market data. */
+	/**
+	 * Amount in listed transition companies and funds, in the portfolio currency, with or without market data. Of a
+	 * broad fund, only the part in listed companies.
+	 */
 	transition: number;
 	/** Amount by area, in the portfolio currency. Funds are split by their own mix. */
 	byArea: Record<Area, number>;
@@ -107,8 +110,8 @@ export interface LookThrough extends Contribution {
 	 * add to it. None added while some have a figure means the sum is unknown, not zero (metricSum).
 	 */
 	cover: { pipeline: MetricCover; storage: MetricCover };
-	/** Each fund held, once, with the share of its weight that is looked through (0..1). */
-	funds: { ticker: string; coverage: number }[];
+	/** Each fund held, once, with the share of its weight that is looked through (0..1), and whether it is broad. */
+	funds: { ticker: string; coverage: number; broad: boolean }[];
 	/** One entry per holding, in the order given. */
 	perHolding: HoldingLook[];
 	/**
@@ -160,6 +163,12 @@ export function fundLookedThrough(fund: Pick<FundLookThrough, 'holdings'>, snaps
 	for (const { ticker, weight } of fund.holdings) if (hasMarketValue(own(snaps, ticker)) && Number.isFinite(weight) && weight > 0) w += weight;
 	return Math.min(1, w);
 }
+
+/**
+ * Whether a fund's regions come from its listed companies' own splits by country: for a broad fund, of which only
+ * those companies count, and for one whose issuer gives no country weights (which would cover the whole fund).
+ */
+export const usesHoldingRegions = (c: Company, fund: FundLookThrough) => !!c.broad || !REGIONS.some((r) => fund.regions[r]);
 
 const zeros = <K extends string>(keys: readonly K[]) => Object.fromEntries(keys.map((k) => [k, 0])) as Record<K, number>;
 const zero = (): Contribution => ({ ownedW: 0, shippedWPerYear: 0, pipelineW: 0, storageWhPerYear: 0 });
@@ -245,15 +254,15 @@ export function lookThrough(
 			res.perHolding.push({ kind: 'other', reason: 'not-in-list', ...zero() });
 			continue;
 		}
-		// Listed: counts in the transition, the mix and the regions, which need only the amount and the company.
-		res.transition += amount;
-		res.byHorizon[s ? horizon(s) : 'steady'] += amount;
+		// Listed: counts in the transition, the mix and the regions, which need only the amount and the company. A broad
+		// fund counts only with its part in listed companies.
+		let inTransition = amount;
 		const usd = convert(amount, currency, 'USD', perEur);
 		const mine = zero();
 		const tagged: BasisAmounts = {};
 		let reason: ZeroReason | null = null;
 		if (c.group === 'fund') {
-			// The mix and regions need only the issuer's files; the watts need the provider's data for the fund.
+			// Needs only the issuer's files and the holdings' market values, not the provider's data for the fund itself.
 			const fund = s?.fund ?? own(sourced, h.ticker)?.fund ?? null;
 			let classified = 0, assigned = 0;
 			if (fund) {
@@ -261,20 +270,26 @@ export function lookThrough(
 					res.byArea[a] += amount * (fund.mix[a] ?? 0);
 					classified += fund.mix[a] ?? 0;
 				}
-				for (const r of REGIONS) {
-					regionAmt[r] += amount * (fund.regions[r] ?? 0);
-					assigned += fund.regions[r] ?? 0;
-				}
+				const parts = usesHoldingRegions(c, fund)
+					? fund.holdings.map((x) => ({ weight: x.weight, regions: own(opts.regionShares ?? {}, x.ticker) ?? {} }))
+					: [{ weight: 1, regions: fund.regions }];
+				for (const p of parts)
+					for (const r of REGIONS) {
+						regionAmt[r] += amount * p.weight * (p.regions[r] ?? 0);
+						assigned += p.weight * (p.regions[r] ?? 0);
+					}
 			}
-			res.unclassified += amount * Math.max(0, 1 - classified);
-			unsplitAmt += amount * Math.max(0, 1 - assigned);
-			if (s?.fund) {
-				for (const { ticker, weight } of s.fund.holdings) {
+			const counted = c.broad ? Math.min(1, classified) : 1;
+			inTransition = amount * counted;
+			res.unclassified += amount * Math.max(0, counted - classified);
+			unsplitAmt += amount * Math.max(0, counted - assigned);
+			if (fund) {
+				for (const { ticker, weight } of fund.holdings) {
 					const hc = own(companies, ticker), hs = own(snaps, ticker);
 					if (hc && hs && stakeIn(hc, hs, usd * weight, mine, tagged, own(bases, ticker))) valued(hs);
 				}
-				const coverage = fundLookedThrough(s.fund, snaps);
-				if (!res.funds.some((f) => f.ticker === h.ticker)) res.funds.push({ ticker: h.ticker, coverage });
+				const coverage = fundLookedThrough(fund, snaps);
+				if (!res.funds.some((f) => f.ticker === h.ticker)) res.funds.push({ ticker: h.ticker, coverage, broad: !!c.broad });
 				if (!adds(mine)) reason = coverage > 0 ? 'no-figure' : 'fund-none';
 			} else {
 				reason = s ? 'fund-none' : uncovered.has(h.ticker) ? 'exchange-not-covered' : 'no-market-data';
@@ -296,6 +311,9 @@ export function lookThrough(
 				if (!adds(mine)) reason = companyZero(c, s);
 			}
 		}
+		res.transition += inTransition;
+		res.byHorizon[s ? horizon(s) : 'steady'] += inTransition;
+		res.byHorizon.other += amount - inTransition;
 		if (reason === 'exchange-not-covered' || reason === 'no-market-data' || reason === 'no-market-value' || reason === 'market-value-too-old') {
 			res.noMarketValue.count++;
 			res.noMarketValue.amount += amount;

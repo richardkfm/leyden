@@ -10,7 +10,7 @@
 		{ key: 'quick', label: HORIZON_LABELS.quick, col: P.quick, def: HORIZON_DEFS.quick },
 		{ key: 'long', label: HORIZON_LABELS.long, col: P.long, def: HORIZON_DEFS.long },
 		{ key: 'steady', label: HORIZON_LABELS.steady, col: P.steady, def: HORIZON_DEFS.steady },
-		{ key: 'other', label: NOT_IN_LIST_NAME, col: P.other, def: 'Counted as 0 W: not looked through.' }
+		{ key: 'other', label: NOT_IN_LIST_NAME, col: P.other, def: 'Counted as 0 W: not looked through. Includes the part of a broad fund outside the list.' }
 	] as const;
 
 	const segs = $derived(SEGMENTS.filter((s) => with2030 || s.key !== 'long').map((s) => ({ ...s, share: total ? byHorizon[s.key] / total : 0 })));

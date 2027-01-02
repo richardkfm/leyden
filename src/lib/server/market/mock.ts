@@ -43,20 +43,28 @@ export const FUNDAMENTALS_PER_USD: Record<Company['group'], { w: [number, number
 	fund: { w: [0, 0], wh: [0, 0] }
 };
 
-const FUNDS: Record<string, FundLookThrough> = {
-	ICLN: {
+/** Generated mixes by kind of fund; a broad fund's covers only its small part in listed companies. */
+const MIX: Record<'clean' | 'solar' | 'broad', FundLookThrough> = {
+	clean: {
 		holdings: [{ ticker: 'FSLR', weight: 0.08 }, { ticker: 'IBE', weight: 0.07 }, { ticker: 'VWS', weight: 0.05 }, { ticker: 'ENR', weight: 0.05 }, { ticker: 'ORSTED', weight: 0.04 }, { ticker: '300274', weight: 0.04 }, { ticker: 'NEE', weight: 0.03 }],
 		mix: { sol: 0.3, win: 0.15, sto: 0.1, grid: 0.05, own: 0.4 },
 		regions: { '840': 0.35, EU: 0.3, '156': 0.15, '356': 0.05, R: 0.15 },
 		source: null
 	},
-	TAN: {
+	solar: {
 		holdings: [{ ticker: 'FSLR', weight: 0.12 }, { ticker: '300274', weight: 0.06 }, { ticker: 'JKS', weight: 0.04 }, { ticker: '601012', weight: 0.04 }],
 		mix: { sol: 0.88, sto: 0.07, own: 0.05 },
 		regions: { '840': 0.4, '156': 0.3, EU: 0.15, '356': 0.05, R: 0.1 },
 		source: null
+	},
+	broad: {
+		holdings: [{ ticker: 'TSLA', weight: 0.012 }, { ticker: 'GEV', weight: 0.003 }, { ticker: 'NEE', weight: 0.003 }, { ticker: 'IBE', weight: 0.002 }],
+		mix: { sto: 0.012, win: 0.003, own: 0.005 },
+		regions: { '840': 0.65, EU: 0.1, '156': 0.03, '356': 0.02, R: 0.2 },
+		source: null
 	}
 };
+const mockFund = (c: Company) => (c.group !== 'fund' ? null : MIX[c.broad ? 'broad' : /solar/i.test(c.name) ? 'solar' : 'clean']);
 
 export class MockProvider implements MarketDataProvider {
 	readonly name = 'Mock data';
@@ -142,7 +150,7 @@ function mockCapacity(c: Company, capUsdBn: number): CapacityPart {
 		pipelineGw,
 		storageGwhPerYear,
 		plan: g === 'fund' || goal === 0 ? null : { goalGw: goal, doneGw: Math.round(goal * between(r, 0.3, 0.9)), kind: g === 'own' ? 'build-out' : 'production' },
-		fund: FUNDS[c.ticker] ?? null,
+		fund: mockFund(c),
 		capacitySourceIds: []
 	};
 }
