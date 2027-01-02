@@ -148,3 +148,15 @@ test('portfolio: owned watts from consolidated figures are named under the headl
 	await page.getByRole('button', { name: /Remove Brookfield/ }).click();
 	await expect(page.getByTestId('owned-consolidated')).toHaveCount(0);
 });
+
+test('values shares from a Trade Republic export at the market price, not the price paid', async ({ page }) => {
+	await page.goto(AV + '/portfolio');
+	const header = 'date,category,type,asset_class,name,symbol,shares,price,amount,currency';
+	const buy = (name: string, isin: string) => `2026-01-02,TRADING,BUY,STOCK,${name},${isin},10,1,-10,EUR`;
+	const file = { name: 't.csv', mimeType: 'text/csv', buffer: Buffer.from([header, buy('First Solar', 'US3364331070'), buy('Vestas', 'DK0061539921')].join('\n')) };
+	await page.getByLabel(/Import a broker CSV/).setInputFiles(file);
+	await expect(page.getByTestId('import-msg')).toContainText('1 at the market price of 27 Nov 2026 or later, 1 at the last price in the file (oldest: 2 Jan 2026)');
+	const amount = (name: string) => page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem').filter({ hasText: name }).getByRole('textbox');
+	expect(Number(await amount('First Solar').inputValue())).toBeGreaterThan(1000);
+	await expect(amount('Vestas')).toHaveValue('10');
+});

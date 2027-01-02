@@ -80,6 +80,9 @@ settle them yourself:
 ```
 data/                     reference data as CSV, the single source of figures
   sources.csv             id, publisher, title, year, licence, url
+  companies.csv           the listed companies and funds; isin (last column) is the listing's own share, checked against
+                          OpenFIGI (Brookfield: GLEIF) in January 2027, for matching broker files. Empty where not confirmed
+                          (Trina, JA Solar, Mingyang): those match by name
   countries.csv           one row per country x metric, with source_id
   company-capacity.csv    ticker x metric (owned_gw, shipped_gw_per_year, pipeline_gw,
                           storage_gwh_per_year), as_of, source_id, basis (consolidated,
@@ -105,7 +108,9 @@ src/
     horizon.ts            projection labels (keys quick / long / steady) and their thresholds
     targetmix.ts          current mix against target mix, STARTING_TARGETS
     ranking.ts            owned watts per EUR 1,000
-    brokercsv.ts          broker CSV parsing; holdings.ts edits to the holdings list
+    brokercsv.ts          broker CSV parsing (positions with values) and the import summary; holdings.ts edits to the holdings
+                          list; isin.ts ISIN check digit
+    traderepublic.ts      Trade Republic's transaction export -> shares held today
     lenses.ts             globe layers; csv.ts, dates.ts (shiftDays) helpers
   lib/data.ts             CSV loader + validation (fails the build on bad rows)
   lib/server/
@@ -250,6 +255,15 @@ Rules that hold the design together:
 - The prototype treats euros as dollars. Production lets the user enter and
   view amounts in EUR or USD and converts with ECB reference rates. Company
   figures in other currencies are converted the same way.
+
+- **Broker import:** read in the browser only. A file of positions needs values. Trade Republic's transaction export is
+  the one transaction list read: buys, sells, cancellations, splits and transfers add up to the shares held, valued at
+  the market price (real providers only, only when the ISIN is the listed one, and not if older than the last trade or
+  split) or else the last price in the file; the summary says which, and names holdings to check and those left out (a
+  security sold before the file shows it bought). Other transaction lists are refused where recognised (problem
+  `transactions`: booking words next to a date, or order columns), since their sales and dividends would read as holdings. Only ticker and amount are kept, not
+  the share count. Decided: no Parqet API. Next, not built: "Sync now" for brokers with an official read-only API
+  (Interactive Brokers, Trading 212), only when pressed, without storing keys.
 
 ### Data sources (free, checked 2026-12-03)
 

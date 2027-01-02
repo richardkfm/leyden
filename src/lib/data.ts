@@ -1,4 +1,5 @@
 import { parseCsv, parseCsvObjects } from './domain/csv.ts';
+import { isIsin } from './domain/isin.ts';
 import { LENS_KEYS, lensOf, type LensKey } from './domain/lenses.ts';
 
 /** How /sources groups a source: the open datasets the charts use, the companies' own reports, the issuers' fund files. */
@@ -54,6 +55,8 @@ export interface Company {
 	/** Further countries its report gives a figure for (company-countries.csv); see activeCountries(). */
 	figureCountries?: string[];
 	sourceId: string;
+	/** ISIN of this listing's shares, for matching broker files; absent where none was confirmed. */
+	isin?: string;
 }
 
 /**
@@ -222,8 +225,11 @@ export function buildDataset(files: {
 		if (!perEur[r.currency]) throw new Error(`${where}: no exchange rate for ${r.currency}`);
 		const cs = r.countries.split(' ').filter(Boolean);
 		if (!cs.length || cs.some((c) => !/^\d{3}$/.test(c))) throw new Error(`${where}: bad countries`);
-		return { ticker: r.ticker, name: r.name, exchange: r.exchange, currency: r.currency, group: r.group as Group, role: r.role, countries: cs, sourceId: r.source_id };
+		if (r.isin && !isIsin(r.isin)) throw new Error(`${where}: "${r.isin}" is not a valid ISIN`);
+		return { ticker: r.ticker, name: r.name, exchange: r.exchange, currency: r.currency, group: r.group as Group, role: r.role, countries: cs, sourceId: r.source_id, ...(r.isin && { isin: r.isin }) };
 	});
+	const isins = companies.flatMap((c) => c.isin ?? []);
+	if (new Set(isins).size !== isins.length) throw new Error('companies.csv: duplicate isin');
 	if (new Set(companies.map((c) => c.ticker)).size !== companies.length) throw new Error('companies.csv: duplicate ticker');
 	const byTicker = new Map(companies.map((c) => [c.ticker, c]));
 	const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
