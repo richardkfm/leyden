@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MAX_AMOUNT, MAX_HOLDINGS } from '../portfolio.ts';
 import { amountHeaderRank, decimalStyleOf, decodeFile, detectSeparator, importSummary, matchWith, otherLabel, parseAmount, parseBrokerCsv, parseMoneyInput, type BrokerImport } from './brokercsv.ts';
+import { OTHER } from './lookthrough.ts';
 import { parseCsvObjects } from './csv.ts';
 
 const companies = [
@@ -105,6 +106,36 @@ describe('matchWith', () => {
 	});
 	it.each(['NEED', 'Energy', 'Apple Inc', 'Ves', ''])('does not match %j', (cell) => {
 		expect(matchWith(cell, companies)).toBeNull();
+	});
+});
+
+describe('fund names with the committed company list', () => {
+	const listed = parseCsvObjects(readFileSync(new URL('../../../data/companies.csv', import.meta.url), 'utf8')).map((r) => ({ ticker: r.ticker, name: r.name, group: r.group, isin: r.isin || undefined }));
+	const of = (row: string) => parseBrokerCsv(`Symbol;Name;Value\n${row};1000\n`, listed).holdings[0].ticker;
+	it.each([
+		[';iShares Core MSCI World UCITS ETF USD (Acc)', 'EUNL'],
+		['EUNL;iShares Core MSCI World UCITS ETF USD (Acc)', 'EUNL'],
+		[';iShares Global Clean Energy Transition UCITS ETF USD (Dist)', 'IQQH'],
+		[';Invesco Solar Energy UCITS ETF Acc', 'S0LR'],
+		[';Amundi MSCI New Energy UCITS ETF Dist', 'LYM9'],
+		[';Vanguard FTSE All-World UCITS ETF USD Acc', 'VWCE'],
+		[';Vanguard FTSE All-World UCITS ETF (USD) Distributing', 'VGWL'],
+		['VWCE;Vanguard FTSE All-World UCITS ETF', 'VWCE'],
+		['TAN;Invesco Solar ETF', 'TAN']
+	])('%s is %s', (row, ticker) => {
+		expect(of(row)).toBe(ticker);
+	});
+	// Another fund, another share class of unknown currency cover, or a name that fits several.
+	it.each([
+		'ACWI;ISHARES MSCI ACWI',
+		';iShares Core',
+		';Invesco Solar Energy',
+		';iShares Core MSCI World UCITS ETF EUR Hedged (Dist)',
+		';iShares Global Clean Energy UCITS ETF',
+		';Vanguard FTSE All-World UCITS ETF',
+		'IUSQ;Some Other Fund'
+	])('%s is not one of the listed funds', (row) => {
+		expect(of(row)).toBe(OTHER);
 	});
 });
 
