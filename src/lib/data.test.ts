@@ -46,6 +46,11 @@ describe('buildDataset rejects unsourced or malformed rows', () => {
 	])('%s', (_name, over) => {
 		expect(() => buildDataset({ ...files, companyCountries: NO_SPLITS, countries: row(over) })).toThrow();
 	});
+	it('rejects a mistyped or repeated ISIN', () => {
+		const with_ = (from: string, to: string) => () => buildDataset({ ...files, companies: files.companies.replace(from, to) });
+		expect(with_('DK0061539921', 'DK0061539912')).toThrow(/not a valid ISIN/);
+		expect(with_('DK0061539921', 'DK0060094928')).toThrow(/duplicate isin/);
+	});
 	it('rejects duplicates', () => {
 		const r = row({});
 		expect(() => buildDataset({ ...files, countries: r + r.split('\n')[1] + '\n' })).toThrow(/duplicate/);
