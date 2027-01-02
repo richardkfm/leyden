@@ -35,6 +35,10 @@
 		Import a broker CSV (ticker or name, amount in {unitWord}; amounts marked in another currency are converted). {#if hasRows}You
 			can replace your list or add to it.{/if}
 	</p>
+	<p class="import-help" id="import-tr">
+		Trade Republic: in the app, open your profile, then account statements (Kontoauszüge) and Transaktionsexport. Choose the whole
+		time since you opened the account; Leyden works out what you hold today. The file stays in this browser.
+	</p>
 	{#if pending}
 		<div class="pending" role="group" aria-label="Import choice" data-testid="import-choice">
 			<p tabindex="-1" bind:this={prompt}>Replace your {nHoldings(pending.existing)} with the {nHoldings(pending.incoming)} in this file, or add them to your list?</p>
@@ -52,7 +56,7 @@
 				type="file"
 				class="visually-hidden"
 				aria-label="Import a broker CSV file"
-				aria-describedby="import-help"
+				aria-describedby="import-help import-tr"
 				accept=".csv,.txt,text/csv,text/plain,text/tab-separated-values"
 				onchange={pick}
 			/>

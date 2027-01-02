@@ -48,6 +48,11 @@ site. Company capacity comes from the companies' annual reports and fund
 holdings from the issuers' files (`data/company-capacity.csv`, `data/fund-*.csv`);
 figures not found in a primary document show "No data".
 
+Portfolios can be imported from a broker's CSV of positions with their values,
+or from Trade Republic's transaction export (in the app: profile, account
+statements, Transaktionsexport). The file is read in the browser and never
+uploaded.
+
 Development: Node.js 22.21 or later (the data and seed scripts run TypeScript
 directly, and `fetch-data` uses Node's built-in proxy support), then `npm install`
 and `npm run dev`. See [CLAUDE.md](CLAUDE.md) for architecture, commands and

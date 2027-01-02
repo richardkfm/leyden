@@ -416,3 +416,22 @@ test('loading the demo from the keyboard moves focus to the list that replaces t
 	}).toPass();
 	await expect(page.getByRole('list', { name: 'Your holdings' })).toBeFocused();
 });
+
+test('works out holdings from a Trade Republic transaction export, at prices in the file', async ({ page }) => {
+	await page.goto('/portfolio');
+	await importInput(page).setInputFiles({ name: 'Transaktionsexport.csv', mimeType: 'text/csv', buffer: readFileSync(new URL('./fixtures/trade-republic.csv', import.meta.url)) });
+	// Mock prices must not reach the user's list, so Vestas is 60 shares at the 20 euros of its last trade.
+	await expect(page.getByTestId('import-msg')).toHaveText(
+		"Imported 2 holdings, worked out from 3 bookings: 1 recognised, 1 not in Leyden's list and counted as 0 W. " +
+			'Valued as shares × price: 2 at the last price in the file (oldest: 2 Mar 2026). Edit amounts that are out of date.'
+	);
+	const row = page.getByRole('list', { name: 'Your holdings' }).getByRole('listitem').filter({ hasText: 'Vestas' });
+	await expect(row.getByRole('textbox')).toHaveValue('1200');
+});
+
+test('refuses a transaction list it cannot work out', async ({ page }) => {
+	await page.goto('/portfolio');
+	await importInput(page).setInputFiles(csv('t.csv', 'Date,Type,Name,Amount\n2026-03-02,Sell,Vestas,800\n'));
+	await expect(page.getByTestId('import-msg')).toContainText('This file lists transactions, not what you hold now');
+	await expect(page.getByTestId('empty')).toBeVisible();
+});

@@ -3,7 +3,7 @@
 // the one its change produced, and keeps a broker file that waits for a choice in step with the currency.
 import type { Company } from './data.ts';
 import { DEMO_CURRENCY, DEMO_HOLDINGS } from './demo.ts';
-import { decodeFile, importSummary, otherLabel, parseBrokerCsv } from './domain/brokercsv.ts';
+import { decodeFile, importSummary, otherLabel, parseBrokerCsv, type SharePrice } from './domain/brokercsv.ts';
 import { addHolding, convertHoldings, mergeHoldings, removeHolding, setAmount } from './domain/holdings.ts';
 import { OTHER, type Currency, type Holding } from './domain/lookthrough.ts';
 import { money, moneyEntered, nHoldings } from './format.ts';
@@ -11,7 +11,8 @@ import { own } from './own.ts';
 import { MAX_AMOUNT } from './portfolio.ts';
 import type { PortfolioStore } from './portfolio-store.svelte.ts';
 
-const MAX_FILE_BYTES = 1_000_000;
+/** Room for a transaction list of many years with every card payment in it. */
+const MAX_FILE_BYTES = 5_000_000;
 export const IMPORT_HINT = 'Example line: VWS;1500 or "Vestas Wind Systems",1500';
 export const UNDO_GONE = 'Your list was changed in another tab or on another device, so Undo is no longer available.';
 
@@ -23,7 +24,14 @@ export interface PendingImport {
 
 export type PortfolioEdits = ReturnType<typeof createPortfolioEdits>;
 
-export function createPortfolioEdits(store: PortfolioStore, opts: { companies: () => Company[]; perEur: () => Record<string, number> }) {
+export interface EditOptions {
+	companies: () => Company[];
+	perEur: () => Record<string, number>;
+	/** The latest market price of a share; null when there is none or it is generated. */
+	price?: (ticker: string) => SharePrice | null;
+}
+
+export function createPortfolioEdits(store: PortfolioStore, opts: EditOptions) {
 	// The import status line.
 	let message = $state(IMPORT_HINT);
 	// The last removal or import: the list before it, and the list it produced (with its currency), so Undo applies only
@@ -64,11 +72,11 @@ export function createPortfolioEdits(store: PortfolioStore, opts: { companies: (
 	async function importFile(file: File) {
 		pending = null;
 		if (file.size > MAX_FILE_BYTES) {
-			message = 'That file is larger than 1 MB. Export only your holdings and try again.';
+			message = 'That file is larger than 5 MB. Export only your holdings and try again.';
 			return;
 		}
 		// Read and parsed here in the browser; the file is never uploaded.
-		const r = parseBrokerCsv(decodeFile(new Uint8Array(await file.arrayBuffer())), opts.companies(), { currency: currency(), perEur: opts.perEur() });
+		const r = parseBrokerCsv(decodeFile(new Uint8Array(await file.arrayBuffer())), opts.companies(), { currency: currency(), perEur: opts.perEur(), price: opts.price });
 		const text = importSummary(r, money(MAX_AMOUNT, currency(), true));
 		if (!r.holdings.length) {
 			message = text;

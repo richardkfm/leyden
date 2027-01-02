@@ -27,7 +27,15 @@
 	// Chosen once per page load; signing in or out reloads the page.
 	const account = untrack(() => data.user) ? accountBackend({ onStatus: (s) => (sync = s), fallback: localBackend(), events: () => globalThis.document }) : null;
 	const store = createPortfolioStore(account ?? localBackend());
-	const edits = createPortfolioEdits(store, { companies: () => data.companies, perEur: () => data.fx.perEur });
+	const edits = createPortfolioEdits(store, {
+		companies: () => data.companies,
+		perEur: () => data.fx.perEur,
+		// Generated prices would put made-up amounts into the user's own list.
+		price: (ticker) => {
+			const s = data.market.mock ? undefined : own(data.snapshots, ticker);
+			return s ? { value: s.price, currency: s.currency, asOf: s.asOf } : null;
+		}
+	});
 	let mounted = $state(false);
 	onMount(() => {
 		mounted = true;
