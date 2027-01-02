@@ -187,8 +187,8 @@ describe('AlphaVantageProvider', () => {
 		expect(await p.snapshot(companies[0])).not.toBeNull();
 	});
 
-	it('spreads a free key over 27 symbols: prices refreshed about every 30 hours, overviews about every 10 days', async () => {
-		const many = Array.from({ length: 27 }, (_, i) => co(`S${i}`, 'NYSE'));
+	it('spreads a free key over 25 companies and 12 funds: company prices about every 33 hours, overviews about every 11 days, fund prices about every 4 days', async () => {
+		const many = [...Array.from({ length: 25 }, (_, i) => co(`S${i}`, 'NYSE')), ...Array.from({ length: 12 }, (_, i) => ({ ...co(`F${i}`, 'Xetra'), group: 'fund' as const }))];
 		let now = new Date('2026-12-04T00:00:00Z');
 		const cacheFile = join(mkdtempSync(join(tmpdir(), 'leyden-av-')), 'market.json');
 		const perDay: Record<string, number> = {};
@@ -206,7 +206,7 @@ describe('AlphaVantageProvider', () => {
 				return new Response(JSON.stringify(new URL(String(input)).searchParams.get('function') === 'OVERVIEW' ? overviewJson : weeklyJson(closes)));
 			}) as typeof fetch
 		});
-		const oldest = { weekly: 0, overview: 0 };
+		const oldest = { weekly: 0, overview: 0, fund: 0 };
 		const HOUR = 3_600_000;
 		// 40 days, one tick a minute; ages are measured hourly over the last 10, once the first fetches have spread out
 		// (in the first weeks of a fresh cache they reach about 37 hours and 13 days).
@@ -216,10 +216,15 @@ describe('AlphaVantageProvider', () => {
 			if (minute < 60 * 24 * 30 || minute % 60) continue;
 			const c = JSON.parse(readFileSync(cacheFile, 'utf8')) as CacheFile;
 			for (const kind of ['weekly', 'overview'] as const)
-				for (const e of Object.values(c[kind])) oldest[kind] = Math.max(oldest[kind], now.getTime() - Date.parse(e.at));
+				for (const [symbol, e] of Object.entries(c[kind])) {
+					const k = symbol.startsWith('F') ? 'fund' : kind;
+					oldest[k] = Math.max(oldest[k], now.getTime() - Date.parse(e.at));
+				}
+			expect(Object.keys(c.overview).some((s) => s.startsWith('F'))).toBe(false);
 		}
 		expect(Math.max(...Object.values(perDay))).toBe(25);
-		expect(oldest.weekly).toBeLessThanOrEqual(32 * HOUR);
-		expect(oldest.overview).toBeLessThanOrEqual(11 * 24 * HOUR);
+		expect(oldest.weekly).toBeLessThanOrEqual(34 * HOUR);
+		expect(oldest.overview).toBeLessThanOrEqual(12 * 24 * HOUR);
+		expect(oldest.fund).toBeLessThanOrEqual(4.5 * 24 * HOUR);
 	});
 });

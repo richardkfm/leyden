@@ -136,12 +136,14 @@ const DAY = 24 * HOUR;
 /**
  * Prices are due daily, overviews (market value, analysts) and symbols without data weekly. When the budget cannot keep
  * up, the job most late relative to its age goes first, so all ages stretch by about the same factor: on a free key
- * (25 calls) with 27 symbols, prices are refreshed about every 30 hours and overviews about every 10 days (see the
- * simulation in the tests). These ages only order the queue; an overview older than MARKET_VALUE_MAX_AGE_DAYS is
- * not served (snapshot).
+ * (25 calls) with 25 companies and 12 funds, company prices are refreshed about every 33 hours, overviews about every 11
+ * days and fund prices about every 4 days (see the simulation in the tests). Fund prices wait longer because
+ * look-through uses the holdings' market values, not the fund's own price. These ages only order the queue; an overview
+ * older than MARKET_VALUE_MAX_AGE_DAYS is not served (snapshot).
  */
 const MAX_AGE = {
 	weekly: 20 * HOUR,
+	fundWeekly: 60 * HOUR,
 	overview: 7 * DAY,
 	missing: 7 * DAY
 };
@@ -228,11 +230,12 @@ export class AlphaVantageProvider implements MarketDataProvider {
 		for (const kind of ['weekly', 'overview'] as const) {
 			for (const c of this.companies) {
 				const symbol = symbolFor(c);
-				if (!symbol) continue;
+				// The API has no overview of funds, and look-through needs none.
+				if (!symbol || (kind === 'overview' && c.group === 'fund')) continue;
 				const failed = this.cache.failed?.[`${kind} ${symbol}`];
 				if (failed && now < Date.parse(failed.at) + backoff(failed.count)) continue;
 				const e = this.cache[kind][symbol];
-				const overdue = e ? (now - Date.parse(e.at)) / (e.data ? MAX_AGE[kind] : MAX_AGE.missing) - 1 : Infinity;
+				const overdue = e ? (now - Date.parse(e.at)) / (!e.data ? MAX_AGE.missing : kind === 'weekly' && c.group === 'fund' ? MAX_AGE.fundWeekly : MAX_AGE[kind]) - 1 : Infinity;
 				if (overdue >= 0 && (!best || overdue > best.overdue)) best = { kind, symbol, overdue };
 			}
 		}
