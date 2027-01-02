@@ -212,6 +212,13 @@ describe('company capacity and fund holdings', () => {
 		expect(icln.holdings.reduce((s, h) => s + h.weight, 0)).toBeLessThanOrEqual(1);
 		expect(Math.abs(icln.countries.reduce((s, c) => s + c.weight, 0) - 1)).toBeLessThan(0.02);
 	});
+	it('has sourced holdings for every listed fund, and marks the broad ones', () => {
+		for (const c of ds.companies.filter((x) => x.group === 'fund')) expect(ds.funds[c.ticker]?.holdings.length, c.ticker).toBeGreaterThan(0);
+		expect(ds.companies.filter((c) => c.broad).map((c) => c.ticker)).toEqual(['EUNL', 'IUSQ', 'MWRE', 'VWCE', 'VGWL']);
+		const broken = files.companies.replace(/^(NEE,.*),$/m, '$1,broad');
+		expect(broken).not.toBe(files.companies);
+		expect(() => buildDataset({ ...files, companies: broken })).toThrow(/scope/);
+	});
 	it('rejects fund rows that are not sourced or do not add up', () => {
 		const h = 'fund,ticker,weight_pct,as_of,source_id\n';
 		expect(() => buildDataset({ ...files, fundHoldings: h + 'ICLN,FSLR,7,2026-12-02,nowhere\n' })).toThrow(/unknown source_id/);

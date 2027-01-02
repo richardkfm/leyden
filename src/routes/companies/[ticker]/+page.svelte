@@ -80,7 +80,7 @@
 	const panelNote = $derived.by(() => {
 		const role = co.group === 'fund' ? "Role and countries from Leyden's company list" : "Role and countries from the company's annual report";
 		if (data.marketInfo.capacityMock) return `${role}; all other figures in this panel${data.splits.length ? ', apart from the split by country,' : ''} from the market data provider.`;
-		if (fund) return `${role}${fund.source ? `; regions from the issuer's country weights as of ${day(fund.source.asOf)}` : ''}.`;
+		if (fund) return `${role}${fund.source && fundRegions.length ? `; regions from the issuer's country weights as of ${day(fund.source.asOf)}` : ''}.`;
 		return `${role}; analyst figures from the market data provider.`;
 	});
 	// Look-through counts only the holdings among the companies Leyden lists that have a market value.
@@ -203,7 +203,7 @@
 								{@render holdingList(TOP_HOLDINGS, data.holdings.length)}
 							</details>
 						{/if}
-						<p class="meta" data-testid="fund-coverage">Looked through: {percents([coverage])[0]} of {co.ticker}'s weight; the rest is not counted.</p>
+						<p class="meta" data-testid="fund-coverage">Looked through: {percents([coverage])[0]} of {co.ticker}'s weight; the rest is not counted. {#if co.broad}This is a broad fund of the whole market, so only its part in these companies counts as in the energy transition.{/if}</p>
 						{#if fund.source}
 							<div data-testid="fund-source">
 								<SourceNote sources={data.sources} ids={[fund.source.id]} lead="Holdings as of {day(fund.source.asOf)}, from the issuer." />
@@ -220,12 +220,16 @@
 				{#if fund}
 					<div>
 						<!-- Sourced holdings cover only the companies Leyden lists, so the area split cannot speak for the whole fund. -->
-						<h2 class="kicker">{fund.source ? 'By area, holdings Leyden lists' : 'By area, whole fund'}</h2>
+						<h2 class="kicker">{fund.source || co.broad ? 'By area, holdings Leyden lists' : 'By area, whole fund'}</h2>
 						<BarList rows={fundMix} max={1} height={12} track={C.track} />
 					</div>
 					<div>
 						<h2 class="kicker">By region, whole fund</h2>
-						<BarList rows={fundRegions} max={1} height={12} track={C.track} />
+						{#if fundRegions.length}
+							<BarList rows={fundRegions} max={1} height={12} track={C.track} />
+						{:else}
+							<p class="meta">No data: the issuer publishes no country weights for this fund.</p>
+						{/if}
 					</div>
 				{:else if s?.consensus}
 					<AnalystPanel consensus={s.consensus} price={s.price} currency={s.currency} asOf={s.marketValueAsOf} priceAsOf={s.asOf} />

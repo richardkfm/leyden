@@ -108,6 +108,10 @@
 						share of the portfolio in the transition, in the mix by area and in the regions, which need only the amount.
 					</p>
 					<p>
+						<strong>Broad funds</strong> follow the whole market (MSCI World, All-World). Only their part in the companies
+						Leyden lists counts as in the transition; the rest counts toward the total alone.
+					</p>
+					<p>
 						<strong>The ranking</strong> compares watts of owned wind and solar per €1,000 of the whole portfolio entered,
 						holdings outside the transition included, so the size of a portfolio does not show: the owned watts of all
 						holdings, divided by the portfolio’s value in thousands of euros. Makers’ shipments do not count. Watts per
@@ -123,7 +127,8 @@
 						<strong>Regions.</strong> The split by region shares out the amount in each company by the figures its report
 						gives by country. {ex.split.name} delivered {capacity(ex.split.usGw)} of its {capacity(ex.split.totalGw)} in
 						the year to the United States,<Ref n={[ex.split.n]} /> so {num((ex.split.usGw / ex.split.totalGw) * 100)}% of a
-						{ex.split.name} holding counts there. Funds are split by their issuer’s country weights. What a report does not
+						{ex.split.name} holding counts there. Funds are split by their issuer’s country weights, or,
+						for a broad fund and where the issuer gives none, by those of their listed companies. What a report does not
 						assign to a country, and every company whose report names no country, shows as “Not split by country”.
 					</p>
 				</div>

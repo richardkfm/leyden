@@ -233,18 +233,31 @@ const TICKER_TAIL = /^([a-z]{2}|[a-z]\d)( equity)?$/;
 
 const tailOk = (rest: string) => rest.split(' ').every((w) => NAME_TAIL.has(w.replaceAll('.', '')));
 
+/**
+ * A fund's name without the words that do not tell funds apart. "Hedged", "ESG" and the like stay, as does "UCITS":
+ * a US fund and its European namesake hold different things.
+ */
+const fundName = (name: string) =>
+	name.replace(/\b(etf|usd|eur|gbp|shares|class)\b/g, ' ').replace(/\bacc\b/g, 'accumulating').replace(/\bdist?\b/g, 'distributing').replace(/\s+/g, ' ').trim();
+/** A fund is matched by its whole name, with or without the share class, never by part of it. */
+const namesFund = (cell: string, fund: string) => {
+	const c = fundName(cell), f = fundName(fund);
+	return c === f || c === f + ' accumulating' || c === f + ' distributing';
+};
+
 /** Finds the company a cell names: by ticker (optionally with an exchange suffix such as ".DE"), or by name, and how. */
 export function matchWith<T extends Named>(cell: string, companies: T[]): { c: T; by: MatchKind } | null {
 	const k = fold(cell).replace(/^the /, '');
 	if (!k) return null;
 	const base = /^([a-z0-9]+)\.[a-z]{1,4}$/.exec(k)?.[1];
 	const list = companies.map((c) => ({ c, t: fold(c.ticker), n: fold(c.name) }));
+	const notFunds = list.filter((x) => x.c.group !== 'fund');
 	const byTicker = list.find((x) => x.t === k || x.t === base);
 	if (byTicker) return { c: byTicker.c, by: 'ticker' };
 	// The full name, the name followed only by NAME_TAIL words, or the first two or more words of exactly one name.
-	const longer = list.filter((x) => k.startsWith(x.n + ' ') && tailOk(k.slice(x.n.length + 1)));
-	const shorter = k.includes(' ') ? list.filter((x) => x.n.startsWith(k + ' ')) : [];
-	const byName = list.find((x) => x.n === k) ?? longer.sort((a, b) => b.n.length - a.n.length)[0] ?? (shorter.length === 1 ? shorter[0] : undefined);
+	const longer = notFunds.filter((x) => k.startsWith(x.n + ' ') && tailOk(k.slice(x.n.length + 1)));
+	const shorter = k.includes(' ') ? notFunds.filter((x) => x.n.startsWith(k + ' ')) : [];
+	const byName = list.find((x) => x.n === k || (x.c.group === 'fund' && namesFund(k, x.n))) ?? longer.sort((a, b) => b.n.length - a.n.length)[0] ?? (shorter.length === 1 ? shorter[0] : undefined);
 	if (byName) return { c: byName.c, by: 'name' };
 	const tickerAndMore = list.find((x) => k.startsWith(x.t + ' ') && (tailOk(k.slice(x.t.length + 1)) || TICKER_TAIL.test(k.slice(x.t.length + 1))));
 	return tickerAndMore ? { c: tickerAndMore.c, by: 'ticker' } : null;
@@ -266,7 +279,9 @@ function matchRow<T extends Named>(keys: string[], companies: T[]): T | null {
 	if (byName) return other && byName.m!.c.group === 'fund' && byName.m!.c.isin ? null : byName.m!.c;
 	const byTicker = hits.find((h) => h.m?.by === 'ticker');
 	if (!byTicker) return null;
-	return hits.some((h) => h !== byTicker && isNameCell(h.k)) ? null : byTicker.m!.c;
+	// A fund's name without its share class agrees with the ticker that settles the class.
+	const fits = (k: string) => byTicker.m!.c.group === 'fund' && fundName(fold(byTicker.m!.c.name)).startsWith(fundName(fold(k)) + ' ');
+	return hits.some((h) => h !== byTicker && isNameCell(h.k) && !fits(h.k)) ? null : byTicker.m!.c;
 }
 
 const CURRENCY_HEADER = /^(currency|currencyprimary|ccy|w(ä|ae)hrung|devise|valuta|moneda)$/i;

@@ -14,8 +14,11 @@ settle them yourself:
 - **(open)** The pipeline figure adds owners' project pipelines to makers'
   order backlogs where a maker reports one (First Solar's module backlog), the
   same mix of kinds ruled out for owned and shipped capacity.
-- **(open)** Broad ETFs (MSCI World, All-World) and UCITS clean-energy ETFs are
-  not looked through: no free, sourced holdings files found yet.
+- **(open)** UCITS fund holdings come from the services behind the issuers'
+  public product pages (iShares, Invesco, Amundi, Vanguard; no key), cited as
+  issuer data. Their terms need a check before a public site. Xtrackers (XLSX
+  only) and L&G (no file found) are not included. Invesco gives no country
+  weights for its UCITS funds.
 - **(open)** Market data: Alpha Vantage free key is the first real provider
   (personal, non-commercial terms; a public site needs a licence).
 - **(open)** Company figures not found in a primary document stay "No data":
@@ -80,9 +83,9 @@ settle them yourself:
 ```
 data/                     reference data as CSV, the single source of figures
   sources.csv             id, publisher, title, year, licence, url
-  companies.csv           the listed companies and funds; isin (last column) is the listing's own share, checked against
-                          OpenFIGI (Brookfield: GLEIF) in January 2027, for matching broker files. Empty where not confirmed
-                          (Trina, JA Solar, Mingyang): those match by name
+  companies.csv           the listed companies and funds; isin is the listing's own share, checked against OpenFIGI
+                          (Brookfield: GLEIF) in January 2027, for matching broker files and UCITS fund holdings; scope (last
+                          column) is "broad" for a fund of the whole market, else empty
   countries.csv           one row per country x metric, with source_id
   company-capacity.csv    ticker x metric (owned_gw, shipped_gw_per_year, pipeline_gw,
                           storage_gwh_per_year), as_of, source_id, basis (consolidated,
@@ -92,7 +95,7 @@ data/                     reference data as CSV, the single source of figures
                           names; same metric and date as the total, parts never above it; a country
                           here counts as one the company is active in
   fund-holdings.csv       fund x listed company weight, from the issuer (npm run fetch-funds)
-  fund-countries.csv      fund x country weight, from the issuer
+  fund-countries.csv      fund x country weight, from the issuer; no rows where the issuer publishes none (Invesco UCITS)
   ...                     world series, fx, companies
 docs/prototype/           design prototype (reference only)
 scripts/fetch-data        refreshes data/*.csv from the free sources
@@ -175,9 +178,9 @@ Rules that hold the design together:
    the overview: market value, analyst ratings, mean target); a failing symbol
    backs off from 1 hour, doubling, to 1 day. A market value and analyst figures older than 60 days
    (`MARKET_VALUE_MAX_AGE_DAYS` in `lib/market.ts`) are not served: the holding adds 0 W and says the market data is
-   too old. With a free key and 27 symbols,
-   prices refresh about every 30 hours and overviews about every 10 days (prices
-   up to about 3 days old while a fresh cache fills); 40+ calls a day keep prices under a day old.
+   too old. With a free key, 25 companies and 12 funds,
+   company prices refresh about every 33 hours, overviews about every 11 days and fund prices about every 4 days (funds
+   have no overview and wait longer, as look-through needs only their holdings' market values); 40+ calls a day keep prices under a day old.
    `covers(company)` says whether a provider has the listing at all; Alpha
    Vantage covers US listings, Xetra, Shanghai, Shenzhen and India (BSE), others
    show "No data". It has no target range and no 2030 projections, so the
@@ -229,9 +232,12 @@ Rules that hold the design together:
   holding without a market value adds no watts but still counts in the
   transition share, the mix and the regions. Funds are looked through to
   their holdings by weight; only holdings with a market value count
-  (`fundLookedThrough`). Regions are weighted by the company's split by country
+  (`fundLookedThrough`), and the fund's own price is not needed. A broad fund
+  (`Company.broad`: MSCI World, All-World) counts as in the transition only with
+  its part in listed companies, about 2%; the rest counts in the total alone. Regions are weighted by the company's split by country
   of the same metric (`company-countries.csv`); the rest shows as "Not split by
-  country", never spread evenly. Benchmark (owned only): 11.2 TW / 8.2 billion
+  country", never spread evenly. A fund uses its issuer's country weights; a broad
+  fund, or one without them, uses its listed companies' splits. Benchmark (owned only): 11.2 TW / 8.2 billion
   people, about 1.36 kW each.
 - **Projection labels** (internal keys quick / long / steady): "Analyst target
   ≥15% above price" = mean 12-month analyst target at least 15% above the price;
@@ -426,7 +432,7 @@ on "not production"; `npm start` and the Docker image set `NODE_ENV=production`.
 - `npm run seed:dev`: dev only. Adds 24 `dev_seed_*` accounts (needs `DATABASE_URL`,
   refuses `NODE_ENV=production`); `npm run seed:dev -- --remove` deletes them.
 - `npm run fetch-data`: refreshes `data/*.csv` from IRENA, Ember, ECB, World Bank and the fund issuers. Review the diff before committing. Both fetch scripts stop on an HTTP error or too few rows rather than write a partial CSV, and write all their files together (`writeAll` in `scripts/http.ts`) only after every source succeeded.
-- `npm run fetch-funds`: refreshes only the fund holdings and country files (iShares CSV, Invesco JSON). It prints each matched holding for review.
+- `npm run fetch-funds`: refreshes only the fund holdings and country files (the `FUNDS` table in `scripts/fetch-funds.ts`, matched by ISIN, each fund checked to add up to about 100%; a company's second share line, such as CATL's Hong Kong shares, is listed in `SHARE_LINES`; TAN by ticker). It prints each matched holding for review. To add a UCITS fund: a row in `companies.csv` (Xetra ticker, ISIN, `broad` if it follows the whole market), one in `sources.csv`, one in `FUNDS`.
 - `data/company-capacity.csv` is edited by hand: quote the figure from the company's own report, add the document to `sources.csv`, and say in `note` what the figure includes; set `basis` where the report states one (the note must say so too). `data/company-countries.csv` likewise, only where the report names countries (regions such as "EMEA" are not split).
 - `docker compose up`: builds and serves the app on port 3000 (`PORT` to change)
   with Postgres (named volume `pgdata`). No mail server: to sign in locally run

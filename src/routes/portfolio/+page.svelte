@@ -72,7 +72,7 @@
 	const targets = $derived(shownTargets(p.targets));
 	const mixRows = $derived(compareMix(lt.byArea, lt.transition, targets, lt.unclassified));
 	const sum = $derived(targetSum(targets));
-	// Sources of the regions shown: each held company's split by country, or a held fund's country weights.
+	// Sources of the regions shown: each held company's split by country, or a held fund's country weights or holdings.
 	const regionRefs = $derived([...new Set(p.holdings.flatMap((h) => own(data.regionRefs, h.ticker) ?? []))].sort((a, b) => a - b));
 
 
@@ -102,8 +102,9 @@
 		let others = 0;
 		return p.holdings.map((h, i) => {
 			const c = own(byTicker, h.ticker), s = own(data.snapshots, h.ticker);
-			const [badge, badgeShort, projection] = BADGES[!c ? 'other' : s ? horizon(s) : 'nodata'];
 			const look = lt.perHolding[i];
+			// A fund without a price of its own still adds watts through its holdings, so it is not without data.
+			const [badge, badgeShort, projection] = BADGES[!c ? 'other' : s ? horizon(s) : look.reason === null ? 'steady' : 'nodata'];
 			return {
 				key: h.ticker === OTHER ? `${OTHER}-${++others}` : h.ticker,
 				ticker: h.ticker,
@@ -190,7 +191,7 @@
 					Each company counts where its annual report puts its capacity: the same figure as the look-through (owned, shipped
 					or storage), split by the countries the report names<Ref n={regionRefs} />. What a report does not assign to a
 					country, and companies whose reports give no split, show as “Not split by country”. Funds use the issuer's country
-					weights.
+					weights; a broad fund, or one without such weights, uses the splits of its listed companies.
 				</p>
 				{#if lt.transition > 0}
 					<RegionBars regions={lt.regions} unsplit={lt.unsplit} />

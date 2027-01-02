@@ -1,39 +1,49 @@
-ticker,name,exchange,currency,group,role,countries,source_id,isin
-NEE,NextEra Energy,NYSE,USD,own,Largest wind and solar generator in the United States,840 124,leyden-companies,US65339F1012
-IBE,Iberdrola,Madrid,EUR,own,"Utility with renewables and power grids in Europe, the US and Brazil",724 826 840 076,leyden-companies,ES0144580Y14
-ORSTED,Ørsted,Copenhagen,DKK,own,Offshore wind developer,208 826 276 840,leyden-companies,DK0060094928
-ADANIGREEN,Adani Green Energy,NSE India,INR,own,Solar and wind portfolio in India,356,leyden-companies,INE364U01010
-FSLR,First Solar,Nasdaq,USD,sol,Thin-film solar modules,840 356,leyden-companies,US3364331070
-JKS,JinkoSolar,NYSE,USD,sol,Solar module maker,156 840 724 356 682 036,leyden-companies,US47759T1007
-601012,LONGi Green Energy,Shanghai,CNY,sol,Solar wafers and modules,156 356 036 840,leyden-companies,CNE100001FR6
-VWS,Vestas,Copenhagen,DKK,win,Onshore and offshore wind turbines,276 840 826 208 076,leyden-companies,DK0061539921
-ENR,Siemens Energy,Xetra,EUR,win,Wind turbines and grid technology,276 826 840 156,leyden-companies,DE000ENER6Y0
-2208,Goldwind,Hong Kong,HKD,win,"Wind turbines, mostly for China",156 036 032,leyden-companies,CNE100000PP1
-300750,CATL,Shenzhen,CNY,sto,Battery cells for grid storage and cars,156 348 724 360,leyden-companies,CNE100003662
-300274,Sungrow,Shenzhen,CNY,sto,Inverters and battery storage systems,156 036 356 682,leyden-companies,CNE1000018M7
-FLNC,Fluence Energy,Nasdaq,USD,sto,Grid-scale battery systems,840 036 276 826,leyden-companies,US34379V1035
-1211,BYD,Hong Kong,HKD,sto,Batteries for storage and vehicles,156 076 682,leyden-companies,CNE100000296
-373220,LG Energy Solution,Seoul,KRW,sto,"Battery cells, with storage plants in the US",410 840,leyden-companies,KR7373220003
-PRY,Prysmian,Milan,EUR,grid,Power cables and subsea links,380 826 840 276,leyden-companies,IT0004176001
-ICLN,iShares Global Clean Energy,Nasdaq,USD,fund,Exchange-traded fund of about 100 clean energy companies worldwide,840 156 724,leyden-companies,US4642882249
-TAN,Invesco Solar,NYSE Arca,USD,fund,Exchange-traded fund of solar companies,840 156,leyden-companies,US46138G7060
-ENEL,Enel,Milan,EUR,own,"Utility with wind, solar and hydro plants in Europe and the Americas",380 724 840 124 076 152 484 170,leyden-companies,IT0003128367
-600905,China Three Gorges Renewables,Shanghai,CNY,own,"Wind and solar farms across China, including offshore wind",156,leyden-companies,CNE1000051F2
-NTPCGREEN,NTPC Green Energy,NSE India,INR,own,Solar and wind arm of India's largest power producer,356,leyden-companies,INE0ONG01011
-TSLA,Tesla,Nasdaq,USD,sto,"Electric cars, and Megapack and Powerwall battery storage",840 156,leyden-companies,US88160R1014
-300014,EVE Energy,Shenzhen,CNY,sto,Battery cells for grid storage and vehicles,156 458 348 036,leyden-companies,CNE100000GS4
-ENPH,Enphase Energy,Nasdaq,USD,sto,Solar microinverters and home batteries,840 156 356 036 276 826 528 250,leyden-companies,US29355A1079
-PWR,Quanta Services,NYSE,USD,grid,"Builds and maintains power lines, substations and renewable plants",840 124 036,leyden-companies,US74762E1029
-NEX,Nexans,Paris,EUR,grid,High-voltage land and subsea power cables,578 124 250 380 756 840,leyden-companies,FR0000044448
-NKT,NKT,Copenhagen,DKK,grid,High-voltage onshore and offshore power cables,752 276 208 578 620 203 616 826,leyden-companies,DK0010287663
-BEP,Brookfield Renewable Partners,NYSE,USD,own,"Hydro, wind and solar plants worldwide, mostly held with institutional partners",840 124 076 170 356 156 724 826,leyden-companies,BMG162581083
-RWE,RWE,Xetra,EUR,own,"Utility building offshore wind, onshore wind and solar in the US and Europe",840 276 826 528 616 380 724 250,leyden-companies,DE0007037129
-AES,AES,NYSE,USD,own,"Solar, wind and battery plants, mostly in the US and Chile, alongside gas and coal plants",840 152 032 170 591 214 484 222,leyden-companies,US00130H1059
-EDPR,EDP Renováveis,Lisbon,EUR,own,"Wind and solar developer in Europe, the Americas and Asia",840 724 620 076 616 642 380 484,leyden-companies,ES0127797019
-CSIQ,Canadian Solar,Nasdaq,USD,sol,"Solar modules and battery storage systems, and solar projects",156 764 840 124 392 036,leyden-companies,CA1366351098
-688599,Trina Solar,Shanghai,CNY,sol,Solar modules and battery storage systems,156 764 704 360 784 840 356 152,leyden-companies,
-002459,JA Solar,Shenzhen,CNY,sol,Solar cells and modules,156 704 512,leyden-companies,
-WAAREEENER,Waaree Energies,NSE India,INR,sol,"Solar modules and cells, India's largest module maker",356 840,leyden-companies,INE377N01017
-601615,Mingyang Smart Energy,Shanghai,CNY,win,"Onshore and offshore wind turbines, mostly for China",156 826 276 076 380 392 608 704,leyden-companies,
-NDX1,Nordex,Xetra,EUR,win,Onshore wind turbines,276 792 752 724 710 250 440 076,leyden-companies,DE000A0D6554
-GEV,GE Vernova,NYSE,USD,win,"Power equipment, including onshore and offshore wind turbines",840 826,leyden-companies,US36828A1016
+ticker,name,exchange,currency,group,role,countries,source_id,isin,scope
+NEE,NextEra Energy,NYSE,USD,own,Largest wind and solar generator in the United States,840 124,leyden-companies,US65339F1012,
+IBE,Iberdrola,Madrid,EUR,own,"Utility with renewables and power grids in Europe, the US and Brazil",724 826 840 076,leyden-companies,ES0144580Y14,
+ORSTED,Ørsted,Copenhagen,DKK,own,Offshore wind developer,208 826 276 840,leyden-companies,DK0060094928,
+ADANIGREEN,Adani Green Energy,NSE India,INR,own,Solar and wind portfolio in India,356,leyden-companies,INE364U01010,
+FSLR,First Solar,Nasdaq,USD,sol,Thin-film solar modules,840 356,leyden-companies,US3364331070,
+JKS,JinkoSolar,NYSE,USD,sol,Solar module maker,156 840 724 356 682 036,leyden-companies,US47759T1007,
+601012,LONGi Green Energy,Shanghai,CNY,sol,Solar wafers and modules,156 356 036 840,leyden-companies,CNE100001FR6,
+VWS,Vestas,Copenhagen,DKK,win,Onshore and offshore wind turbines,276 840 826 208 076,leyden-companies,DK0061539921,
+ENR,Siemens Energy,Xetra,EUR,win,Wind turbines and grid technology,276 826 840 156,leyden-companies,DE000ENER6Y0,
+2208,Goldwind,Hong Kong,HKD,win,"Wind turbines, mostly for China",156 036 032,leyden-companies,CNE100000PP1,
+300750,CATL,Shenzhen,CNY,sto,Battery cells for grid storage and cars,156 348 724 360,leyden-companies,CNE100003662,
+300274,Sungrow,Shenzhen,CNY,sto,Inverters and battery storage systems,156 036 356 682,leyden-companies,CNE1000018M7,
+FLNC,Fluence Energy,Nasdaq,USD,sto,Grid-scale battery systems,840 036 276 826,leyden-companies,US34379V1035,
+1211,BYD,Hong Kong,HKD,sto,Batteries for storage and vehicles,156 076 682,leyden-companies,CNE100000296,
+373220,LG Energy Solution,Seoul,KRW,sto,"Battery cells, with storage plants in the US",410 840,leyden-companies,KR7373220003,
+PRY,Prysmian,Milan,EUR,grid,Power cables and subsea links,380 826 840 276,leyden-companies,IT0004176001,
+ICLN,iShares Global Clean Energy,Nasdaq,USD,fund,Exchange-traded fund of about 100 clean energy companies worldwide,840 156 724,leyden-companies,US4642882249,
+TAN,Invesco Solar,NYSE Arca,USD,fund,Exchange-traded fund of solar companies,840 156,leyden-companies,US46138G7060,
+IQQH,iShares Global Clean Energy Transition UCITS,Xetra,EUR,fund,European (UCITS) exchange-traded fund of clean energy companies worldwide,840 156 076,leyden-companies,IE00B1XNHC34,
+S0LR,Invesco Solar Energy UCITS,Xetra,EUR,fund,European (UCITS) exchange-traded fund of solar companies,840 376 156,leyden-companies,IE00BM8QRZ79,
+G1CE,Invesco Global Clean Energy UCITS,Xetra,EUR,fund,European (UCITS) exchange-traded fund of about 110 clean energy companies worldwide,840 156 410,leyden-companies,IE00BLRB0242,
+WDEY,Invesco Wind Energy UCITS,Xetra,EUR,fund,European (UCITS) exchange-traded fund of wind energy companies worldwide,840 392 158,leyden-companies,IE0008RX29L5,
+LYM9,Amundi MSCI New Energy UCITS,Xetra,EUR,fund,European (UCITS) exchange-traded fund of about 95 alternative energy and efficiency companies,840 250 392,leyden-companies,FR0010524777,
+EUNL,iShares Core MSCI World UCITS,Xetra,EUR,fund,"Broad European (UCITS) exchange-traded fund of about 1,200 large companies in developed countries",840 392 826,leyden-companies,IE00B4L5Y983,broad
+IUSQ,iShares MSCI ACWI UCITS,Xetra,EUR,fund,"Broad European (UCITS) exchange-traded fund of about 1,600 large companies worldwide",840 392 826,leyden-companies,IE00B6R52259,broad
+MWRE,Amundi Core MSCI World UCITS,Xetra,EUR,fund,"Broad European (UCITS) exchange-traded fund of about 1,200 large companies in developed countries",840 392 826,leyden-companies,IE000BI8OT95,broad
+VWCE,Vanguard FTSE All-World UCITS (accumulating),Xetra,EUR,fund,"Broad European (UCITS) exchange-traded fund of about 3,900 companies worldwide",840 392 826,leyden-companies,IE00BK5BQT80,broad
+VGWL,Vanguard FTSE All-World UCITS (distributing),Xetra,EUR,fund,"Broad European (UCITS) exchange-traded fund of about 3,900 companies worldwide",840 392 826,leyden-companies,IE00B3RBWM25,broad
+ENEL,Enel,Milan,EUR,own,"Utility with wind, solar and hydro plants in Europe and the Americas",380 724 840 124 076 152 484 170,leyden-companies,IT0003128367,
+600905,China Three Gorges Renewables,Shanghai,CNY,own,"Wind and solar farms across China, including offshore wind",156,leyden-companies,CNE1000051F2,
+NTPCGREEN,NTPC Green Energy,NSE India,INR,own,Solar and wind arm of India's largest power producer,356,leyden-companies,INE0ONG01011,
+TSLA,Tesla,Nasdaq,USD,sto,"Electric cars, and Megapack and Powerwall battery storage",840 156,leyden-companies,US88160R1014,
+300014,EVE Energy,Shenzhen,CNY,sto,Battery cells for grid storage and vehicles,156 458 348 036,leyden-companies,CNE100000GS4,
+ENPH,Enphase Energy,Nasdaq,USD,sto,Solar microinverters and home batteries,840 156 356 036 276 826 528 250,leyden-companies,US29355A1079,
+PWR,Quanta Services,NYSE,USD,grid,"Builds and maintains power lines, substations and renewable plants",840 124 036,leyden-companies,US74762E1029,
+NEX,Nexans,Paris,EUR,grid,High-voltage land and subsea power cables,578 124 250 380 756 840,leyden-companies,FR0000044448,
+NKT,NKT,Copenhagen,DKK,grid,High-voltage onshore and offshore power cables,752 276 208 578 620 203 616 826,leyden-companies,DK0010287663,
+BEP,Brookfield Renewable Partners,NYSE,USD,own,"Hydro, wind and solar plants worldwide, mostly held with institutional partners",840 124 076 170 356 156 724 826,leyden-companies,BMG162581083,
+RWE,RWE,Xetra,EUR,own,"Utility building offshore wind, onshore wind and solar in the US and Europe",840 276 826 528 616 380 724 250,leyden-companies,DE0007037129,
+AES,AES,NYSE,USD,own,"Solar, wind and battery plants, mostly in the US and Chile, alongside gas and coal plants",840 152 032 170 591 214 484 222,leyden-companies,US00130H1059,
+EDPR,EDP Renováveis,Lisbon,EUR,own,"Wind and solar developer in Europe, the Americas and Asia",840 724 620 076 616 642 380 484,leyden-companies,ES0127797019,
+CSIQ,Canadian Solar,Nasdaq,USD,sol,"Solar modules and battery storage systems, and solar projects",156 764 840 124 392 036,leyden-companies,CA1366351098,
+688599,Trina Solar,Shanghai,CNY,sol,Solar modules and battery storage systems,156 764 704 360 784 840 356 152,leyden-companies,CNE100003ZR0,
+002459,JA Solar,Shenzhen,CNY,sol,Solar cells and modules,156 704 512,leyden-companies,CNE100000SD1,
+WAAREEENER,Waaree Energies,NSE India,INR,sol,"Solar modules and cells, India's largest module maker",356 840,leyden-companies,INE377N01017,
+601615,Mingyang Smart Energy,Shanghai,CNY,win,"Onshore and offshore wind turbines, mostly for China",156 826 276 076 380 392 608 704,leyden-companies,CNE100003HQ0,
+NDX1,Nordex,Xetra,EUR,win,Onshore wind turbines,276 792 752 724 710 250 440 076,leyden-companies,DE000A0D6554,
+GEV,GE Vernova,NYSE,USD,win,"Power equipment, including onshore and offshore wind turbines",840 826,leyden-companies,US36828A1016,

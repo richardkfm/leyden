@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { px, readEmber } from './fetch-data.ts';
-import { readIshares } from './fetch-funds.ts';
+import { amundiUcits, checkWhole, invescoUcits, ishares, vanguardUcits } from './fetch-funds.ts';
 import { atLeast, getJson, getText, writeAll } from './http.ts';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -96,22 +96,70 @@ describe('IRENA', () => {
 	});
 });
 
-describe('iShares holdings file', () => {
-	const head = 'iShares Global Clean Energy ETF\nFund Holdings as of,"Dec 03, 2026"\n\xa0\n';
-	const table = (n: number) =>
-		'Ticker,Name,Sector,Asset Class,Market Value,Weight (%),Location,Market Currency\n' +
-		Array.from({ length: n }, (_, i) => `T${i},"Company ${i}",Utilities,Equity,"1,000",${(1 + i / 10).toFixed(2)},Denmark,DKK`).join('\n');
-
-	it('reads the date and the holdings table', () => {
-		const r = readIshares(head + table(40));
-		expect(r.asOf).toBe('2026-12-03');
-		expect(r.table).toHaveLength(40);
-		expect(r.table[2]).toMatchObject({ Ticker: 'T2', 'Weight (%)': '1.20', Location: 'Denmark' });
+describe('fund holdings', () => {
+	const any = () => true;
+	const columns = (over: object = {}) => ({
+		componentsByNameMap: { holdings: { containersByNameMap: { all: { dataPointsByNameMap: {
+			asOfDate: { value: 20261231 }, isin: { value: ['ES0144580Y14', null] }, issueName: { value: ['IBERDROLA SA', 'EUR CASH'] },
+			holdingPercent: { value: [99.5, 0.5] }, countryOfRisk: { value: ['Spain', 'European Union'] }, ...over
+		} } } } }
 	});
 
-	it('stops without the header line, the date, or with far fewer holdings', () => {
-		expect(() => readIshares(head + table(40).split('\n').slice(1).join('\n'))).toThrow(/no "Ticker," header/);
-		expect(() => readIshares(table(40))).toThrow(/no "Fund Holdings as of"/);
-		expect(() => readIshares(head + table(5))).toThrow(/ICLN holdings: 5 found/);
+	it('reads the iShares table by column', async () => {
+		serve([[(u) => u.endsWith('portfolioId=251911'), columns()]]);
+		expect(await ishares('251911')).toEqual({
+			asOf: '2026-12-31',
+			positions: [{ isin: 'ES0144580Y14', name: 'IBERDROLA SA', pct: 99.5, country: 'Spain' }, { isin: '', name: 'EUR CASH', pct: 0.5, country: 'European Union' }]
+		});
+	});
+
+	it('reads a US fund from the US site', async () => {
+		serve([[(u) => u.includes('targetSite=us-ishares') && u.endsWith('portfolioId=239738'), columns()]]);
+		expect((await ishares('239738', 'us')).positions).toHaveLength(2);
+	});
+
+	it('stops when iShares changes the table', async () => {
+		serve([[any, columns({ isin: { value: ['ES0144580Y14'] } })]]);
+		await expect(ishares('1')).rejects.toThrow(/columns differ/);
+		serve([[any, {}]]);
+		await expect(ishares('1')).rejects.toThrow(/no date/);
+	});
+
+	it('reads Invesco without countries, and Amundi fractions as percent', async () => {
+		serve([
+			[(u) => u.includes('invesco'), { effectiveDate: '2026-12-31', holdings: [{ name: 'FIRST SOLAR', isin: 'US3364331070', weight: 100 }, { name: 'Cash', weight: null }] }],
+			[(u) => u.includes('amundi'), { products: [{ composition: { compositionData: [{ compositionCharacteristics: { date: '2026-12-30', isin: 'DK0061539921', name: 'VESTAS', weight: 0.25, countryOfRisk: 'Denmark' } }] } }] }]
+		]);
+		const inv = await invescoUcits('IE00BM8QRZ79');
+		expect(inv.positions).toEqual([{ isin: 'US3364331070', name: 'FIRST SOLAR', pct: 100 }, { isin: '', name: 'Cash', pct: 0 }]);
+		expect(await amundiUcits('FR0010524777')).toEqual({ asOf: '2026-12-30', positions: [{ isin: 'DK0061539921', name: 'VESTAS', pct: 25, country: 'Denmark' }] });
+	});
+
+	const item = (isin: string, pct: number) => ({ issuerName: isin, marketValuePercentage: pct, isin, bloombergIsoCountry: 'US', effectiveDate: '2026-11-30' });
+	const page = (items: object[], totalHoldings: number, lastItemKey: string | null) => ({ data: { borHoldings: [{ holdings: { items, totalHoldings, lastItemKey } }] } });
+
+	it('follows the Vanguard pages to the end', async () => {
+		serve([
+			[(_, i) => JSON.parse(String(i?.body)).query.includes('lastItemKey: "{\\"k\\":1}"'), page([item('B', 40)], 2, null)],
+			[any, page([item('A', 60)], 2, '{"k":1}')]
+		]);
+		expect((await vanguardUcits('9679')).positions.map((p) => p.isin)).toEqual(['A', 'B']);
+	});
+
+	it('stops when Vanguard gives fewer holdings than it says', async () => {
+		serve([[any, page([item('A', 60)], 2, null)]]);
+		await expect(vanguardUcits('9679')).rejects.toThrow(/1 of 2 holdings/);
+		serve([[any, { data: null, errors: [] }]]);
+		await expect(vanguardUcits('9679')).rejects.toThrow(/empty page/);
+	});
+
+	it('accepts only a whole fund with a date', () => {
+		const f = (pct: number, asOf = '2026-12-31') => ({ asOf, positions: [{ isin: 'US3364331070', name: 'X', pct }] });
+		expect(checkWhole('F', f(99.4)).positions).toHaveLength(1);
+		expect(() => checkWhole('F', f(0.994))).toThrow(/add up to 0.994%/);
+		expect(() => checkWhole('F', f(100, ''))).toThrow(/bad date/);
+		const p = { isin: 'US3364331070', name: 'X', pct: 100 };
+		expect(() => checkWhole('F', { asOf: '2026-12-31', positions: [{ ...p, isin: '' }] })).toThrow(/100% has no ISIN/);
+		expect(() => checkWhole('F', { asOf: '2026-12-31', positions: [{ ...p, country: '' }] })).toThrow(/100% has no known country/);
 	});
 });

@@ -3,6 +3,7 @@
 import { marketSourceNumber, sourceById, sourceNumber } from '#lib/sources.ts';
 import { figureBases } from '#lib/domain/capacity.ts';
 import { regionShares } from '#lib/domain/countrysplit.ts';
+import { usesHoldingRegions } from '#lib/domain/lookthrough.ts';
 import { dataset } from '#lib/server/dataset.ts';
 import { allSnapshots, market, marketInfo, sourcedFigures } from '#lib/server/market/index.ts';
 
@@ -11,24 +12,27 @@ export async function load() {
 	const cite = (id: string) => sourceById(sources, id) ?? null;
 	const num = (id: string) => sourceNumber(sources, id) ?? [];
 	const population = world.population ?? null;
+	const snapshots = await allSnapshots();
 	// Each company's figure by region, from its report's split by country (sourced whatever the provider), and the
-	// sources each holding's regions come from: the split's sources, or a fund issuer's country weights.
+	// sources each holding's regions come from: the split's sources, a fund issuer's country weights, or the splits of a fund's holdings.
 	const shares: Record<string, NonNullable<ReturnType<typeof regionShares>>> = {};
 	const regionRefs: Record<string, number[]> = {};
 	for (const c of companies) {
-		if (c.group === 'fund') {
-			const f = funds[c.ticker];
-			if (f && !marketInfo.capacityMock) regionRefs[c.ticker] = [num(f.sourceId)].flat();
-			continue;
-		}
+		if (c.group === 'fund') continue;
 		const s = regionShares(c.group, countryFigures[c.ticker] ?? [], capacity[c.ticker] ?? {});
 		if (!s) continue;
 		shares[c.ticker] = s;
 		regionRefs[c.ticker] = [...new Set((countryFigures[c.ticker] ?? []).map((r) => r.sourceId))].flatMap(num);
 	}
+	for (const c of companies.filter((x) => x.group === 'fund')) {
+		const look = snapshots[c.ticker]?.fund ?? sourcedFigures[c.ticker]?.fund;
+		const own = marketInfo.capacityMock || !funds[c.ticker] ? [] : [num(funds[c.ticker].sourceId)].flat();
+		const parts = look && usesHoldingRegions(c, look) ? look.holdings.flatMap((h) => regionRefs[h.ticker] ?? []) : [];
+		regionRefs[c.ticker] = [...new Set([...own, ...parts])];
+	}
 	return {
 		companies,
-		snapshots: await allSnapshots(),
+		snapshots,
 		// Listings the market data provider cannot give data for, so the page can say why they add no watts.
 		uncovered: companies.filter((c) => !market.covers(c)).map((c) => c.ticker),
 		regionShares: shares,

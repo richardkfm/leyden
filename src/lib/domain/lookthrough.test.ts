@@ -274,14 +274,49 @@ describe('area mix of funds (B4-1)', () => {
 		expect(rows.reduce((a, x) => a + x.toMatch, 0)).toBeCloseTo(0);
 		expect(rows.some((x) => x.status === 'over')).toBe(true);
 	});
-	it("uses the issuer's mix and regions without a snapshot of the fund, still adding no watts", () => {
+	it("uses the issuer's mix and regions without a snapshot of the fund, and the holdings' market values, so it needs no price of its own", () => {
 		const r = lookThrough([{ ticker: 'ICLN', amount: 10_000 }], 'EUR', all, {}, perEur, { sourced: { ICLN: { fund: icln, pipelineGw: null, storageGwhPerYear: null } } });
 		const priced = lookThrough([{ ticker: 'ICLN', amount: 10_000 }], 'EUR', all, { ICLN: snap('ICLN', { fund: icln }) }, perEur);
 		expect(r.byArea).toEqual(priced.byArea);
 		expect(r.regions).toEqual(priced.regions);
 		expect(r.unsplit).toBeCloseTo(priced.unsplit);
 		expect(r.unclassified).toBeCloseTo(priced.unclassified);
-		expect(r.perHolding[0]).toMatchObject({ kind: 'fund', reason: 'no-market-data', ownedW: 0 });
+		expect(r.perHolding[0]).toMatchObject({ kind: 'fund', reason: 'fund-none', ownedW: 0 });
+		const owner = { IBE: snap('IBE', { marketCapUsdBn: 100, builtGw: 40 }) };
+		const unpriced = lookThrough([{ ticker: 'ICLN', amount: 10_000 }], 'EUR', all, owner, perEur, { sourced: { ICLN: { fund: icln, pipelineGw: null, storageGwhPerYear: null } } });
+		const weight = icln.holdings.find((h) => h.ticker === 'IBE')!.weight;
+		expect(unpriced.ownedW).toBeCloseTo(((convert(10_000, 'EUR', 'USD', perEur) * weight) / 100e9) * 40e9);
+		expect(unpriced.perHolding[0].reason).toBeNull();
+		expect(unpriced.noMarketValue.count).toBe(0);
+	});
+	describe('broad funds', () => {
+		const sourced = (t: string) => ({ sourced: { [t]: { fund: fundLookThrough(ds.funds[t], all), pipelineGw: null, storageGwhPerYear: null } } });
+		it('count as in the transition only with their part in listed companies', () => {
+			const r = lookThrough([{ ticker: 'EUNL', amount: 10_000 }], 'EUR', all, {}, perEur, sourced('EUNL'));
+			const part = ds.funds.EUNL.holdings.reduce((a, h) => a + h.weight, 0);
+			expect(part).toBeLessThan(0.1);
+			expect(r.total).toBe(10_000);
+			expect(r.transition).toBeCloseTo(10_000 * part);
+			expect(Object.values(r.byArea).reduce((a, b) => a + b, 0)).toBeCloseTo(r.transition);
+			expect(r.unclassified).toBeCloseTo(0);
+			expect(r.byHorizon.other).toBeCloseTo(10_000 * (1 - part));
+			expect(Object.values(r.byHorizon).reduce((a, b) => a + b, 0)).toBeCloseTo(10_000);
+		});
+		it("take their regions from those companies, not from the whole fund's countries", () => {
+			const r = lookThrough([{ ticker: 'EUNL', amount: 10_000 }], 'EUR', all, {}, perEur, { ...sourced('EUNL'), regionShares: { IBE: { EU: 0.5, '840': 0.25 } } });
+			const ibe = ds.funds.EUNL.holdings.find((h) => h.ticker === 'IBE')!.weight;
+			const part = ds.funds.EUNL.holdings.reduce((a, h) => a + h.weight, 0);
+			expect(r.regions.EU).toBeCloseTo((ibe * 0.5) / part);
+			expect(Object.values(r.regions).reduce((a, b) => a + b, 0) + r.unsplit).toBeCloseTo(1);
+		});
+	});
+	it('a fund whose issuer gives no country weights takes its regions from its listed companies', () => {
+		const fund = fundLookThrough(ds.funds.S0LR, all);
+		expect(fund.regions).toEqual({});
+		const r = lookThrough([{ ticker: 'S0LR', amount: 1000 }], 'EUR', all, {}, perEur, { sourced: { S0LR: { fund, pipelineGw: null, storageGwhPerYear: null } }, regionShares: { FSLR: { '840': 0.9 } } });
+		expect(r.regions['840']).toBeCloseTo(fund.holdings.find((h) => h.ticker === 'FSLR')!.weight * 0.9);
+		expect(r.transition).toBe(1000);
+		expect(Object.values(r.regions).reduce((a, b) => a + b, 0) + r.unsplit).toBeCloseTo(1);
 	});
 	it('counts a fund without any holdings data as not classified by area', () => {
 		const r = lookThrough([{ ticker: 'F', amount: 100 }, { ticker: 'A', amount: 100 }], 'EUR', companies, { A: snaps.A }, perEur);
@@ -334,11 +369,11 @@ describe('fundLookedThrough', () => {
 	it('agrees with the look-through: a holding with a price but no market value is not looked through', () => {
 		const s = { ...snaps, F: snap('F', { fund: { holdings: [{ ticker: 'A', weight: 0.5 }, { ticker: 'N', weight: 0.2 }], mix: {}, regions: {}, source: null } }), N: snap('N', { marketCapUsdBn: null }) };
 		const r = lookThrough([{ ticker: 'F', amount: 1000 }], 'EUR', companies, s, perEur);
-		expect(r.funds).toEqual([{ ticker: 'F', coverage: 0.5 }]);
+		expect(r.funds).toEqual([{ ticker: 'F', coverage: 0.5, broad: false }]);
 	});
 	it('is reported once per fund held in the look-through', () => {
 		const r = lookThrough([{ ticker: 'F', amount: 500 }, { ticker: 'A', amount: 100 }, { ticker: 'F', amount: 500 }], 'EUR', companies, snaps, perEur);
-		expect(r.funds).toEqual([{ ticker: 'F', coverage: 0.5 }]);
+		expect(r.funds).toEqual([{ ticker: 'F', coverage: 0.5, broad: false }]);
 	});
 });
 
